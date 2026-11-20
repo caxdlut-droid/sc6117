@@ -1,0 +1,14 @@
+[project]
+name = "sc6117"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "numpy>=2.5.5",
+]
+
+[dependency-groups]
+dev = [
+    "jupyterlab>=4.6.6",
+]
