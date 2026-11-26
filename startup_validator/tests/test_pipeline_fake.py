@@ -124,7 +124,7 @@ def fake_client(**kw):
 
 
 def settings(db_path):
-    return Settings(provider="gemini", api_key="test", db_path=db_path, workers=1,
+    return Settings(provider="gemini", api_key="test", embed_provider="gemini", db_path=db_path, workers=1,
                     min_authors=2, min_platforms=2)
 
 
@@ -173,6 +173,26 @@ class ProviderLayerTests(unittest.TestCase):
             s = Settings.from_env()
         self.assertEqual((s.api_key, s.structured, s.embed_model), ("g", "json", "gemini-embedding-001"))
         self.assertIn("generativelanguage", s.base_url)
+        env = {k: "" for k in ("SV_PROVIDER", "SV_EMBED_PROVIDER", "SV_MODEL_MAIN", "SV_API_KEY",
+                               "SV_EMBED_MODEL", "SV_BASE_URL")}
+        env["DEEPSEEK_API_KEY"] = "d"
+        with mock.patch.dict(os.environ, env, clear=False):
+            s = Settings.from_env()            # default provider
+        self.assertEqual((s.provider, s.api_key, s.model_main, s.embed_provider, s.embed_model),
+                         ("deepseek", "d", "deepseek-chat", "local", "BAAI/bge-small-en-v1.5"))
+
+    def test_local_embeddings_client(self):
+        import numpy as np
+        from unittest import mock
+        from sv.llm import LocalEmbeddings
+        fake = mock.MagicMock()
+        fake.return_value.embed.side_effect = lambda xs: (np.ones(4) * len(x) for x in xs)
+        with mock.patch.dict(sys.modules, {"fastembed": mock.MagicMock(TextEmbedding=fake)}):
+            s = Settings(provider="deepseek", api_key="d", embed_provider="local", db_path=":memory:")
+            llm = LLM(s, self.db, client=fake_client())
+            m = llm.embed(["ab", "abc"])
+        self.assertEqual(m.shape, (2, 4))
+        self.assertIsInstance(llm.embed_client, LocalEmbeddings)
 
 
 class ClaimTests(unittest.TestCase):

@@ -17,6 +17,7 @@ dependencies = [
     "ddgs>=9.0",
     "streamlit>=1.50",
     "pandas>=2.0",
+    "fastembed>=0.4",
 ]
 
 [dependency-groups]

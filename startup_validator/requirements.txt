@@ -10,3 +10,4 @@ google-play-scraper>=1.2  # Play Store reviews (M2) and listings (M5)
 ddgs>=9.0                 # web search for M5 (swap for any search API)
 streamlit>=1.50           # UI (uses width="stretch")
 pandas>=2.0
+fastembed>=0.4            # local embeddings (default when SV_PROVIDER=deepseek)

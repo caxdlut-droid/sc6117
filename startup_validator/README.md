@@ -16,10 +16,10 @@ OpenAI-compatible endpoints listed in `sv/config.py` (`PROVIDERS`); pick one in 
 
 | `SV_PROVIDER` | key | default models | structured output |
 |---|---|---|---|
-| `gemini` (default) | `GEMINI_API_KEY` ([get one](https://aistudio.google.com/apikey)) | gemini-2.5-flash / -flash-lite, gemini-embedding-001 | JSON mode + pydantic validation |
+| `deepseek` (default) | `DEEPSEEK_API_KEY` ([get one](https://platform.deepseek.com/api_keys)) | deepseek-chat; embeddings run locally (`BAAI/bge-small-en-v1.5` via fastembed, no key) | JSON mode |
+| `gemini` | `GEMINI_API_KEY` ([get one](https://aistudio.google.com/apikey)) | gemini-2.5-flash / -flash-lite, gemini-embedding-001 | JSON mode + pydantic validation |
 | `openai` | `OPENAI_API_KEY` | gpt-4o / gpt-4o-mini, text-embedding-3-small | native `chat.completions.parse` |
 | `qwen` | `DASHSCOPE_API_KEY` | qwen-plus / qwen-turbo, text-embedding-v3 | JSON mode |
-| `deepseek` | `DEEPSEEK_API_KEY` | deepseek-chat (no embeddings: set `SV_EMBED_PROVIDER=gemini`) | JSON mode |
 | `ollama` | – | qwen2.5:7b, nomic-embed-text (local) | JSON mode |
 
 Switching to OpenAI later = `SV_PROVIDER=openai` + `OPENAI_API_KEY=...`. In JSON mode the schema goes into the
@@ -32,7 +32,7 @@ Note: embeddings from different providers are not comparable, so re-run `cluster
 # from the repo root (uv manages Python 3.12 + deps from pyproject.toml)
 uv sync
 cd startup_validator
-cp .env.example .env        # set GEMINI_API_KEY (and Reddit keys if you use Reddit)
+cp .env.example .env        # set DEEPSEEK_API_KEY (and Reddit keys if you use Reddit)
 uv run python -m unittest discover -s tests -v   # offline tests, no key needed (fake LLM)
 # without uv: python3.12 -m venv .venv && pip install -r requirements.txt
 ```
@@ -106,6 +106,8 @@ Everything is cached in `data/sv.db` (LLM outputs and embeddings too), so re-run
 ## Known limits
 - Non-OpenAI providers use JSON mode; very small local models may fail validation more often (check the logs).
 - Gemini's free tier is rate-limited; lower `SV_WORKERS` (e.g. 2) if you see 429 errors.
+- Local embeddings download a ~130 MB model on first use (Hugging Face). If that is blocked, set
+  `HF_ENDPOINT=https://hf-mirror.com` or use `SV_EMBED_PROVIDER=gemini`/`qwen`.
 - Reddit needs approved API credentials. Respect each site's terms: M5 reads only pages allowed by robots.txt, one request per second.
 - Web search uses the `ddgs` package; swap `web_search()` in `m5_competitors.py` for any search API you prefer.
 - Not included: M6–M8, M11 and the evaluation scripts. M10 marks market size as "not estimated".

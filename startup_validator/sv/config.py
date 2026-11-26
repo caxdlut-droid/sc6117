@@ -32,12 +32,16 @@ PROVIDERS: dict[str, dict] = {
              "key_env": "DASHSCOPE_API_KEY", "structured": "json",
              "main": "qwen-plus", "mini": "qwen-turbo", "embed": "text-embedding-v3",
              "embed_batch": 10},
+    # DeepSeek has no embeddings API, so it defaults to local embeddings (no key needed)
     "deepseek": {"base_url": "https://api.deepseek.com", "key_env": "DEEPSEEK_API_KEY",
                  "structured": "json", "main": "deepseek-chat", "mini": "deepseek-chat",
-                 "embed": "", "embed_batch": 100},   # no embeddings: set SV_EMBED_PROVIDER
+                 "embed": "", "embed_batch": 100, "embed_provider": "local"},
     "ollama": {"base_url": "http://localhost:11434/v1", "key_env": "", "structured": "json",
                "main": "qwen2.5:7b", "mini": "qwen2.5:7b", "embed": "nomic-embed-text",
                "embed_batch": 32},
+    # embeddings only: runs on your machine via fastembed (ONNX, CPU). BGE as in the workflow doc.
+    "local": {"base_url": None, "key_env": "", "structured": "json", "main": "", "mini": "",
+              "embed": "BAAI/bge-small-en-v1.5", "embed_batch": 64},
 }
 
 
@@ -58,18 +62,18 @@ def _key(spec: dict) -> str:
 
 @dataclass(frozen=True)
 class Settings:
-    provider: str = "gemini"
+    provider: str = "deepseek"
     api_key: str = ""
     base_url: str | None = None
     structured: str = "json"
-    model_main: str = "gemini-2.5-flash"
-    model_mini: str = "gemini-2.5-flash-lite"
-    model_extract: str = "gemini-2.5-flash"
-    embed_provider: str = "gemini"
+    model_main: str = "deepseek-chat"
+    model_mini: str = "deepseek-chat"
+    model_extract: str = "deepseek-chat"
+    embed_provider: str = "local"
     embed_api_key: str = ""
     embed_base_url: str | None = None
-    embed_model: str = "gemini-embedding-001"
-    embed_batch: int = 100
+    embed_model: str = "BAAI/bge-small-en-v1.5"
+    embed_batch: int = 64
     temperature: float | None = 0.0
     db_path: str = "data/sv.db"
     author_salt: str = "change-me"
@@ -112,9 +116,11 @@ class Settings:
 
     @classmethod
     def from_env(cls) -> "Settings":
-        name = _env("SV_PROVIDER", "gemini").lower()
+        name = _env("SV_PROVIDER", "deepseek").lower()
         spec = _provider(name)
-        ename = _env("SV_EMBED_PROVIDER", name).lower()
+        if name == "local":
+            raise ValueError("'local' only provides embeddings; use it as SV_EMBED_PROVIDER")
+        ename = _env("SV_EMBED_PROVIDER", spec.get("embed_provider", name)).lower()
         espec = _provider(ename)
         main = _env("SV_MODEL_MAIN", spec["main"])
         return cls(

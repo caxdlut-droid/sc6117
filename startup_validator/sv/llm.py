@@ -34,6 +34,24 @@ class LLMRefusal(Exception):
     pass
 
 
+class LocalEmbeddings:
+    """Same shape as `client.embeddings` (create(model, input) -> .data[i].embedding), backed
+    by fastembed on CPU. The model (~130 MB) downloads once on first use; if Hugging Face is
+    blocked on your network, set HF_ENDPOINT=https://hf-mirror.com."""
+
+    def __init__(self):
+        self.embeddings = self
+        self._models: dict = {}
+
+    def create(self, model: str, input: list[str]):
+        from types import SimpleNamespace
+        if model not in self._models:
+            from fastembed import TextEmbedding
+            self._models[model] = TextEmbedding(model)
+        vecs = self._models[model].embed(list(input))
+        return SimpleNamespace(data=[SimpleNamespace(embedding=v.tolist()) for v in vecs])
+
+
 _FENCE = re.compile(r"^\s*```(?:json)?\s*|\s*```\s*$", re.I)
 
 
@@ -75,7 +93,9 @@ class LLM:
     @property
     def embed_client(self):
         if self._embed_client is None:
-            if self.s.embed_provider == self.s.provider and self.s.embed_base_url == self.s.base_url:
+            if self.s.embed_provider == "local":
+                self._embed_client = LocalEmbeddings()
+            elif self.s.embed_provider == self.s.provider and self.s.embed_base_url == self.s.base_url:
                 self._embed_client = self.client
             else:
                 if not self.s.embed_api_key:
