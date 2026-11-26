@@ -11,3 +11,8 @@ wheels/
 
 .ipynb_checkpoints/
 .env
+
+# Startup validator runtime data
+startup_validator/data/*.db
+startup_validator/outputs/*
+!startup_validator/outputs/.gitkeep

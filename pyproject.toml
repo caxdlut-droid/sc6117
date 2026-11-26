@@ -1,11 +1,22 @@
 [project]
 name = "sc6117"
 version = "0.1.0"
-description = "Add your description here"
+description = "Startup Validator (Track 2): evidence-first idea validation, M1-M5 + M9 + M10"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
     "numpy>=2.5.5",
+    "openai>=1.60",
+    "pydantic>=2.7",
+    "scikit-learn>=1.4",
+    "requests>=2.31",
+    "beautifulsoup4>=4.12",
+    "python-dotenv>=1.0",
+    "praw>=7.7",
+    "google-play-scraper>=1.2",
+    "ddgs>=9.0",
+    "streamlit>=1.50",
+    "pandas>=2.0",
 ]
 
 [dependency-groups]
