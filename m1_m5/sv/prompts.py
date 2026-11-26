@@ -1,4 +1,6 @@
-"""System prompts. M2-A, M2-B and M3-A are copied verbatim from workflow section 4.
+"""System prompts. M2-A and M2-B are copied verbatim from workflow section 4.
+M3-A is the workflow prompt with a stricter payment_signal definition: on real data
+about half of "explicit_wtp" labels were complaints about being forced to pay.
 (DeepSeek's JSON mode requires the word "json" in the prompt; every prompt here has it,
 and llm.py appends the JSON Schema to each.)"""
 
@@ -79,29 +81,59 @@ emotion_intensity (integer 1-5):
 justifies the score; use "" if intensity is 1.
 
 payment_signal:
- explicit_wtp: says they would pay or asks for a paid solution
- current_spend: states they currently pay for a tool or service
-   to deal with this
+ explicit_wtp: the author says THEY would pay, or would pay a stated
+   amount or under stated terms, or asks for a paid option
+   ("I'd happily pay a one-time fee", "would pay $10 a year").
+ current_spend: the author states they currently pay or have paid
+   for a tool or service for this ("I bought Pro", "I subscribe").
  workaround: describes a manual or DIY workaround
  switching_intent: says they are looking for or switching to
    an alternative
  none: no such signal
+NOT payment signals (use "none" unless one of the above is also
+stated): complaints that the app forces you to pay ("unless you pay
+for pro", "you have to buy it"), complaints about price, ads or
+paywalls, or a statement that a paid version exists.
 "payment_evidence" must be copied from the quote; "" if none.
 Do not guess. If unsure, choose the lower score / "none".
 Output JSON only."""
 
+# Second pass after M2-B: confirm that two named clusters are duplicates.
+M2_MERGE_SYSTEM = """You compare two clusters of user complaints, A and B.
+Each has a canonical problem statement and up to 5 example summaries.
+Decide whether they describe the SAME underlying problem, i.e. one fix to
+the product would remove both. Be strict: different aspects of a product
+(for example "too many ads" vs "a daily limit on entries", or "login fails"
+vs "app crashes") are different problems. Wording differences alone do not
+make problems different.
+Output JSON only."""
+
 # ---------------- M4 ----------------
 M4_SYSTEM = """You assess whether a specific founder can realistically build a
-product for a given customer pain point. Score each dimension 0, 1 or 2:
- 0 = no / unknown   1 = partially   2 = clearly yes
-For EVERY dimension, "profile_evidence" must be text copied verbatim from the
-founder profile that supports the score. If the profile gives no support, score 0
-and leave profile_evidence "". Do not assume skills, money, time or contacts that
-are not in the profile.
-- skills: can they build an MVP with their stated skills?
+product for a given customer pain point. Work in two steps per dimension.
+
+Step 1 - "requirement": state what a minimal product for THIS pain needs on
+that dimension, judged from the pain, the people who report it and their
+quotes (e.g. "a mobile app with offline sync", "about S$300 for app-store fees
+and hosting", "~120 hours", "access to travellers who split trip costs").
+Different pains need different things; be specific.
+
+Step 2 - "score" 0-4: how well the founder profile meets that requirement.
+ 0 = not met / unknown from the profile
+ 1 = mostly unmet, large gap
+ 2 = partly met, clear gap
+ 3 = mostly met, small gap
+ 4 = fully met
+"profile_evidence" must be text copied verbatim from the founder profile that
+supports the score. If the profile gives no support, score 0 and leave
+profile_evidence "". Do not assume skills, money, time or contacts that are not
+in the profile.
+Dimensions:
+- skills: can they build the MVP with their stated skills?
 - budget: does the budget cover the MVP and the first users?
-- time: do their weekly hours suffice for an MVP in about 8 weeks?
-- channel: can they reach the target users (network, community, location)?
+- time: do their weekly hours suffice for the MVP in about 8 weeks?
+- channel: can they reach THE PEOPLE WHO REPORT THIS PAIN (network,
+  community, location)? Reaching some other group does not count.
 "missing": concrete gaps, e.g. "no mobile development experience".
 "solution_concept": one-sentence product hypothesis (not evidence).
 Output JSON only."""
@@ -125,7 +157,17 @@ shown. Never guess or infer a price; if none is shown use price_model "unknown"
 and price "not published".
 Output JSON only."""
 
-M5_GAP_SYSTEM = """You find unmet needs in 1-2 star reviews of existing products.
+M5_FEATURE_SYSTEM = """You normalise competitor feature lists into a shared set
+of feature categories for a comparison matrix.
+Input: a pain point, then one line per raw feature string (as written by the
+competitors). Return at most 10 groups ordered by importance for the pain.
+Each group has a short neutral "name" (2-5 words, e.g. "Multi-currency",
+"Receipt scanning", "Debt settlement / payments") and "raw_features": the raw
+strings that belong to it, copied EXACTLY from the input. A raw string belongs
+to at most one group. Leave out raw strings that fit no important group.
+Output JSON only."""
+
+M5_GAP_SYSTEM ="""You find unmet needs in 1-2 star reviews of existing products.
 Input: a pain point, then reviews, each as [review_id] text.
 Return gaps that are still unsolved for users with this pain. For each gap give
 the review_id and a "quote" copied verbatim from that review. Skip any gap you

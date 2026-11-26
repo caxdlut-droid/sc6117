@@ -3,12 +3,17 @@ M3-A: the LLM annotates each item (emotion 1-5, payment signal) - workflow 4.3.
 M3-B: code computes frequency, emotion, recency, payment and the weighted score
       (workflow 4.4, see scoring.py), then a +/-0.1 weight sensitivity check.
 
-Guardrail: emotion_evidence / payment_evidence must really appear in the quote;
-if not, the annotation is downgraded (emotion >= 3 -> 2, payment -> none)."""
+Guardrails:
+  * emotion_evidence / payment_evidence must really appear in the quote; if not, the
+    annotation is downgraded (emotion >= 3 -> 2, payment -> none);
+  * explicit_wtp whose evidence only says the user is forced to pay ("unless you pay
+    for pro") and contains no first-person willingness ("I'd pay") -> none.
+Annotations carry a prompt version; changing M3_SYSTEM re-annotates everything."""
 from __future__ import annotations
 
 import json
 import logging
+import re
 from concurrent.futures import ThreadPoolExecutor
 
 from .config import Settings
@@ -18,9 +23,18 @@ from .m2_extract import accepted_items
 from .prompts import M3_SYSTEM
 from .schemas import SignalAnnotation
 from .scoring import ItemSignal, score_cluster, sensitivity
-from .textutil import age_months, quote_ok
+from .textutil import age_months, quote_ok, sha256_tag
 
 log = logging.getLogger(__name__)
+PROMPT_VERSION = sha256_tag(M3_SYSTEM)[7:19]
+_FORCED = re.compile(r"\b(unless|have to|has to|had to|need to|needs to|forced?|forcing|must|require[sd]?)\b", re.I)
+_WILLING = re.compile(r"\b(i'?d|i would|we'?d|we would|would(?:'ve| have)?|happy to|willing to|gladly|"
+                      r"don'?t mind|wouldn'?t mind)\b", re.I)
+
+
+def forced_not_willing(evidence: str) -> bool:
+    """True for 'you have to pay' style evidence with no first-person willingness to pay."""
+    return bool(_FORCED.search(evidence)) and not _WILLING.search(evidence)
 
 
 def annotate_one(llm: LLM, item: dict) -> dict:
@@ -38,7 +52,10 @@ def annotate_one(llm: LLM, item: dict) -> dict:
         emotion = 2
     if pay != "none" and not pay_ok:
         pay = "none"
-    return {**out, "status": "ok", "emotion_intensity": emotion, "payment_signal": pay,
+    if pay == "explicit_wtp" and forced_not_willing(a.payment_evidence):
+        pay = "none"
+    return {**out, "status": "ok", "prompt_version": PROMPT_VERSION,
+            "emotion_intensity": emotion, "payment_signal": pay,
             "emotion_evidence": a.emotion_evidence if emo_ok else "",
             "payment_evidence": a.payment_evidence if pay_ok else "",
             "llm_raw": a.model_dump(),
@@ -49,7 +66,8 @@ def run_annotation(llm: LLM, db: Database, s: Settings) -> dict:
     in_clusters = {m for c in db.query("SELECT member_ids FROM clusters")
                    for m in json.loads(c["member_ids"])}
     done = {r["item_id"] for r in db.query("SELECT item_id, data FROM annotations")
-            if json.loads(r["data"]).get("status") == "ok"}
+            if json.loads(r["data"]).get("status") == "ok"
+            and json.loads(r["data"]).get("prompt_version") == PROMPT_VERSION}
     todo = [it for it in accepted_items(db) if it["item_id"] in in_clusters and it["item_id"] not in done]
     with ThreadPoolExecutor(max_workers=s.workers) as ex:
         results = list(ex.map(lambda it: annotate_one(llm, it), todo))

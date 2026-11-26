@@ -1,7 +1,11 @@
-"""M2-B: embedding + HDBSCAN (or hierarchical) clustering -> LLM names each cluster and
+"""M2-B: embedding + hierarchical (or HDBSCAN) clustering -> LLM names each cluster and
 flags outliers (workflow 4.2). The LLM cannot add or delete members: outlier ids that
 are not in the cluster are ignored, and flagged outliers are moved to their own
-single-item clusters so every source is kept."""
+single-item clusters so every source is kept.
+
+Second pass (merge): clusters whose names are close in embedding space (cosine >=
+merge_similarity) are shown to the LLM in pairs; only pairs it confirms as the same
+problem are merged. Every decision is stored in meta 'm2_merges' for audit."""
 from __future__ import annotations
 
 import json
@@ -14,8 +18,8 @@ from .db import Database
 from .embed import Embedder, l2_normalize
 from .llm import LLM, StructureError
 from .m2_extract import accepted_items
-from .prompts import M2_CLUSTER_SYSTEM
-from .schemas import ClusterLabel
+from .prompts import M2_CLUSTER_SYSTEM, M2_MERGE_SYSTEM
+from .schemas import ClusterLabel, MergeDecision
 
 log = logging.getLogger(__name__)
 
@@ -90,6 +94,10 @@ def run_clustering(llm: LLM, embedder: Embedder, db: Database, s: Settings) -> d
             final.append({"members": [o], "outliers": [], "canonical": summaries[idx[j]],
                           "reason": "flagged as outlier of another cluster",
                           "method": f"{s.cluster_method}:outlier"})
+    final, decisions = merge_duplicates(llm, embedder, s, final, summaries,
+                                        {it["item_id"]: k for k, it in enumerate(items)})
+    final.sort(key=lambda c: -len(c["members"]))
+    db.put_json("meta", "key", "m2_merges", {"decisions": decisions})
     db.execute("DELETE FROM clusters")
     for n, c in enumerate(final, 1):
         db.execute("INSERT INTO clusters(cluster_id, canonical_pain, member_ids, outlier_ids, reason, method) "
@@ -98,4 +106,77 @@ def run_clustering(llm: LLM, embedder: Embedder, db: Database, s: Settings) -> d
                     c["reason"], c["method"]))
     multi = sum(len(c["members"]) > 1 for c in final)
     return {"items": len(items), "clusters": len(final), "multi_item_clusters": multi,
-            "outliers_moved": sum(len(c["outliers"]) for c in final)}
+            "outliers_moved": sum(len(c["outliers"]) for c in final),
+            "merge_pairs_checked": len(decisions),
+            "merges_confirmed": sum(d["same_problem"] for d in decisions)}
+
+
+class _UnionFind:
+    def __init__(self, n: int):
+        self.parent = list(range(n))
+
+    def find(self, i: int) -> int:
+        while self.parent[i] != i:
+            self.parent[i] = self.parent[self.parent[i]]
+            i = self.parent[i]
+        return i
+
+    def union(self, a: int, b: int) -> None:
+        self.parent[self.find(b)] = self.find(a)
+
+
+def merge_candidates(name_emb: np.ndarray, sizes: list[int], threshold: float,
+                     max_pairs: int) -> list[tuple[int, int, float]]:
+    """Pairs (i, j, sim) with name similarity >= threshold where at least one side has
+    2+ members (two singletons are left to clustering), most similar first."""
+    sim = name_emb @ name_emb.T
+    pairs = [(i, j, float(sim[i, j])) for i in range(len(sizes)) for j in range(i + 1, len(sizes))
+             if sim[i, j] >= threshold and max(sizes[i], sizes[j]) > 1]
+    return sorted(pairs, key=lambda p: -p[2])[:max_pairs]
+
+
+def _describe(c: dict, summaries: list[str], pos: dict[str, int], k: int = 5) -> str:
+    examples = "\n".join(f"  - {summaries[pos[m]]}" for m in c["members"][:k])
+    return f"{c['canonical']}\n  examples:\n{examples}"
+
+
+def merge_duplicates(llm: LLM, embedder: Embedder, s: Settings, clusters: list[dict],
+                     summaries: list[str], pos: dict[str, int]) -> tuple[list[dict], list[dict]]:
+    if len(clusters) < 2 or s.merge_similarity >= 1:
+        return clusters, []
+    name_emb = embedder.embed([c["canonical"] for c in clusters])
+    pairs = merge_candidates(name_emb, [len(c["members"]) for c in clusters],
+                             s.merge_similarity, s.merge_max_pairs)
+    uf, decisions = _UnionFind(len(clusters)), []
+    for i, j, sim in pairs:
+        if uf.find(i) == uf.find(j):      # already merged through another pair
+            continue
+        user = (f"A: {_describe(clusters[i], summaries, pos)}\n\n"
+                f"B: {_describe(clusters[j], summaries, pos)}")
+        try:
+            d = llm.json(MergeDecision, M2_MERGE_SYSTEM, user, purpose="m2_merge")
+        except StructureError as e:
+            log.warning("merge decision failed, kept apart: %s", e)
+            continue
+        decisions.append({"a": clusters[i]["canonical"], "b": clusters[j]["canonical"],
+                          "similarity": round(sim, 4), "same_problem": d.same_problem,
+                          "reason": d.reason})
+        if d.same_problem:
+            uf.union(i, j)
+    groups: dict[int, list[int]] = {}
+    for k in range(len(clusters)):
+        groups.setdefault(uf.find(k), []).append(k)
+    merged = []
+    for ks in groups.values():
+        if len(ks) == 1:
+            merged.append(clusters[ks[0]])
+            continue
+        ks.sort(key=lambda k: -len(clusters[k]["members"]))
+        head = clusters[ks[0]]   # the largest cluster keeps its name; no new text is generated
+        merged.append({"members": [m for k in ks for m in clusters[k]["members"]],
+                       "outliers": [o for k in ks for o in clusters[k]["outliers"]],
+                       "canonical": head["canonical"],
+                       "reason": head["reason"] + " | merged with: "
+                                 + " / ".join(clusters[k]["canonical"] for k in ks[1:]),
+                       "method": head["method"].split(":")[0] + "+merged"})
+    return merged, decisions

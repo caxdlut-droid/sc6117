@@ -62,6 +62,8 @@ class Settings:
     min_cluster_size: int = 2              # hdbscan only
     agglo_distance: float = 0.25           # cosine distance threshold, average linkage
     label_sample: int = 40                 # max items shown to the LLM when naming a cluster
+    merge_similarity: float = 0.80         # name similarity that triggers an LLM merge check (1 = off)
+    merge_max_pairs: int = 300
 
     # ---- M3 ----
     weights: dict = field(default_factory=lambda: dict(DEFAULT_WEIGHTS))

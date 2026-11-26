@@ -70,6 +70,12 @@ class ClusterLabel(Strict):
     reason: Str(200)
 
 
+class MergeDecision(Strict):
+    """Second pass: are two already-named clusters the same underlying problem?"""
+    same_problem: bool
+    reason: Str(200)
+
+
 # ---------------- M3 Evidence scorer ----------------
 class SignalAnnotation(Strict):
     """Workflow 4.3 'signal_annotation'."""
@@ -81,7 +87,8 @@ class SignalAnnotation(Strict):
 
 # ---------------- M4 Fit matcher ----------------
 class DimensionFit(Strict):
-    score: Literal[0, 1, 2]
+    requirement: Str(300)        # what an MVP for THIS pain needs on this dimension (hypothesis)
+    score: Literal[0, 1, 2, 3, 4]
     profile_evidence: Str(300)   # copied from the founder profile; verified in code
     reason: Str(300)
 
@@ -109,6 +116,15 @@ class CompetitorExtraction(Strict):
     price_model: Literal["free", "freemium", "subscription", "one_time",
                          "usage", "contact_sales", "unknown"]
     price: Str(200)              # short summary, e.g. "S$12/month"; "not published" if none
+
+
+class FeatureGroup(Strict):
+    name: Str(60)
+    raw_features: list[str]      # must be copied from the input list; checked in code
+
+
+class FeatureGroups(Strict):
+    groups: list[FeatureGroup]
 
 
 class GapItem(Strict):

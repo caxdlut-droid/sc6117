@@ -107,12 +107,21 @@ class FakeDeepSeek:
             return {"emotion_intensity": 4 if emo else 3,           # 3 without evidence -> downgraded to 2
                     "emotion_evidence": emo, "payment_signal": "workaround" if pay else "none",
                     "payment_evidence": pay}
+        if system.startswith("You compare two clusters"):
+            a, b = user.split("\n\nB: ")
+            return {"same_problem": "expense" in a.lower() and "expense" in b.lower(),
+                    "reason": "compared statements"}
         if system.startswith("You assess whether a specific founder"):
-            return {"skills": {"score": 2, "profile_evidence": "Python, 3 years, built Flask web apps",
+            assert "Reported by" in user and "Representative quotes" in user
+            return {"skills": {"requirement": "a responsive web app", "score": 4,
+                               "profile_evidence": "Python, 3 years, built Flask web apps",
                                "reason": "can build a web MVP"},
-                    "budget": {"score": 2, "profile_evidence": "Budget (SGD): 800", "reason": "enough"},
-                    "time": {"score": 1, "profile_evidence": "Hours per week: 12", "reason": "tight"},
-                    "channel": {"score": 2, "profile_evidence": "knows many landlords",   # not in profile
+                    "budget": {"requirement": "about S$200 hosting", "score": 3,
+                               "profile_evidence": "Budget (SGD): 800", "reason": "enough"},
+                    "time": {"requirement": "~100 hours", "score": 2,
+                             "profile_evidence": "Hours per week: 12", "reason": "tight"},
+                    "channel": {"requirement": "access to flatmates", "score": 3,
+                                "profile_evidence": "knows many landlords",   # not in profile
                                 "reason": "made up"},
                     "missing": ["no mobile development experience"],
                     "solution_concept": "A web app that splits shared bills automatically"}
@@ -130,6 +139,10 @@ class FakeDeepSeek:
                         "price_model": "subscription", "price": "S$4.98/month"}
             return {"category": "not_relevant", "name": "x", "target_user": "", "features": [],
                     "pricing_quote": "", "price_model": "unknown", "price": "not published"}
+        if system.startswith("You normalise competitor feature lists"):
+            return {"groups": [{"name": "Bill splitting", "raw_features": ["bill splitting", "Spreadsheet Template"]},
+                               {"name": "Reminders", "raw_features": ["reminders", "invented feature"]},
+                               {"name": "Invented only", "raw_features": ["teleportation"]}]}
         if system.startswith("You find unmet needs"):
             return {"gaps": [{"gap": "No support for recurring utility bills", "review_id": "play_r1",
                               "quote": "cannot set recurring utility bills"},
@@ -204,8 +217,9 @@ class PipelineTest(unittest.TestCase):
         fits = run_fit(self.llm, self.emb, self.db, self.s)
         f = next(x for x in fits if x["cluster_id"] == top["cluster_id"])
         self.assertEqual(f["dimensions"]["channel"]["score"], 0)   # fabricated citation reset
-        self.assertEqual(f["fit_score"], round(5 / 8, 3))
-        self.assertAlmostEqual(f["combined"], round(top["evidence_score"] * 5 / 8, 2))
+        self.assertEqual(f["dimensions"]["skills"]["requirement"], "a responsive web app")
+        self.assertEqual(f["fit_score"], round(9 / 16, 3))
+        self.assertAlmostEqual(f["combined"], round(top["evidence_score"] * 9 / 16, 2))
 
         # M5
         scans = run_competitors(self.llm, self.db, self.s, top=1)
@@ -215,6 +229,12 @@ class PipelineTest(unittest.TestCase):
         self.assertTrue(names["SplitPal"]["price_verified"])
         self.assertFalse(names["TemplateHub"]["price_verified"])   # price not on page -> unknown
         self.assertEqual([g["review_id"] for g in scan["gaps"]], ["play_r1"])
+        m = scan["matrix"]
+        self.assertTrue(m["normalised"])
+        self.assertEqual(m["feature_columns"], ["Bill splitting", "Reminders"])   # invented group dropped
+        self.assertEqual(m["groups"][1]["raw_features"], ["reminders"])            # invented feature dropped
+        self.assertTrue(names["TemplateHub"]["features"]["Bill splitting"])        # matched case-insensitively
+        self.assertFalse(names["TemplateHub"]["features"]["Reminders"])
 
         # Report + traceability
         t = traceability(self.db)

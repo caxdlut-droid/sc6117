@@ -3,6 +3,10 @@ Workflow: take M3 top-N pains -> embedding pre-filter against the M1 profile vec
 LLM rubric (skills, budget, time, channel) -> fit_score, reasons and "what is missing".
 combined = evidence_score x fit_score; output top 3-5.
 
+Rubric: per dimension the LLM first states what an MVP for THIS pain needs (from who
+reports it and their quotes), then scores the founder 0-4 against that requirement.
+fit_score = sum / 16.
+
 Anti-flattery guardrail: a dimension scored above 0 must cite text that really appears
 in the founder profile; otherwise it is reset to 0 and the reset is recorded."""
 from __future__ import annotations
@@ -10,19 +14,37 @@ from __future__ import annotations
 from .config import Settings
 from .db import Database
 from .embed import Embedder, cosine_sim
+from collections import Counter
+
 from .llm import LLM, StructureError
 from .m1_profile import load_profile
+from .m2_extract import accepted_items
 from .m3_score import load_scores
 from .prompts import M4_SYSTEM
 from .schemas import FitAssessment
 from .textutil import quote_ok
 
 DIMS = ("skills", "budget", "time", "channel")
+MAX_SCORE = 4
 
 
-def assess(llm: LLM, profile_txt: str, cluster: dict) -> dict:
+def pain_context(cluster: dict, items: dict[str, dict], n_quotes: int = 5) -> str:
+    """Who reports the pain and what they say: lets the rubric differ between pains."""
+    users = Counter(items[e["item_id"]]["extraction"]["target_user"].strip().lower()
+                    for e in cluster["evidence"] if e["item_id"] in items
+                    and items[e["item_id"]]["extraction"]["target_user"].strip())
+    platforms = Counter(e["platform"] for e in cluster["evidence"])
+    quotes = "\n".join(f'- "{e["quote"][:200]}"' for e in cluster["evidence"][:n_quotes])
+    return (f"Reported by (target_user as extracted, count): "
+            f"{', '.join(f'{u} ({n})' for u, n in users.most_common(5)) or 'unknown'}\n"
+            f"Platforms: {', '.join(f'{p} ({n})' for p, n in platforms.most_common())}\n"
+            f"Representative quotes:\n{quotes}")
+
+
+def assess(llm: LLM, profile_txt: str, cluster: dict, context: str = "") -> dict:
     user = (f"FOUNDER PROFILE:\n{profile_txt}\n\nCUSTOMER PAIN POINT:\n{cluster['canonical_pain']}\n\n"
-            f"Evidence: {cluster['n_authors']} independent authors on {cluster['n_platforms']} platform(s).")
+            f"Evidence: {cluster['n_authors']} independent authors on {cluster['n_platforms']} platform(s).\n"
+            f"{context}")
     a: FitAssessment = llm.json(FitAssessment, M4_SYSTEM, user, purpose="m4_fit")
     dims, resets = {}, []
     for d in DIMS:
@@ -31,9 +53,10 @@ def assess(llm: LLM, profile_txt: str, cluster: dict) -> dict:
         if score > 0 and not (part.profile_evidence and quote_ok(profile_txt, part.profile_evidence)):
             resets.append(f"{d}: {score} -> 0 (citation not found in profile)")
             score = 0
-        dims[d] = {"score": score, "profile_evidence": part.profile_evidence, "reason": part.reason}
-    fit = sum(v["score"] for v in dims.values()) / (2 * len(DIMS))
-    return {"dimensions": dims, "fit_score": round(fit, 3), "missing": a.missing,
+        dims[d] = {"requirement": part.requirement, "score": score,
+                   "profile_evidence": part.profile_evidence, "reason": part.reason}
+    fit = sum(v["score"] for v in dims.values()) / (MAX_SCORE * len(DIMS))
+    return {"dimensions": dims, "fit_exact": fit, "fit_score": round(fit, 3), "missing": a.missing,
             "solution_concept": a.solution_concept, "citation_resets": resets}
 
 
@@ -41,6 +64,7 @@ def run_fit(llm: LLM, embedder: Embedder, db: Database, s: Settings,
             only_qualified: bool = False) -> list[dict]:
     profile, profile_vec = load_profile(db)
     ptxt = profile["profile_text"]
+    items = {it["item_id"]: it for it in accepted_items(db)}
     scores = load_scores(db)
     if only_qualified:
         scores = [x for x in scores if "low_evidence" not in x["flags"]]
@@ -66,13 +90,14 @@ def run_fit(llm: LLM, embedder: Embedder, db: Database, s: Settings,
                 "profile_similarity": c["profile_similarity"], "flags": c["flags"],
                 "missing_profile_fields": profile.get("missing", [])}
         try:
-            fit = assess(llm, ptxt, c)
+            fit = assess(llm, ptxt, c, pain_context(c, items))
         except StructureError as e:
             results.append({**base, "status": "structure_error", "error": str(e)[:300],
                             "fit_score": 0.0, "combined": 0.0})
             continue
+        exact = fit.pop("fit_exact")
         results.append({**base, **fit, "status": "ok",
-                        "combined": round(c["evidence_score"] * fit["fit_score"], 2)})
+                        "combined": round(c["evidence_score"] * exact, 2)})
     results.sort(key=lambda r: (-r["combined"], r["cluster_id"]))
     db.execute("DELETE FROM fit_results")
     for rank, r in enumerate(results, 1):

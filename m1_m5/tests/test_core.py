@@ -14,7 +14,8 @@ from sv.config import Settings
 from sv.db import Database
 from sv.llm import LLM, StructureError
 from sv.m1_profile import is_vague_skill, missing_fields, next_questions
-from sv.m2_cluster import cluster_embeddings, group_labels
+from sv.m2_cluster import cluster_embeddings, group_labels, merge_candidates, merge_duplicates
+from sv.m3_score import forced_not_willing
 from sv.schemas import PainExtraction, SignalAnnotation
 from sv.scoring import (ItemSignal, dedupe_by_author, frequency_score, payment_score, perturbed_weights,
                         recency_score, score_cluster, sensitivity)
@@ -157,6 +158,66 @@ class ClusterTests(unittest.TestCase):
             self.assertIn([0, 1, 2, 3], groups, method)
             self.assertIn([4, 5, 6, 7], groups, method)
         self.assertEqual(list(cluster_embeddings(np.ones((1, 3)))), [0])
+
+
+class StubEmbedder:
+    def __init__(self, vecs):
+        self.vecs = vecs
+
+    def embed(self, texts):
+        return np.array([self.vecs[t] for t in texts], dtype=np.float32)
+
+
+class StubMergeLLM:
+    def __init__(self, same):
+        self.same, self.calls = same, 0
+
+    def json(self, schema, system, user, **kw):
+        self.calls += 1
+        return schema(same_problem=self.same(user), reason="stub")
+
+
+class MergeTests(unittest.TestCase):
+    def setUp(self):
+        n = lambda v: np.array(v) / np.linalg.norm(v)  # noqa: E731
+        self.vecs = {"daily entry cap": n([1, 0, 0]), "limit on entries per day": n([0.95, 0.31, 0]),
+                     "too many ads": n([0.8, 0.6, 0]), "login fails": n([0, 0, 1])}
+        mk = lambda name, members: {"members": members, "outliers": [], "canonical": name,  # noqa: E731
+                                    "reason": "r", "method": "agglomerative"}
+        self.clusters = [mk("daily entry cap", ["a", "b", "c"]), mk("limit on entries per day", ["d", "e"]),
+                         mk("too many ads", ["f", "g"]), mk("login fails", ["h", "i"])]
+        self.summ, self.pos = list("abcdefghi"), {c: i for i, c in enumerate("abcdefghi")}
+
+    def test_candidates_need_similarity_and_a_multi_item_side(self):
+        emb = StubEmbedder(self.vecs).embed([c["canonical"] for c in self.clusters])
+        pairs = merge_candidates(emb, [3, 2, 2, 2], 0.8, 10)
+        self.assertEqual({(i, j) for i, j, _ in pairs}, {(0, 1), (0, 2), (1, 2)})
+        self.assertEqual(merge_candidates(emb, [1, 1, 1, 1], 0.8, 10), [])
+
+    def test_only_llm_confirmed_pairs_merge_and_largest_name_wins(self):
+        llm = StubMergeLLM(lambda u: "ads" not in u)
+        s = Settings(merge_similarity=0.8)
+        out, dec = merge_duplicates(llm, StubEmbedder(self.vecs), s, self.clusters, self.summ, self.pos)
+        names = sorted((c["canonical"], len(c["members"])) for c in out)
+        self.assertEqual(names, [("daily entry cap", 5), ("login fails", 2), ("too many ads", 2)])
+        merged = next(c for c in out if c["canonical"] == "daily entry cap")
+        self.assertIn("limit on entries per day", merged["reason"])
+        self.assertEqual(sum(d["same_problem"] for d in dec), 1)
+
+    def test_rejected_pairs_stay_apart(self):
+        llm = StubMergeLLM(lambda u: False)
+        out, _ = merge_duplicates(llm, StubEmbedder(self.vecs), Settings(), self.clusters, self.summ, self.pos)
+        self.assertEqual(len(out), 4)
+
+
+class PaymentGuardTests(unittest.TestCase):
+    def test_forced_payment_is_not_willingness(self):
+        for e in ("unless you pay for pro", "have to pay even for an app like this",
+                  "You'll need to purchase it if you don't want big ads"):
+            self.assertTrue(forced_not_willing(e), e)
+        for e in ("I'd happily pay a small one-time fee", "for $10 I would definitely pay for it",
+                  "would've paid for pro", "I don't mind paying if I have to"):
+            self.assertFalse(forced_not_willing(e), e)
 
 
 def fake_response(content: str):

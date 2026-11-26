@@ -26,8 +26,8 @@ from .config import Settings
 from .db import Database
 from .llm import LLM, StructureError
 from .m4_fit import load_fits
-from .prompts import M5_EXTRACT_SYSTEM, M5_GAP_SYSTEM, M5_QUERY_SYSTEM
-from .schemas import CompetitorExtraction, GapAnalysis, QueryPlan
+from .prompts import M5_EXTRACT_SYSTEM, M5_FEATURE_SYSTEM, M5_GAP_SYSTEM, M5_QUERY_SYSTEM
+from .schemas import CompetitorExtraction, FeatureGroups, GapAnalysis, QueryPlan
 from .textutil import quote_ok
 
 log = logging.getLogger(__name__)
@@ -278,30 +278,62 @@ def scan_one(llm: LLM, db: Database, s: Settings, idea: dict) -> dict:
     scan = {"cluster_id": cid, "canonical_pain": pain, "queries": queries, "sources": sorted(sources),
             "coverage": coverage_status(len(queries), sources, n_direct, n_subs, s.min_queries),
             "n_direct": n_direct, "n_substitutes": n_subs, "n_reviews_read": len(reviews),
-            "gaps": gaps, "matrix": competitor_matrix(comps)}
+            "gaps": gaps, "matrix": competitor_matrix(comps, group_features(llm, pain, comps))}
     db.put_json("scans", "cluster_id", cid, scan)
     return scan
 
 
-def competitor_matrix(comps: list[dict], max_features: int = 12) -> dict:
-    """Features x price matrix: rows = competitors, columns = most common features."""
-    counts: dict[str, int] = {}
-    canon: dict[str, str] = {}
-    for c in comps:
-        for f in c["features"]:
-            k = f.strip().lower()
-            if k:
-                counts[k] = counts.get(k, 0) + 1
-                canon.setdefault(k, f.strip())
-    cols = [canon[k] for k, _ in sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))[:max_features]]
+def _fkey(f: str) -> str:
+    return " ".join(f.split()).lower()
+
+
+def group_features(llm: LLM, pain: str, comps: list[dict], max_groups: int = 10) -> list[dict] | None:
+    """LLM maps raw feature strings onto shared categories. Code keeps only raw strings that
+    really appear in some competitor's list, each in at most one group. None on failure."""
+    raw = list(dict.fromkeys(f.strip() for c in comps for f in c["features"] if f.strip()))
+    if len(comps) < 2 or not raw:
+        return None
+    listing = "\n".join(f"- {f}" for f in raw)
+    try:
+        out = llm.json(FeatureGroups, M5_FEATURE_SYSTEM, f"Pain: {pain}\n\nRaw features:\n{listing}",
+                       purpose="m5_features")
+    except StructureError as e:
+        log.warning("feature grouping failed, using exact names: %s", e)
+        return None
+    known, used, groups = {_fkey(f) for f in raw}, set(), []
+    for g in out.groups[:max_groups]:
+        members = [_fkey(f) for f in g.raw_features if _fkey(f) in known and _fkey(f) not in used]
+        if g.name.strip() and members:
+            used.update(members)
+            groups.append({"name": g.name.strip(), "raw_features": members})
+    return groups or None
+
+
+def competitor_matrix(comps: list[dict], groups: list[dict] | None = None, max_features: int = 10) -> dict:
+    """Features x price matrix. With groups: columns are normalised feature categories and a
+    cell is true if the competitor lists any raw feature of that category. Without groups:
+    the most common exact feature names (case-insensitive)."""
+    if groups is None:
+        counts: dict[str, int] = {}
+        for c in comps:
+            for f in {_fkey(f) for f in c["features"] if f.strip()}:
+                counts[f] = counts.get(f, 0) + 1
+        top = sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))[:max_features]
+        groups = [{"name": f, "raw_features": [f]} for f, _ in top]
+        normalised = False
+    else:
+        normalised = True
     rows = []
     for c in comps:
-        have = {f.strip().lower() for f in c["features"]}
+        have = {_fkey(f) for f in c["features"]}
         rows.append({"name": c["name"], "category": c["category"], "price": c["price"],
                      "price_model": c["price_model"], "price_verified": c.get("price_verified", False),
                      "source_url": c["source_url"],
-                     "features": {col: col.lower() in have for col in cols}})
-    return {"feature_columns": cols, "rows": rows}
+                     "features": {g["name"]: bool(have & set(g["raw_features"])) for g in groups}})
+    # order columns by how many competitors offer them (most common first)
+    cols = sorted((g["name"] for g in groups), key=lambda n: -sum(r["features"][n] for r in rows))
+    return {"feature_columns": cols[:max_features], "normalised": normalised,
+            "groups": groups, "rows": rows}
 
 
 def run_competitors(llm: LLM, db: Database, s: Settings, top: int = 3) -> list[dict]:

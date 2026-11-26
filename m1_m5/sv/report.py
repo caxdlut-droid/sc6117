@@ -74,9 +74,12 @@ def build_report(db: Database, path: str = "outputs/report.md") -> str:
               f"flags: {', '.join(f['flags']) or 'none'}",
               "- Scores: " + ", ".join(f"{k} {v:.2f}" for k, v in sc.get("scores", {}).items()),
               f"- Solution concept (hypothesis, not evidence): {f.get('solution_concept', '')}", "",
-              "**Founder fit (M4)**", "", "| dimension | score | cited from profile | reason |", "|---|---|---|---|"]
+              "**Founder fit (M4)**", "",
+              "| dimension | what this MVP needs (hypothesis) | score | cited from profile | reason |",
+              "|---|---|---|---|---|"]
         for d, v in f.get("dimensions", {}).items():
-            L.append(f"| {d} | {v['score']}/2 | {_cell(v['profile_evidence'] or '-')} | {_cell(v['reason'])} |")
+            L.append(f"| {d} | {_cell(v.get('requirement', '-'))} | {v['score']}/4 | "
+                     f"{_cell(v['profile_evidence'] or '-')} | {_cell(v['reason'])} |")
         L += ["", f"Missing: {', '.join(f.get('missing', [])) or 'nothing flagged'}"]
         for r in f.get("citation_resets", []):
             L.append(f"- adjusted: {r}")
