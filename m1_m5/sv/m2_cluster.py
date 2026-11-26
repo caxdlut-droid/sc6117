@@ -5,7 +5,9 @@ single-item clusters so every source is kept.
 
 Second pass (merge): clusters whose names are close in embedding space (cosine >=
 merge_similarity) are shown to the LLM in pairs; only pairs it confirms as the same
-problem are merged. Every decision is stored in meta 'm2_merges' for audit."""
+problem are merged. Decisions are always made between the two groups' representative
+(largest) clusters, so merges cannot chain through intermediate clusters. Every
+decision is stored in meta 'm2_merges' for audit."""
 from __future__ import annotations
 
 import json
@@ -145,24 +147,38 @@ def merge_duplicates(llm: LLM, embedder: Embedder, s: Settings, clusters: list[d
     if len(clusters) < 2 or s.merge_similarity >= 1:
         return clusters, []
     name_emb = embedder.embed([c["canonical"] for c in clusters])
-    pairs = merge_candidates(name_emb, [len(c["members"]) for c in clusters],
-                             s.merge_similarity, s.merge_max_pairs)
-    uf, decisions = _UnionFind(len(clusters)), []
-    for i, j, sim in pairs:
-        if uf.find(i) == uf.find(j):      # already merged through another pair
+    sizes = [len(c["members"]) for c in clusters]
+    pairs = merge_candidates(name_emb, sizes, s.merge_similarity, s.merge_max_pairs)
+    # Each group is represented by its largest cluster (its "head"). A candidate pair is
+    # always decided between the two current heads, never between arbitrary members, so
+    # A~B and B~C cannot chain A and C together without A's group head matching C's.
+    uf, decisions, asked = _UnionFind(len(clusters)), [], set()
+    head = list(range(len(clusters)))
+    for i, j, _ in pairs:
+        ri, rj = uf.find(i), uf.find(j)
+        if ri == rj:
             continue
-        user = (f"A: {_describe(clusters[i], summaries, pos)}\n\n"
-                f"B: {_describe(clusters[j], summaries, pos)}")
+        hi, hj = head[ri], head[rj]
+        if (min(hi, hj), max(hi, hj)) in asked:
+            continue
+        sim = float(name_emb[hi] @ name_emb[hj])
+        if sim < s.merge_similarity:
+            continue
+        asked.add((min(hi, hj), max(hi, hj)))
+        user = (f"A: {_describe(clusters[hi], summaries, pos)}\n\n"
+                f"B: {_describe(clusters[hj], summaries, pos)}")
         try:
             d = llm.json(MergeDecision, M2_MERGE_SYSTEM, user, purpose="m2_merge")
         except StructureError as e:
             log.warning("merge decision failed, kept apart: %s", e)
             continue
-        decisions.append({"a": clusters[i]["canonical"], "b": clusters[j]["canonical"],
+        decisions.append({"a": clusters[hi]["canonical"], "b": clusters[hj]["canonical"],
                           "similarity": round(sim, 4), "same_problem": d.same_problem,
                           "reason": d.reason})
         if d.same_problem:
-            uf.union(i, j)
+            uf.union(ri, rj)
+            root = uf.find(ri)
+            head[root] = hi if sizes[hi] >= sizes[hj] else hj
     groups: dict[int, list[int]] = {}
     for k in range(len(clusters)):
         groups.setdefault(uf.find(k), []).append(k)

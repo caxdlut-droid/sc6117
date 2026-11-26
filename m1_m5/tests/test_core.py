@@ -204,6 +204,23 @@ class MergeTests(unittest.TestCase):
         self.assertIn("limit on entries per day", merged["reason"])
         self.assertEqual(sum(d["same_problem"] for d in dec), 1)
 
+    def test_merges_do_not_chain(self):
+        a = np.array([1.0, 0, 0])
+        b = np.array([0.95, 0.3122, 0])
+        c = np.array([0.80, 0.42, 0.4282])
+        vecs = {"A": a / np.linalg.norm(a), "B": b / np.linalg.norm(b), "C": c / np.linalg.norm(c)}
+        mk = lambda name, members: {"members": members, "outliers": [], "canonical": name,  # noqa: E731
+                                    "reason": "r", "method": "agglomerative"}
+        clusters = [mk("A", ["a1", "a2", "a3"]), mk("B", ["b1", "b2"]), mk("C", ["c1", "c2"])]
+        summ = ["a1", "a2", "a3", "b1", "b2", "c1", "c2"]
+        pos = {x: k for k, x in enumerate(summ)}
+        # The judge accepts A~B and B~C but rejects A~C.
+        same = lambda u: not (u.startswith("A: A") and "B: C" in u)  # noqa: E731
+        out, dec = merge_duplicates(StubMergeLLM(same), StubEmbedder(vecs), Settings(merge_similarity=0.78),
+                                    clusters, summ, pos)
+        self.assertEqual(sorted(len(c["members"]) for c in out), [2, 5])
+        self.assertEqual([(d["a"], d["b"], d["same_problem"]) for d in dec], [("A", "B", True), ("A", "C", False)])
+
     def test_rejected_pairs_stay_apart(self):
         llm = StubMergeLLM(lambda u: False)
         out, _ = merge_duplicates(llm, StubEmbedder(self.vecs), Settings(), self.clusters, self.summ, self.pos)
