@@ -53,7 +53,7 @@ and reproducible. Delete the DB to start over.
 | M1 | `sv/m1_profile.py` | Fixed-schema extraction → rule + LLM detection of missing / vague fields ("I can code") → up to 3 follow-up rounds → profile JSON + BGE embedding |
 | M2 sources | `sv/m2_collect.py` | Reddit (PRAW), HN Algolia, Google Play & Apple reviews (1–3★), Product Hunt GraphQL, file import for G2/Trustpilot manual samples, Amazon Reviews 2023, Yelp Open Dataset |
 | M2-A (4.1) | `sv/m2_extract.py`, `sv/prompts.py` | Screen → extract with the verbatim prompt & schema → `quote_ok` (NFKC + whitespace + lower-case substring); stored record has exactly the 4.1 fields |
-| M2-B (4.2) | `sv/m2_cluster.py` | BGE + HDBSCAN (or hierarchical) → LLM names cluster and flags outliers; invented ids ignored, outliers kept as own clusters |
+| M2-B (4.2) | `sv/m2_cluster.py` | BGE + hierarchical clustering (average linkage, cosine 0.25; HDBSCAN optional) → LLM names each cluster from up to 40 central items and flags outliers; invented ids ignored, outliers kept as own clusters |
 | M3-A (4.3) | `sv/m3_score.py` | Verbatim prompt & schema; evidence phrases must appear in the quote, otherwise downgraded |
 | M3-B (4.4) | `sv/scoring.py` | f, e, r, p and `evidence_score = 100 × (0.30f + 0.25e + 0.20r + 0.25p)`, one vote per author, flags, ±0.1 weight sensitivity of the top-5 |
 | M4 | `sv/m4_fit.py` | M3 top-N → embedding pre-filter vs. M1 vector → rubric (skills, budget, time, channel) with profile citations checked in code → `combined = evidence × fit`, top 3–5 |

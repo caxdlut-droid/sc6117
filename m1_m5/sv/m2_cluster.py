@@ -56,8 +56,8 @@ def run_clustering(llm: LLM, embedder: Embedder, db: Database, s: Settings) -> d
     if not items:
         raise SystemExit("No accepted pain items. Run collect + extract first.")
     summaries = [it["extraction"]["pain_summary"] for it in items]
-    labels = cluster_embeddings(embedder.embed(summaries), s.cluster_method,
-                                s.min_cluster_size, s.agglo_distance)
+    emb = embedder.embed(summaries)
+    labels = cluster_embeddings(emb, s.cluster_method, s.min_cluster_size, s.agglo_distance)
     final: list[dict] = []
     for idx in group_labels(labels):
         ids = [items[i]["item_id"] for i in idx]
@@ -65,7 +65,13 @@ def run_clustering(llm: LLM, embedder: Embedder, db: Database, s: Settings) -> d
             final.append({"members": ids, "outliers": [], "canonical": summaries[idx[0]],
                           "reason": "single item", "method": f"{s.cluster_method}:single"})
             continue
-        listing = "\n".join(f"[{items[i]['item_id']}] {summaries[i]}" for i in idx)
+        # Large clusters: show the LLM only the items closest to the centroid, so the
+        # answer (and any outlier list) stays short. Outliers can only come from that sample.
+        shown = idx
+        if len(idx) > s.label_sample:
+            centroid = emb[idx].mean(axis=0)
+            shown = [idx[j] for j in np.argsort(-(emb[idx] @ centroid))[:s.label_sample]]
+        listing = "\n".join(f"[{items[i]['item_id']}] {summaries[i]}" for i in shown)
         try:
             lab = llm.json(ClusterLabel, M2_CLUSTER_SYSTEM, listing, purpose="m2_cluster")
         except StructureError as e:

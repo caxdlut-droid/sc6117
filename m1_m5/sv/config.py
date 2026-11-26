@@ -58,9 +58,10 @@ class Settings:
     max_questions_per_round: int = 3
 
     # ---- M2 ----
-    cluster_method: str = "hdbscan"        # hdbscan | agglomerative
-    min_cluster_size: int = 2
-    agglo_distance: float = 0.35           # cosine distance threshold (agglomerative)
+    cluster_method: str = "agglomerative"  # agglomerative (hierarchical) | hdbscan
+    min_cluster_size: int = 2              # hdbscan only
+    agglo_distance: float = 0.25           # cosine distance threshold, average linkage
+    label_sample: int = 40                 # max items shown to the LLM when naming a cluster
 
     # ---- M3 ----
     weights: dict = field(default_factory=lambda: dict(DEFAULT_WEIGHTS))
@@ -101,5 +102,6 @@ class Settings:
             reddit_client_secret=_s("REDDIT_CLIENT_SECRET", ""),
             reddit_user_agent=_s("REDDIT_USER_AGENT", "startup-validator/0.1"),
             producthunt_token=_s("PRODUCTHUNT_TOKEN", ""),
-            cluster_method=_s("SV_CLUSTER_METHOD", "hdbscan"),
+            cluster_method=_s("SV_CLUSTER_METHOD", "agglomerative"),
+            agglo_distance=_f("SV_AGGLO_DISTANCE", 0.25),
         )
