@@ -1,0 +1,7 @@
+.venv/
+.env
+data/*.db
+data/*.db-*
+outputs/*
+!outputs/.gitkeep
+!data/.gitkeep

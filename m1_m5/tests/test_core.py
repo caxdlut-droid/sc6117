@@ -1,0 +1,224 @@
+"""Offline tests of the pure logic: quote check, scoring formula, sensitivity, schemas,
+M1 checks and the DeepSeek wrapper (fake client). No API key, no network."""
+import json
+import math
+import tempfile
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+
+import numpy as np
+from pydantic import ValidationError
+
+from sv.config import Settings
+from sv.db import Database
+from sv.llm import LLM, StructureError
+from sv.m1_profile import is_vague_skill, missing_fields, next_questions
+from sv.m2_cluster import cluster_embeddings, group_labels
+from sv.schemas import PainExtraction, SignalAnnotation
+from sv.scoring import (ItemSignal, dedupe_by_author, frequency_score, payment_score, perturbed_weights,
+                        recency_score, score_cluster, sensitivity)
+from sv.textutil import age_months, hash_author, quote_ok
+
+
+def sig(i, author="a", platform="reddit", age=1.0, emo=3, pay="none"):
+    return ItemSignal(f"i{i}", author or "", platform, age, emo, pay, f"http://x/{i}", "q")
+
+
+class QuoteTests(unittest.TestCase):
+    POST = "I really HATE tracking my   expenses in Excel.\nAnyone know a better way?"
+
+    def test_substring_after_normalisation(self):
+        self.assertTrue(quote_ok(self.POST, "hate tracking my expenses in excel."))
+
+    def test_fullwidth_normalised_by_nfkc(self):
+        self.assertTrue(quote_ok("price is ＄５ per month", "$5 per month"))
+
+    def test_paraphrase_and_fabrication_rejected(self):
+        self.assertFalse(quote_ok(self.POST, "expense tracking in spreadsheets is boring"))
+        self.assertFalse(quote_ok(self.POST, "I would pay $20 a month"))
+
+    def test_empty_and_whitespace_rejected(self):
+        self.assertFalse(quote_ok(self.POST, ""))
+        self.assertFalse(quote_ok(self.POST, "   "))
+
+    def test_author_hash_is_salted_and_stable(self):
+        self.assertEqual(hash_author("bob", "s1"), hash_author("bob", "s1"))
+        self.assertNotEqual(hash_author("bob", "s1"), hash_author("bob", "s2"))
+        self.assertTrue(hash_author("bob", "s").startswith("sha256:"))
+        self.assertEqual(hash_author(None, "s"), "")
+
+
+class ScoringTests(unittest.TestCase):
+    def test_frequency_formula(self):
+        self.assertEqual(frequency_score(0), 0.0)
+        self.assertAlmostEqual(frequency_score(5), math.log(6) / math.log(31))
+        self.assertEqual(frequency_score(30), 1.0)
+        self.assertEqual(frequency_score(500), 1.0)
+
+    def test_recency_half_life(self):
+        self.assertAlmostEqual(recency_score([sig(1, age=12.0)]), 0.5)
+        self.assertAlmostEqual(recency_score([sig(1, age=0.0)]), 1.0)
+        self.assertAlmostEqual(recency_score([sig(1, age=None)]), 0.5)
+
+    def test_payment_weights_and_cap(self):
+        self.assertAlmostEqual(payment_score([sig(1, pay="workaround"), sig(2, pay="switching_intent")]), 0.4)
+        self.assertEqual(payment_score([sig(i, f"a{i}", pay="explicit_wtp") for i in range(5)]), 1.0)
+
+    def test_one_vote_per_author_keeps_strongest(self):
+        out = dedupe_by_author([sig(1, "a"), sig(2, "a", pay="explicit_wtp"), sig(3, "b")])
+        self.assertEqual(len(out), 2)
+        self.assertIn("i2", {i.item_id for i in out})
+        self.assertEqual(len(dedupe_by_author([sig(1, None), sig(2, None)])), 2)
+
+    def test_total_matches_workflow_formula(self):
+        items = [sig(i, f"a{i}", platform=("reddit", "hackernews")[i % 2], age=12.0, emo=5,
+                     pay="explicit_wtp") for i in range(5)]
+        r = score_cluster("C1", "p", items)
+        f = math.log(6) / math.log(31)
+        expected = 100 * (0.30 * f + 0.25 * 1.0 + 0.20 * 0.5 + 0.25 * 1.0)
+        self.assertAlmostEqual(r["evidence_score"], round(expected, 2), places=1)
+        self.assertEqual(r["flags"], [])
+        self.assertEqual(set(r), {"cluster_id", "canonical_pain", "n_items", "n_authors", "n_platforms",
+                                  "scores", "evidence_score", "weights", "flags", "evidence"})
+
+    def test_flags(self):
+        weak = score_cluster("C", "p", [sig(1, "a", age=40), sig(2, "b", age=40)])
+        self.assertEqual(weak["flags"], ["low_evidence", "single_platform", "stale", "no_payment_signal"])
+        # 6 authors but a single platform is still low_evidence (workflow penalty rule)
+        one_platform = score_cluster("C", "p", [sig(i, f"a{i}", pay="workaround") for i in range(6)])
+        self.assertIn("low_evidence", one_platform["flags"])
+
+    def test_perturbation_renormalises(self):
+        variants = perturbed_weights({"frequency": .3, "emotion": .25, "recency": .2, "payment": .25}, 0.1)
+        self.assertEqual(len(variants), 8)
+        for _, w in variants:
+            self.assertAlmostEqual(sum(w.values()), 1.0)
+
+    def test_sensitivity_dominant_cluster_always_top(self):
+        comps = {f"C{i}": dict(frequency=v, emotion=v, recency=v, payment=v)
+                 for i, v in enumerate([0.9, 0.7, 0.5, 0.3, 0.2, 0.1])}
+        out = sensitivity(comps, {"frequency": .3, "emotion": .25, "recency": .2, "payment": .25}, k=5)
+        self.assertEqual(out["base_top_k"], ["C0", "C1", "C2", "C3", "C4"])
+        self.assertEqual(out["in_top_k_share"]["C0"], 1.0)
+        self.assertEqual(out["in_top_k_share"]["C5"], 0.0)
+        self.assertEqual(out["mean_jaccard"], 1.0)
+
+
+class SchemaTests(unittest.TestCase):
+    BASE = {"is_pain_point": True, "pain_summary": "x", "quote": "q", "pain_type": "time",
+            "target_user": "students", "workaround_mentioned": None,
+            "willingness_to_pay_signal": "none", "confidence": 0.5}
+
+    def test_long_strings_truncated_and_confidence_clamped(self):
+        d = PainExtraction.model_validate({**self.BASE, "quote": "a" * 500, "confidence": 1.7})
+        self.assertEqual(len(d.quote), 300)
+        self.assertEqual(d.confidence, 1.0)
+
+    def test_enum_extra_keys_and_ranges_rejected(self):
+        with self.assertRaises(ValidationError):
+            PainExtraction.model_validate({**self.BASE, "pain_type": "money"})
+        with self.assertRaises(ValidationError):
+            PainExtraction.model_validate({**self.BASE, "extra": 1})
+        with self.assertRaises(ValidationError):
+            SignalAnnotation.model_validate({"emotion_intensity": 6, "emotion_evidence": "",
+                                             "payment_signal": "none", "payment_evidence": ""})
+
+    def test_schema_shown_to_model_has_workflow_constraints(self):
+        sch = PainExtraction.model_json_schema()
+        self.assertFalse(sch["additionalProperties"])
+        self.assertEqual(sch["properties"]["quote"]["maxLength"], 300)
+
+
+class M1Tests(unittest.TestCase):
+    def test_vague_skills_and_missing_fields(self):
+        self.assertTrue(is_vague_skill("I can code"))
+        self.assertFalse(is_vague_skill("Python, 2 years, Django"))
+        p = {"interests": ["fintech"], "skills": ["coding"], "budget_sgd": 0, "hours_per_week": None,
+             "network": [], "location": "Singapore", "vague_fields": [], "follow_up_questions": []}
+        self.assertEqual(missing_fields(p), ["skills", "hours_per_week", "network"])
+        self.assertEqual(len(next_questions(p)), 3)
+
+    def test_complete_profile_asks_nothing(self):
+        p = {"interests": ["fintech"], "skills": ["Python, 3 years"], "budget_sgd": 500, "hours_per_week": 10,
+             "network": ["NTU students"], "location": "Singapore", "vague_fields": [],
+             "follow_up_questions": ["Anything else?"]}
+        self.assertEqual(next_questions(p), [])
+
+
+class ClusterTests(unittest.TestCase):
+    def test_two_groups_and_noise(self):
+        rng = np.random.default_rng(0)
+        a = np.array([1, 0, 0]) + rng.normal(0, 0.01, (4, 3))
+        b = np.array([0, 1, 0]) + rng.normal(0, 0.01, (4, 3))
+        for method in ("hdbscan", "agglomerative"):
+            labels = cluster_embeddings(np.vstack([a, b, [[0, 0, 1]]]), method)
+            groups = group_labels(labels)
+            self.assertIn([0, 1, 2, 3], groups, method)
+            self.assertIn([4, 5, 6, 7], groups, method)
+        self.assertEqual(list(cluster_embeddings(np.ones((1, 3)))), [0])
+
+
+def fake_response(content: str):
+    return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=content))],
+                           usage=SimpleNamespace(prompt_tokens=10, completion_tokens=5))
+
+
+class FakeClient:
+    def __init__(self, replies):
+        self.replies, self.calls = list(replies), []
+        self.chat = SimpleNamespace(completions=SimpleNamespace(create=self._create))
+
+    def _create(self, **kw):
+        self.calls.append(kw)
+        return fake_response(self.replies.pop(0))
+
+
+class LLMWrapperTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.db = Database(str(Path(self.tmp.name) / "t.db"))
+        self.s = Settings()
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_json_mode_schema_in_prompt_and_cache(self):
+        good = json.dumps({"emotion_intensity": 3, "emotion_evidence": "hate", "payment_signal": "none",
+                           "payment_evidence": ""})
+        client = FakeClient([good])
+        llm = LLM(self.s, self.db, client)
+        a = llm.json(SignalAnnotation, "sys json", "user")
+        self.assertEqual(a.emotion_intensity, 3)
+        kw = client.calls[0]
+        self.assertEqual(kw["response_format"], {"type": "json_object"})
+        self.assertEqual(kw["model"], "deepseek-chat")
+        self.assertIn('"emotion_intensity"', kw["messages"][0]["content"])
+        llm.json(SignalAnnotation, "sys json", "user")          # served from cache
+        self.assertEqual(len(client.calls), 1)
+
+    def test_one_repair_then_success(self):
+        good = json.dumps({"emotion_intensity": 2, "emotion_evidence": "", "payment_signal": "none",
+                           "payment_evidence": ""})
+        client = FakeClient(['{"emotion_intensity": 9}', good])
+        a = LLM(self.s, self.db, client).json(SignalAnnotation, "sys json", "u")
+        self.assertEqual(a.emotion_intensity, 2)
+        self.assertEqual(len(client.calls[1]["messages"]), 4)   # error fed back once
+
+    def test_two_failures_raise_structure_error(self):
+        client = FakeClient(["not json", "{}"])
+        with self.assertRaises(StructureError):
+            LLM(self.s, self.db, client).json(SignalAnnotation, "sys json", "u2")
+        usage = self.db.query("SELECT SUM(1-ok) failed FROM llm_usage")[0]["failed"]
+        self.assertEqual(usage, 2)
+
+
+class DateTests(unittest.TestCase):
+    def test_age_months(self):
+        self.assertIsNone(age_months(None))
+        self.assertIsNone(age_months("not-a-date"))
+        self.assertGreater(age_months("2020-01-01T00:00:00Z"), 12)
+
+
+if __name__ == "__main__":
+    unittest.main()

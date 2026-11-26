@@ -1,0 +1,26 @@
+[project]
+name = "startup-validator-m1-m5"
+version = "0.1.0"
+description = "Startup Validator compulsory modules M1-M5 (DeepSeek API, Python 3.12)"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "openai>=1.60",             # DeepSeek speaks the OpenAI chat-completions protocol
+    "pydantic>=2.7",
+    "python-dotenv>=1.0",
+    "numpy>=1.26",
+    "scikit-learn>=1.4",        # HDBSCAN / agglomerative clustering, TF-IDF fallback
+    "scipy>=1.11",              # Spearman / Kendall for the M3 evaluation
+    "fastembed>=0.4",           # local BGE embeddings (DeepSeek has no embedding API)
+    "requests>=2.31",
+    "beautifulsoup4>=4.12",
+    "praw>=7.7",                # Reddit official API
+    "google-play-scraper>=1.2", # Play Store reviews (M2) and listings (M5)
+    "ddgs>=9.0",                # web search for M5
+]
+
+[dependency-groups]
+trends = ["pytrends>=4.9", "pandas>=2.0"]   # optional Google Trends check (M3 auxiliary data)
+
+[tool.uv]
+package = false

@@ -1,0 +1,83 @@
+# Startup Validator — M1–M5 (DeepSeek, Python 3.12)
+
+Implements the compulsory modules of the Track 2 workflow (`Startup_Validator_Workflow`):
+
+```
+M1 founder profile ──────────────────────────────┐
+public sources → M2 screen → extract → quote check → cluster → M3 annotate → score → M4 fit → M5 competitors → report.md
+```
+
+Core rule: **the LLM only extracts, classifies and summarises; it never creates facts.**
+Every pain point keeps its source link and a quote that code checks is a substring of the
+original post. Anything that fails a check is dropped or downgraded and **counted** as unsupported.
+
+## Setup
+```bash
+cd m1_m5
+uv sync                    # creates .venv with Python 3.12 from uv.lock
+cp .env.example .env       # add DEEPSEEK_API_KEY (and optional Reddit / Product Hunt keys)
+uv run python -m unittest discover -s tests -v    # offline, no key or network needed
+```
+The first run that needs embeddings downloads the BGE model (`BAAI/bge-small-en-v1.5`, ~70 MB)
+from Hugging Face. If you cannot download it, set `SV_EMBED_BACKEND=tfidf`.
+
+## Run
+```bash
+uv run python run.py profile                                   # M1 interview (2–3 follow-up rounds)
+uv run python run.py collect --queries "split bills" "shared expenses" \
+    --hn --subreddits singapore personalfinance --play com.example.app --apple 123456789
+uv run python run.py import --file data/g2_sample.csv --platform g2      # manual samples (optional)
+uv run python run.py import --file data/amazon.jsonl --format amazon     # Amazon Reviews 2023 (optional)
+uv run python run.py extract --domain "shared living expenses"  # M2-A
+uv run python run.py cluster                                    # M2-B
+uv run python run.py score                                      # M3-A + M3-B + sensitivity
+uv run python run.py match                                      # M4 (top 3–5 marked *)
+uv run python run.py compete --top 3                            # M5
+uv run python run.py report                                     # outputs/report.md
+uv run python run.py stats                                      # funnel, unsupported counts, token usage
+```
+Everything (LLM answers, embeddings, page snapshots) is cached in `data/sv.db`, so re-runs and demos are free
+and reproducible. Delete the DB to start over.
+
+## DeepSeek specifics
+* DeepSeek uses the OpenAI-compatible API (`base_url=https://api.deepseek.com`, model `deepseek-chat`).
+* It supports JSON mode (`response_format={"type":"json_object"}`) but **not** strict JSON-schema output.
+  `sv/llm.py` therefore appends the JSON Schema to the system prompt, validates the reply with Pydantic,
+  feeds any schema error back **once**, and otherwise raises `StructureError` (the item is marked for manual review).
+* DeepSeek has no embedding endpoint, so embeddings use the workflow's open option, **BGE** (local, via fastembed).
+* There is no DeepSeek "mini" model; the screening step uses `SV_MODEL_MINI` (default `deepseek-chat`).
+
+## Mapping to the workflow
+| Workflow | File | What it does |
+|---|---|---|
+| M1 | `sv/m1_profile.py` | Fixed-schema extraction → rule + LLM detection of missing / vague fields ("I can code") → up to 3 follow-up rounds → profile JSON + BGE embedding |
+| M2 sources | `sv/m2_collect.py` | Reddit (PRAW), HN Algolia, Google Play & Apple reviews (1–3★), Product Hunt GraphQL, file import for G2/Trustpilot manual samples, Amazon Reviews 2023, Yelp Open Dataset |
+| M2-A (4.1) | `sv/m2_extract.py`, `sv/prompts.py` | Screen → extract with the verbatim prompt & schema → `quote_ok` (NFKC + whitespace + lower-case substring); stored record has exactly the 4.1 fields |
+| M2-B (4.2) | `sv/m2_cluster.py` | BGE + HDBSCAN (or hierarchical) → LLM names cluster and flags outliers; invented ids ignored, outliers kept as own clusters |
+| M3-A (4.3) | `sv/m3_score.py` | Verbatim prompt & schema; evidence phrases must appear in the quote, otherwise downgraded |
+| M3-B (4.4) | `sv/scoring.py` | f, e, r, p and `evidence_score = 100 × (0.30f + 0.25e + 0.20r + 0.25p)`, one vote per author, flags, ±0.1 weight sensitivity of the top-5 |
+| M4 | `sv/m4_fit.py` | M3 top-N → embedding pre-filter vs. M1 vector → rubric (skills, budget, time, channel) with profile citations checked in code → `combined = evidence × fit`, top 3–5 |
+| M5 | `sv/m5_competitors.py` | LLM query plan → web + Play + App Store search → robots.txt-aware fetch of site and pricing page → extract {name, features, price, target_user, source_url}; prices must be quoted from the page; gaps from 1–2★ reviews must quote the review; coverage status instead of "blue ocean" |
+| Eval (5) | `sv/evaluate.py`, `sv/report.py` | M2 P/R/F1 vs. labels, M3 Spearman/Kendall vs. human ranking, traceability counts |
+
+All thresholds (weights, `min_authors`, half-life, cluster settings, top-N) are in `sv/config.py`.
+
+## Evaluation helpers
+```bash
+uv run python run.py eval-m2 --labels data/m2_labels.csv      # columns: item_id,is_pain_point
+uv run python run.py eval-m3 --ranking data/human_rank.csv    # columns: cluster_id,human_rank
+uv sync --group trends && uv run python run.py trend --keyword "split bills"   # optional Google Trends
+```
+
+## Import file format (manual sampling)
+CSV or JSONL with `text` and `source_url` (required) and optional `item_id, platform, post_date, author, rating`.
+Rows rated above 3 are skipped unless `--max-rating -1`.
+
+## Notes and limits
+* Respect each platform's terms. Reddit needs an approved script app; Product Hunt needs a developer token.
+* M5 fetches only pages allowed by robots.txt, one request per second. Web search uses `ddgs`;
+  replace `web_search()` with any search API you prefer.
+* Not implemented from the workflow's optional extras: GoEmotions/RoBERTa sentiment cross-check,
+  Crunchbase / Wayback Machine lookups.
+* The quote check is exact after normalisation, as in workflow 4.1. If the model changes curly quotes,
+  the item is dropped and shows up in `stats` as `quote_not_in_source`.
