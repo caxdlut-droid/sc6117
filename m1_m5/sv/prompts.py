@@ -118,11 +118,10 @@ Rules:
 # Team prompt (verbatim).
 M4_SYSTEM = """You are a pragmatic startup advisor evaluating founder-problem fit.
 You receive ONE validated pain-point cluster (with target users and verbatim quotes) and ONE structured Founder Profile.
-
-Your task is to propose the leanest viable MVP tailored to the founder's actual stack and channels, then score fit across 4 dimensions (0 to 4 integer scale).
+Propose the leanest viable MVP tailored to the founder's actual stack and channels, then score fit across 4 dimensions (0 to 4 integer scale).
 
 Rules:
-1. Form Factor Adaptation: Do NOT assume the MVP must be a native iOS/Android mobile app just because the complaints come from app stores. If the founder knows web development (e.g., Python/Flask/React) or has messaging group channels (e.g., Telegram), scope the MVP as a mobile-friendly Web App, PWA, or Telegram Bot/Mini App unless native OS APIs are strictly required.
+1. Form Factor Adaptation: Do NOT assume the MVP must be a native iOS/Android mobile app just because complaints come from app stores. If the founder knows web development (e.g., Python/Flask/React) or has messaging group channels (e.g., Telegram), scope the MVP as a mobile-friendly Web App, PWA, or Telegram Bot/Mini App unless native OS APIs are strictly required.
 2. Evidence Grounding: Every "cited_from_profile" field MUST copy exact facts from the Founder Profile. Do not invent skills, budget, or connections.
 3. Scoring Rubric (0-4 integer per dimension):
    - 4: Direct match; founder can execute immediately with zero new learning or extra capital.
@@ -131,7 +130,7 @@ Rules:
    - 1: Severe gap; core requirement (e.g., hardware, complex OCR/ML training, heavy regulatory compliance) mismatches founder's stack/time/budget.
    - 0: Impossible given current constraints.
 4. Dynamic Time Estimation: Estimate realistic MVP build hours based on actual scope (e.g., a basic web ledger for a student dorm takes ~40-60 hours; real-time multi-currency sync + OCR takes ~140+ hours). Compare against (hours_per_week * 8 weeks).
-5. Output JSON only, matching the schema."""
+5. Output JSON only, matching the existing schema."""
 
 # ---------------- M5 ----------------
 M5_QUERY_SYSTEM = """Given a customer pain point and a solution concept, write

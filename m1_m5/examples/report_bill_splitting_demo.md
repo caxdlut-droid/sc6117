@@ -27,23 +27,23 @@ Weight sensitivity (each weight +/-0.1): top-5 unchanged in 3/8 variants, mean J
 
 ## #1 Paid tier is overpriced and offers little added value while the free tier is too limited, making the app less usable than before.
 
-- Combined **78.85** = evidence **78.85** x fit **1.0** (evidence rank 1, top-5 stability 100%)
+- Combined **73.92** = evidence **78.85** x fit **0.938** (evidence rank 1, top-5 stability 100%)
 - Authors 32 / items 36 / platforms 2; flags: none
 - Scores: frequency 1.00, emotion 0.51, recency 0.56, payment 1.00
 
 **Founder fit (M4)**
 
-- Leanest MVP (hypothesis, not evidence): `telegram_mini_app` - A Telegram Mini App for NTU hall students to split shared expenses (rent, utilities, groceries) with a free, unlimited ledger, simple balances, and CSV export. No paywalls, no premium tiers. Built with Flask backend and React frontend, leveraging the founder's existing Telegram groups for distributi (native needed: No native OS APIs required; Telegram Mini App provides seamless access within existing student channels.)
+- Leanest MVP (hypothesis, not evidence): `telegram_mini_app` - A free, no-paywall shared-expense splitter for NTU hall groups: create a group, log shared costs (rent, utilities, groceries), auto-calculate who owes whom, and export a simple CSV/summary. Distributed via existing NTU hall Telegram groups; no premium tier, no feature gating. (native needed: None — core flows (ledger, split math, export) are pure web; Telegram Mini App gives distribution and identity without native OS APIs.)
 - Build time: estimated 60 h vs available 80 h (hours/week x 8)
 
 | dimension | score | cited from profile | reasoning |
 |---|---|---|---|
-| skills | 4/4 | Python, 2 years, built Flask web apps, basic React | Founder has direct experience with Flask and React, exactly the stack needed for a Telegram Mini App. No new learning required. |
-| budget | 4/4 | Budget (SGD): 500.0 | MVP can be built with free tiers (Telegram Bot API, Heroku free dyno or similar, SQLite) and minimal costs, well within SGD 500. |
-| time | 4/4 | Available build time: 80 hours (hours_per_week * 8 weeks) | Estimated 60 hours is within the 80-hour budget, leaving buffer for testing and iteration. |
-| channel | 4/4 | Network: NTU hall Telegram groups (~300 students), NTU Fintech Club | Direct access to target users via existing Telegram groups enables immediate distribution and feedback. |
+| skills | 4/4 | Python, 2 years, built Flask web apps, basic React | Flask backend + basic React frontend maps directly to a Telegram Mini App (web view). No new stack needed; only light Telegram WebApp SDK wiring. |
+| budget | 4/4 | Budget (SGD): 500.0 | Free-tier hosting (e.g., Render/Fly) + free Postgres/SQLite and Telegram Bot API cost ~SGD 0-20/mo, well within SGD 500 for 8 weeks. |
+| time | 3/4 | Hours per week: 10.0; Available build time: 80 hours | ~60h scope fits the 80h budget with buffer, but Telegram Mini App SDK + auth is a minor new learning curve; feasible in 8 weeks at 10h/wk. |
+| channel | 4/4 | Network: NTU hall Telegram groups (~300 students), NTU Fintech Club | Direct access to ~300 students already in Telegram groups — the exact distribution channel for a Telegram Mini App; zero acquisition cost for first users. |
 
-Missing: No explicit mention of database or hosting experience, but can use free tiers with existing Python knowledge., No prior experience with Telegram Bot API, but simple to learn and integrate with Flask.
+Missing: Telegram Bot API / Mini App SDK familiarity (minor, learnable), Free-tier DB choice and data persistence plan, Simple onboarding/UX copy to counter 'paywall fatigue' trust gap, Basic analytics to track activation in hall groups
 
 **Evidence (M2/M3)**
 
@@ -58,12 +58,12 @@ Missing: No explicit mention of database or hosting experience, but can use free
 
 **Competitor scan (M5)**: coverage `competitors_found`, direct 4, substitutes 0, sources appstore, googleplay
 
-| competitor | type | price | Expense tracking & balances | Multi-currency | Flexible splitting | Debt settlement / payments | Offline mode | Free tier / no limits | Export & backup | Groups & collaboration | Paid tier / premium features | Receipts & photos | source |
+| competitor | type | price | Offline mode | Multi-currency & conversion | Flexible splitting | Debt settlement | Receipt scanning & photos | Export & backup | Unlimited ad-free access | Multiple payers | Recurring bills | Group sharing without sign-up | source |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Splitwise | direct | Free; in-app purchases $1.48 - $119.99 per item | x | x | x | x | x |  | x | x | x |  | [link](https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile) |
-| tricount: Split & Settle Bills | direct | 0 SGD | x | x | x | x | x | x |  |  |  | x | [link](https://play.google.com/store/apps/details?id=com.tribab.tricount.android) |
-| Splid | direct | Free; in-app purchases $4.49 per item | x | x | x | x | x | x | x |  |  |  | [link](https://play.google.com/store/apps/details?id=splid.teamturtle.com.splid) |
-| Microsoft Excel | direct | Free; in-app purchases $1.29 - $289.99 per item | x |  |  |  |  |  |  | x |  |  | [link](https://play.google.com/store/apps/details?id=com.microsoft.office.excel) |
+| Splitwise | direct | Free; in-app purchases $1.48 - $119.99 per item | x | x | x | x | x | x |  | x | x |  | [link](https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile) |
+| Splid | direct | Free; in-app purchases $4.49 per item | x | x | x | x |  | x |  |  |  | x | [link](https://play.google.com/store/apps/details?id=splid.teamturtle.com.splid) |
+| tricount: Split & Settle Bills | direct | 0 SGD | x | x | x | x | x |  | x |  |  |  | [link](https://play.google.com/store/apps/details?id=com.tribab.tricount.android) |
+| Settle Up – Group Expenses | direct | Free; in-app purchases $1.21 - $209.98 per item | x | x | x | x | x | x | x | x | x | x | [link](https://play.google.com/store/apps/details?id=cz.destil.settleup) |
 
 Differentiation gaps (from 1-2 star competitor reviews):
 - No affordable middle-tier or one-time payment option between a too-limited free tier and an expensive subscription. (Splitwise): "your jump from free to pro version is very steep. here's a suggestion. have multiple pricing tier, like lite, basic, everyday user and pro for example." [source](https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile&reviewId=8095aa38-a967-49d5-a14b-417f45303c9a)
@@ -85,17 +85,17 @@ Differentiation gaps (from 1-2 star competitor reviews):
 
 **Founder fit (M4)**
 
-- Leanest MVP (hypothesis, not evidence): `web_app` - A mobile-friendly web app for NTU hall students to track shared expenses and see a clear netted settlement (who owes whom). Users create a group, add expenses with payers and participants, and the app computes minimal transactions. No real-time sync or OCR; manual entry only. (native needed: No native OS APIs required; web app suffices for expense tracking and settlement.)
+- Leanest MVP (hypothesis, not evidence): `web_app` - A mobile-friendly web app (Flask + React) where a group leader creates a shared ledger, adds members and expenses, and the app computes netted balances (who owes whom) with a clear, auditable breakdown. No real-time sync; manual refresh. Invite via link shared in Telegram groups. (native needed: No native OS APIs required; web app suffices for expense tracking and balance calculation.)
 - Build time: estimated 60 h vs available 80 h (hours/week x 8)
 
 | dimension | score | cited from profile | reasoning |
 |---|---|---|---|
-| skills | 4/4 | Python, 2 years, built Flask web apps, basic React | Founder has direct experience building Flask web apps and basic React, which are exactly the skills needed for this MVP. No new learning required. |
+| skills | 4/4 | Python, 2 years, built Flask web apps, basic React | Founder has direct experience with Flask and React, exactly the stack needed for a web app MVP. No new learning required. |
 | budget | 4/4 | Budget (SGD): 500.0 | MVP can be built with free tiers (e.g., Heroku free dyno, SQLite) and minimal costs for domain/hosting, well within SGD 500. |
-| time | 4/4 | Available build time: 80 hours (hours_per_week * 8 weeks) | Estimated 60 hours is within the 80-hour budget, leaving buffer for testing and iteration. |
-| channel | 4/4 | Network: NTU hall Telegram groups (~300 students), NTU Fintech Club | Founder has direct access to target users via Telegram groups and Fintech Club, enabling immediate distribution and feedback. |
+| time | 4/4 | Hours per week: 10.0, Available build time: 80 hours | Estimated 60 hours fits comfortably within 80-hour budget, leaving buffer for testing and iteration. |
+| channel | 4/4 | Network: NTU hall Telegram groups (~300 students), NTU Fintech Club | Direct access to target users (students sharing expenses) via Telegram groups and fintech club, enabling quick distribution and feedback. |
 
-Missing: No user validation beyond app store reviews, No clear monetization strategy, Potential competition from existing apps like Splitwise
+Missing: No explicit mention of database or hosting skills, but can use free-tier services with existing Python knowledge., No prior experience with payment integration, but MVP does not require it.
 
 **Evidence (M2/M3)**
 
@@ -108,14 +108,14 @@ Missing: No user validation beyond app store reviews, No clear monetization stra
 - [play_d64c4e3b-8e11-49e7-a321-7b9866fa1217] "There is a glitch in this app...wrong calculations of split expenses. dont download it" (googleplay, emotion 4/5, payment: none) [source](https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile&reviewId=d64c4e3b-8e11-49e7-a321-7b9866fa1217)
 - [play_0836c1bf-cd94-40e3-a21b-b4c72e84eabe] "Older version was good. Newer UI is very complex to use. Even there is balance mis-match in newer version." (googleplay, emotion 3/5, payment: none) [source](https://play.google.com/store/apps/details?id=cz.destil.settleup&reviewId=0836c1bf-cd94-40e3-a21b-b4c72e84eabe)
 
-**Competitor scan (M5)**: coverage `insufficient_coverage`, direct 3, substitutes 1, sources googleplay
+**Competitor scan (M5)**: coverage `competitors_found`, direct 3, substitutes 1, sources appstore, googleplay
 
-| competitor | type | price | Flexible expense splitting | Multi-currency support | Groups and shared finances | Offline access and sync | Reports and exports | Debt simplification / settlement | Expense and IOU tracking | Notifications and activity history | Automatic balance calculation | Multiple payers per expense | source |
+| competitor | type | price | Debt simplification / settlement | Multi-currency | Expense tracking / categorization | Flexible splitting | Offline access | Balance overviews | Groups and friendships | Integrated payments | Backup and restore | Recurring bills | source |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Splitwise | direct | Free; in-app purchases $1.48 - $119.99 per item | x | x | x | x | x | x |  | x | x | x | [link](https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile) |
-| WeXpense - Split Bills | direct | Free; in-app purchases $2.49 - $12.99 per item | x | x | x | x | x |  | x | x | x |  | [link](https://play.google.com/store/apps/details?id=com.expensecount.groupExpense) |
-| Settle Up – Group Expenses | direct | Free; in-app purchases $1.21 - $209.98 per item | x | x | x | x | x | x | x | x |  | x | [link](https://play.google.com/store/apps/details?id=cz.destil.settleup) |
-| Money Tracker - Expense & Budget | indirect_substitute | Free; in-app purchases $4.48 - $36.90 per item | x | x | x | x | x | x | x |  |  |  | [link](https://play.google.com/store/apps/details?id=com.freeman.moneymanager) |
+| Splitwise | direct | Free; in-app purchases $1.48 - $119.99 per item | x | x | x | x | x | x | x | x | x | x | [link](https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile) |
+| Splid | direct | Free; in-app purchases $4.49 per item | x | x | x | x | x |  | x |  |  |  | [link](https://play.google.com/store/apps/details?id=splid.teamturtle.com.splid) |
+| tricount: Split & Settle Bills | direct | 0 SGD | x | x | x | x | x | x |  |  |  |  | [link](https://play.google.com/store/apps/details?id=com.tribab.tricount.android) |
+| Money Manager Expense & Budget | indirect_substitute | Free; subscription US$2.49/month, US$19.99/year | x | x | x |  |  |  |  | x | x |  | [link](https://apps.apple.com/sg/app/money-manager-expense-budget/id560481810?uo=4) |
 
 Differentiation gaps (from 1-2 star competitor reviews):
 - Users cannot get a correct, clear netted breakdown of who owes whom because the app shows wrong amounts owed even when group splits are calculated correctly. (Splitwise): "Recently its calculating the group splits correctly. showing the wrong amount that is owed." [source](https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile&reviewId=884c1084-95b5-4381-9cb5-ce4fcaabe0b8)
@@ -147,17 +147,17 @@ Differentiation gaps (from 1-2 star competitor reviews):
 
 **Founder fit (M4)**
 
-- Leanest MVP (hypothesis, not evidence): `telegram_bot` - A free Telegram bot for NTU hall students to log shared expenses and auto-split balances in a group chat. Commands like /add, /split, /balance, /settle. No subscription; optional one-time 'pro' unlock later. Leverages existing hall Telegram groups for distribution. (native needed: None; no native OS APIs needed. Telegram bot reaches users where they already coordinate hall expenses.)
-- Build time: estimated 55 h vs available 80 h (hours/week x 8)
+- Leanest MVP (hypothesis, not evidence): `web_app` - A mobile-friendly web app for splitting shared living expenses (rent, utilities, groceries) among flatmates. Users create a group, log expenses, and see who owes whom. Free with optional ad-free tier at a low price (e.g., SGD 2/month or SGD 10/year). Built with Flask and React, deployed on a free-ti (native needed: No native OS APIs required; web app suffices for expense logging and splitting.)
+- Build time: estimated 60 h vs available 80 h (hours/week x 8)
 
 | dimension | score | cited from profile | reasoning |
 |---|---|---|---|
-| skills | 4/4 | Python, 2 years, built Flask web apps, basic React | Telegram bot in Python uses the founder's existing Python skills; no new stack needed. Flask experience covers any webhook/DB backend. |
-| budget | 4/4 | Budget (SGD): 500.0 | Telegram Bot API is free; free-tier hosting (e.g., Render/Fly) and SQLite keep costs near zero, well within SGD 500. |
-| time | 4/4 | Available build time: 80 hours (hours_per_week * 8 weeks) | ~55h estimate fits comfortably in the 80h budget, leaving room for testing with hall groups. |
-| channel | 4/4 | Network: NTU hall Telegram groups (~300 students), NTU Fintech Club | Direct access to ~300 students already in Telegram groups; bot can be shared in-chat, matching the exact distribution channel. |
+| skills | 4/4 | Python, 2 years, built Flask web apps, basic React | Founder has direct experience with Flask and React, exactly the stack needed for a web app MVP. No new learning required. |
+| budget | 4/4 | Budget (SGD): 500.0 | MVP can be built with free-tier services (e.g., Heroku free dyno, SQLite) and minimal costs for domain (optional). Budget is more than sufficient. |
+| time | 4/4 | Hours per week: 10.0, Available build time: 80 hours | Estimated 60 hours is within the 80-hour available time. Founder can complete within 8 weeks at 10 hours/week. |
+| channel | 4/4 | Network: NTU hall Telegram groups (~300 students), NTU Fintech Club | Direct access to target users (students in shared living) via Telegram groups and fintech club. Can promote and gather feedback easily. |
 
-Missing: No explicit pricing/monetization validation beyond 'too expensive' complaints, Need to confirm hall students actually want a bot vs. existing apps, No legal/DPA consideration for storing expense data (minor)
+Missing: No explicit validation of willingness to pay for a low-cost alternative, No mention of existing competitors (e.g., Splitwise) and differentiation strategy
 
 **Evidence (M2/M3)**
 
@@ -172,12 +172,12 @@ Missing: No explicit pricing/monetization validation beyond 'too expensive' comp
 
 **Competitor scan (M5)**: coverage `competitors_found`, direct 4, substitutes 0, sources appstore, googleplay
 
-| competitor | type | price | Multi-currency | Offline mode | Export & backup | Budgets & analytics | Expense splitting | Debt settlement / payments | Premium / paid features | Recurring transactions | Group sharing & access | Receipt scanning | source |
+| competitor | type | price | Budgeting and spending insights | Group collaboration and sharing | Expense splitting and settlement | Multi-currency support | Data export and backup | Recurring and installment tracking | Receipt scanning and storage | Integrated payments | AI assistant and input | Search and history | source |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | Splitwise | direct | Free; in-app purchases $1.48 - $119.99 per item | x | x | x | x | x | x | x | x |  | x | [link](https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile) |
-| Splid | direct | Free; in-app purchases $4.49 per item | x | x | x | x | x | x |  |  | x |  | [link](https://play.google.com/store/apps/details?id=splid.teamturtle.com.splid) |
-| Settle Up – Group Expenses | direct | Free; in-app purchases $1.21 - $209.98 per item | x | x | x | x | x | x | x |  | x |  | [link](https://play.google.com/store/apps/details?id=cz.destil.settleup) |
-| Trackwallet: Budget & Expenses | direct | Free; in-app purchases $1.49 - $39.99 per item | x | x | x | x |  |  |  | x |  |  | [link](https://play.google.com/store/apps/details?id=pw.ninthfi.myincome) |
+| Splid | direct | Free; in-app purchases $4.49 per item | x | x | x | x | x |  |  |  |  |  | [link](https://play.google.com/store/apps/details?id=splid.teamturtle.com.splid) |
+| Flatmates | direct | Free; in-app purchases $9.48 - $67.98 per item |  |  |  |  |  |  |  |  |  |  | [link](https://play.google.com/store/apps/details?id=au.com.reagroup.flatmates) |
+| Payto: AI Expense Manager | direct | Free | x | x |  |  |  | x |  |  | x |  | [link](https://apps.apple.com/sg/app/payto-ai-expense-manager/id6761049047?uo=4) |
 
 Differentiation gaps (from 1-2 star competitor reviews):
 - Free tier caps daily expense entries, making the app unusable for trips or ongoing shared expenses (Splitwise): "then after 4 expenses, YOU CAN NO LONGER ADD ANY. There is a daily expense cap of 4. that is crazy. what is this app even for??? you can't use it for vacations with friends with that limit." [source](https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile&reviewId=4cf1f1df-7364-4db7-87f2-6c43ce60a59a)
@@ -193,23 +193,23 @@ Differentiation gaps (from 1-2 star competitor reviews):
 
 ## #4 Shared financial records fail to sync reliably across devices and users, causing missing or inconsistent data and eroding trust.
 
-- Combined **64.94** = evidence **64.94** x fit **1.0** (evidence rank 6, top-5 stability 38%)
+- Combined **56.82** = evidence **64.94** x fit **0.875** (evidence rank 6, top-5 stability 38%)
 - Authors 110 / items 116 / platforms 1; flags: low_evidence, single_platform
 - Scores: frequency 1.00, emotion 0.52, recency 0.60, payment 0.40
 
 **Founder fit (M4)**
 
-- Leanest MVP (hypothesis, not evidence): `web_app` - A mobile-friendly web app for shared expense tracking with real-time sync across devices. Users create groups, add expenses, and see updates instantly via WebSockets. Built with Flask (backend) and React (frontend), using SQLite for simplicity. Deployed on a free-tier service like Render or Railway. (native needed: No native OS APIs required; web app suffices for core functionality.)
-- Build time: estimated 60 h vs available 80 h (hours/week x 8)
+- Leanest MVP (hypothesis, not evidence): `web_app` - A mobile-friendly web app for shared expense tracking with real-time sync via WebSockets. Users create groups, add expenses, and see live updates. Built with Flask (backend) and React (frontend), using SQLite for simplicity. Deployed on a free-tier service (e.g., Render) to stay within budget. (native needed: No native OS APIs required; web app suffices for core functionality.)
+- Build time: estimated 70 h vs available 80 h (hours/week x 8)
 
 | dimension | score | cited from profile | reasoning |
 |---|---|---|---|
-| skills | 4/4 | Python, 2 years, built Flask web apps, basic React | Founder has direct experience with Flask and React, which are the core technologies for this MVP. No new learning required. |
-| budget | 4/4 | Budget (SGD): 500.0 | MVP can be built with free tiers (e.g., Render, SQLite) and minimal costs for domain (optional). Budget is more than sufficient. |
-| time | 4/4 | Available build time: 80 hours (hours_per_week * 8 weeks) | Estimated 60 hours is within the 80-hour available time, leaving buffer for testing and deployment. |
-| channel | 4/4 | Network: NTU hall Telegram groups (~300 students), NTU Fintech Club | Founder has direct access to target users via Telegram groups and fintech club, enabling immediate user acquisition and feedback. |
+| skills | 3/4 | Python, 2 years, built Flask web apps, basic React | Founder has Flask and basic React skills, but real-time sync (WebSockets) and responsive UI may require minor learning. Doable within 8 weeks. |
+| budget | 4/4 | Budget (SGD): 500.0 | MVP can be built with free tiers (Render, SQLite) and minimal costs (domain ~$10). Well within SGD 500. |
+| time | 3/4 | Hours per week: 10.0, Available build time: 80 hours | Estimated 70 hours fits within 80-hour budget, but real-time sync adds complexity; tight but feasible with focused effort. |
+| channel | 4/4 | Network: NTU hall Telegram groups (~300 students), NTU Fintech Club | Direct access to target users (students sharing expenses) via Telegram groups and fintech club for feedback and distribution. |
 
-Missing: Real-time sync implementation details (e.g., WebSocket library choice), User authentication and security best practices, Deployment and scaling considerations for free tiers
+Missing: Experience with WebSockets or real-time sync, UI/UX design skills for mobile-friendly interface, Deployment and DevOps knowledge (e.g., free-tier hosting)
 
 **Evidence (M2/M3)**
 
@@ -252,26 +252,51 @@ Differentiation gaps (from 1-2 star competitor reviews):
 - Balances become inaccurate after entry, forcing users to manually double-check and edit records. (Trackwallet: Budget & Expenses): "if i have 1000 on my cash and i spend 650 in one day my cash should be 350 but when you check the remaining" [source](https://play.google.com/store/apps/details?id=pw.ninthfi.myincome&reviewId=70f2bd88-6c15-4bab-9fde-df52e0e83b56)
 - Frequent crashes interrupt saving and loading of expense data. (Wallet: Budget Expense Tracker): "crashes way to often" [source](https://play.google.com/store/apps/details?id=com.droid4you.application.wallet&reviewId=e82a7622-db4d-445d-a58c-762e7b673315)
 
-## #5 Charged for premium membership without expiry reminder, and refund refused.
+## #5 Users' expense records and shared group data unexpectedly disappear or become inaccessible, with no reliable way to recover them.
 
-- Combined **51.54** = evidence **51.54** x fit **1.0** (evidence rank 13, top-5 stability 0%)
-- Authors 1 / items 1 / platforms 1; flags: low_evidence, single_platform
-- Scores: frequency 0.20, emotion 0.75, recency 0.92, payment 0.33
+- Combined **53.02** = evidence **53.02** x fit **1.0** (evidence rank 9, top-5 stability 0%)
+- Authors 15 / items 15 / platforms 1; flags: low_evidence, single_platform
+- Scores: frequency 0.81, emotion 0.55, recency 0.50, payment 0.20
 
 **Founder fit (M4)**
 
-- Leanest MVP (hypothesis, not evidence): `telegram_bot` - A Telegram bot for NTU hall groups that lets students log shared expenses (e.g., groceries, utilities) and automatically tracks who owes whom. It sends reminders for upcoming subscription expiries (e.g., premium memberships) to avoid surprise charges, and provides a simple ledger with balances. Buil (native needed: No native APIs required; Telegram bot leverages existing group channels and founder's Python skills.)
+- Leanest MVP (hypothesis, not evidence): `web_app` - A simple web app for splitting shared expenses among NTU hall residents. Users create groups, add expenses, and see balances. Data is stored in a free-tier PostgreSQL database with automatic daily backups to ensure no data loss. Mobile-friendly responsive UI built with React and Flask. (native needed: No native OS APIs required; web app suffices for expense tracking and sharing.)
 - Build time: estimated 60 h vs available 80 h (hours/week x 8)
 
 | dimension | score | cited from profile | reasoning |
 |---|---|---|---|
-| skills | 4/4 | Python, 2 years, built Flask web apps, basic React | Python experience directly applies to Telegram bot development; Flask knowledge helps with any web components; no new major skills needed. |
-| budget | 4/4 | Budget (SGD): 500.0 | MVP can be built with free tiers (Telegram API, SQLite, free hosting) and minimal costs, well within SGD 500. |
-| time | 4/4 | Available build time: 80 hours (hours_per_week * 8 weeks) | Estimated 60 hours to build, leaving buffer within 80-hour window; founder can execute within 8 weeks at 10 hrs/week. |
-| channel | 4/4 | Network: NTU hall Telegram groups (~300 students), NTU Fintech Club | Direct access to target users via existing Telegram groups; bot can be deployed and promoted immediately within these channels. |
+| skills | 4/4 | Python, 2 years, built Flask web apps, basic React | Founder has direct experience with Flask and React, exactly the stack needed for this web app. No new learning required. |
+| budget | 4/4 | Budget (SGD): 500.0 | MVP can be built with free-tier services (e.g., Heroku free dyno, PostgreSQL free tier) and minimal costs for domain (~$15/year). Well within $500 budget. |
+| time | 4/4 | Hours per week: 10.0, Available build time: 80 hours | Estimated 60 hours to build, which fits within 80-hour budget over 8 weeks at 10 hours/week. No overtime needed. |
+| channel | 4/4 | Network: NTU hall Telegram groups (~300 students), NTU Fintech Club | Founder has direct access to target users via Telegram groups and fintech club, enabling immediate user acquisition and feedback. |
 
-Missing: No existing bot or ledger prototype, Limited validation beyond one user quote, No clear monetization strategy
+Missing: No explicit mention of database or backup experience, but can be learned quickly or use managed services., No prior experience with payment integration (not needed for MVP).
 
 **Evidence (M2/M3)**
 
-- [play_e9d7be4b-95ca-48b1-85bb-eb57830dec5f] "They refuse a refund after charging for a premium membership without any reminder about the expiry" (googleplay, emotion 4/5, payment: current_spend) [source](https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile&reviewId=e9d7be4b-95ca-48b1-85bb-eb57830dec5f)
+- [play_bf03201e-1638-4e7f-9999-ef464a9edf8e] "there have been a lot of bugs recently with all the data keep deleting itself, so frustrating... I filled so many entries and all of sudden, nothing at all. Happened many times already. Not sure I'll continue using it since the app it is not reliable" (googleplay, emotion 4/5, payment: switching_intent) [source](https://play.google.com/store/apps/details?id=com.tribab.tricount.android&reviewId=bf03201e-1638-4e7f-9999-ef464a9edf8e)
+- [play_161f762f-c749-4f5e-8637-16e1c02d3808] "they wiped all my exspenses because i went into one category and backed without editing or saving. ALLL MY EXSPENSES ARE GONE. I am sharing these exspenses with a friend." (googleplay, emotion 4/5, payment: none) [source](https://play.google.com/store/apps/details?id=com.tribab.tricount.android&reviewId=161f762f-c749-4f5e-8637-16e1c02d3808)
+- [play_796736ad-c045-4e38-a943-19c064ed86e0] "since a recent update, one of the two tricounts that I have keep disappearing and reappearing randomly! it's important notes that I keep here, it's not tolerable to just lose all the data like this or at least have it inaccessible for a while" (googleplay, emotion 4/5, payment: none) [source](https://play.google.com/store/apps/details?id=com.tribab.tricount.android&reviewId=796736ad-c045-4e38-a943-19c064ed86e0)
+- [play_7b4209f4-375c-4026-966d-b23f04ddb602] "It was working pretty well for me until ALL my tricounts were DELETED!!" (googleplay, emotion 4/5, payment: none) [source](https://play.google.com/store/apps/details?id=com.tribab.tricount.android&reviewId=7b4209f4-375c-4026-966d-b23f04ddb602)
+- [play_1698c331-c07d-4465-9144-9df929b94fb6] "Tricounts are randomly disappearing and reappearing, staying unavailable for hours at best or days at worse. My role change without any action 2-3 times a year, so I need to set it back" (googleplay, emotion 3/5, payment: none) [source](https://play.google.com/store/apps/details?id=com.tribab.tricount.android&reviewId=1698c331-c07d-4465-9144-9df929b94fb6)
+- [play_18d3c129-d872-4d08-8d9e-c862f30415c3] "my expenses are automatically deleted after refreshing." (googleplay, emotion 3/5, payment: none) [source](https://play.google.com/store/apps/details?id=com.tribab.tricount.android&reviewId=18d3c129-d872-4d08-8d9e-c862f30415c3)
+- [play_28648ae3-0984-41a0-8bc5-7e74e4e2ffc1] "The record of purchases is deleted after less than a month. Poor!!" (googleplay, emotion 3/5, payment: none) [source](https://play.google.com/store/apps/details?id=cz.destil.settleup&reviewId=28648ae3-0984-41a0-8bc5-7e74e4e2ffc1)
+- [play_5af69b97-5556-4627-8255-1ee6bb1aae34] "All of my data has been deleted automatically." (googleplay, emotion 3/5, payment: none) [source](https://play.google.com/store/apps/details?id=cz.destil.settleup&reviewId=5af69b97-5556-4627-8255-1ee6bb1aae34)
+
+**Competitor scan (M5)**: coverage `competitors_found`, direct 2, substitutes 1, sources appstore, googleplay
+
+| competitor | type | price | Backup and restore | Multi-currency | Reports and statistics | Budgeting | Account and card management | Automatic tracking | Data entry | Categories | Cloud sync | Local data privacy | source |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| zero: offline expense tracker | direct | 0 SGD | x | x | x | x |  |  | x | x |  | x | [link](https://play.google.com/store/apps/details?id=com.anotherwhy.zero) |
+| Wallet: Budget Expense Tracker | direct | Free; in-app purchases $0.99 - $199.98 per item | x | x | x | x | x | x |  |  |  |  | [link](https://play.google.com/store/apps/details?id=com.droid4you.application.wallet) |
+| Money Manager Expense & Budget | indirect_substitute | Free; US$2.49/month; US$19.99/year | x | x | x | x | x | x | x | x | x |  | [link](https://apps.apple.com/sg/app/money-manager-expense-budget/id560481810?uo=4) |
+
+Differentiation gaps (from 1-2 star competitor reviews):
+- Data loss after an update with no way to restore offline data (Wallet: Budget Expense Tracker): "data lost after update. FAQ says can't restore if data lost offline. wth does that even mean?" [source](https://play.google.com/store/apps/details?id=com.droid4you.application.wallet&reviewId=1582c1f1-1710-4b9c-8b63-08d527c37547)
+- Unexpected logout and complete loss of stored progress with no recovery (Wallet: Budget Expense Tracker): "I used it again today and all my data is gone and I got logged out. When I logged back in, all my progress has gone missing." [source](https://play.google.com/store/apps/details?id=com.droid4you.application.wallet&reviewId=f17cadac-8a7f-429f-86f8-3de5f64c6468)
+- Bank reconnection wipes historical data and requires deleting the whole account (Wallet: Budget Expense Tracker): "Had to delete the whole account and reconnect it. Almost a year's worth of data is lost." [source](https://play.google.com/store/apps/details?id=com.droid4you.application.wallet&reviewId=a735ecdf-b1e8-445b-80eb-693659e32bfc)
+- Re-adding a bank account loses all previously assigned transaction categories (Wallet: Budget Expense Tracker): "then it unsyncd my accounts and I had to readd my bank account like it was brand new. This meant I lost all the assigned categories." [source](https://play.google.com/store/apps/details?id=com.droid4you.application.wallet&reviewId=66abaf02-6812-4f4e-8677-a40b5c62588f)
+- No backups of the database, so sync errors corrupt balances with no recovery path (Wallet: Budget Expense Tracker): "they have no way of keeping backups of their database, so now I am screwd again" [source](https://play.google.com/store/apps/details?id=com.droid4you.application.wallet&reviewId=8fd59de7-6591-4574-807e-7280904a6d62)
+- Login via email link fails, locking users out of years of stored data (Wallet: Budget Expense Tracker): "I've years of data in the app that I'd rather not lose, but at the moment, I can't do anything to" [source](https://play.google.com/store/apps/details?id=com.droid4you.application.wallet&reviewId=fbc03150-d50d-4fe9-b3e5-2d7f161c3932)
+- Lifetime purchase does not transfer to a new device, blocking access to stored data (Wallet: Budget Expense Tracker): "I bought lifetime access and had to switch to a new phone. i cant log in in my new device." [source](https://play.google.com/store/apps/details?id=com.droid4you.application.wallet&reviewId=f1942ac3-a678-41b4-a366-ad8915091d0b)
+- Currency migration deletes old statistics because there is no conversion option (Wallet: Budget Expense Tracker): "No way to switch my old stats to euro so I had to delete them all." [source](https://play.google.com/store/apps/details?id=com.droid4you.application.wallet&reviewId=5c0907ec-fad3-44e4-99e9-82e102b19053)
