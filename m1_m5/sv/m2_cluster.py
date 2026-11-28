@@ -6,7 +6,9 @@ single-item clusters so every source is kept.
 Second pass (merge): each cluster with >= merge_knn_min_size members is compared with
 its merge_knn_k nearest such clusters by centroid embedding (mean of the members'
 pain_summary vectors). Up to merge_rounds rounds: neighbours are recomputed from the
-merged groups after each round. The LLM sees canonical statement + up to 3 verbatim quotes per
+merged groups after each round. The judge always sees each group's ANCHOR, i.e. its
+representative cluster's original canonical_pain and original quotes; the LLM's
+merged_canonical_pain is only the display name used in outputs and the report. The LLM sees canonical statement + up to 3 verbatim quotes per
 side; only pairs it confirms as the same root problem are merged, and the merged
 cluster takes the LLM's merged_canonical_pain (checked in code: <= 25 words). Every
 decision, with the LLM's reason and confidence, is appended to the merge_log table.
@@ -214,6 +216,12 @@ def merge_duplicates(llm: LLM, s: Settings, clusters: list[dict], quotes: list[s
     return clusters, decisions
 
 
+def anchor(c: dict) -> str:
+    """The cluster's original canonical_pain (before any merge). Merge judgments always use
+    this, never a merged name, so a group's description cannot broaden from round to round."""
+    return c.get("anchor") or c["canonical"]
+
+
 def _side_key(name: str, members: list[str]) -> tuple:
     """What the judge sees for one side: the name and the members whose quotes are shown."""
     return (name, tuple(members[:3]))
@@ -232,24 +240,26 @@ def _merge_round(llm: LLM, s: Settings, clusters: list[dict], quotes: list[str],
     # always decided between the two current heads, never between arbitrary members, so
     # A~B and B~C cannot chain A and C together. The head pair itself must be one of the
     # top-k neighbour pairs, so every cluster is only ever compared with its k nearest.
+    # The judge always sees the head's ANCHOR: its original canonical_pain and its own first
+    # quotes. merged_canonical_pain is kept only as the display name (name[root]).
     uf, decisions, asked = _UnionFind(len(clusters)), [], set()
     head = list(range(len(clusters)))
-    name = [c["canonical"] for c in clusters]      # current name of each group (by root)
+    name = [c["canonical"] for c in clusters]      # display name of each group (by root)
     for i, j, _ in pairs:
         ri, rj = uf.find(i), uf.find(j)
         if ri == rj:
             continue
         hi, hj = head[ri], head[rj]
         key = (min(hi, hj), max(hi, hj))
-        pair_id = frozenset({_side_key(name[ri], clusters[hi]["members"]),
-                             _side_key(name[rj], clusters[hj]["members"])})
+        pair_id = frozenset({_side_key(anchor(clusters[hi]), clusters[hi]["members"]),
+                             _side_key(anchor(clusters[hj]), clusters[hj]["members"])})
         if key in asked or key not in knn or pair_id in decided:
             continue
         asked.add(key)
         decided.add(pair_id)
         sim = float(cent[hi] @ cent[hj])
-        user = (_describe("A", name[ri], clusters[hi]["members"], quotes, pos) + "\n\n"
-                + _describe("B", name[rj], clusters[hj]["members"], quotes, pos))
+        user = (_describe("A", anchor(clusters[hi]), clusters[hi]["members"], quotes, pos) + "\n\n"
+                + _describe("B", anchor(clusters[hj]), clusters[hj]["members"], quotes, pos))
         try:
             d = llm.json(MergeDecision, M2_MERGE_SYSTEM, user, purpose="m2_merge")
         except StructureError as e:
@@ -257,7 +267,8 @@ def _merge_round(llm: LLM, s: Settings, clusters: list[dict], quotes: list[str],
             continue
         bigger = ri if sizes[hi] >= sizes[hj] else rj
         new_name, note = merged_name(d, name[bigger])
-        decisions.append({"round": rnd, "a": name[ri], "b": name[rj], "a_size": sizes[hi], "b_size": sizes[hj],
+        decisions.append({"round": rnd, "a": anchor(clusters[hi]), "b": anchor(clusters[hj]),
+                          "a_size": sizes[hi], "b_size": sizes[hj],
                           "centroid_similarity": round(sim, 4), "same_problem": d.is_same_problem,
                           "merged_canonical_pain": d.merged_canonical_pain,
                           "reason": d.reason, "confidence": d.confidence, "note": note})
@@ -274,10 +285,12 @@ def _merge_round(llm: LLM, s: Settings, clusters: list[dict], quotes: list[str],
         if len(ks) == 1:
             merged.append(clusters[ks[0]])
             continue
+        # head first: its members lead the list, so its own quotes stay the group's quotes
         ks.sort(key=lambda k: (k != head[root], -len(clusters[k]["members"])))
         merged.append({"members": [m for k in ks for m in clusters[k]["members"]],
                        "outliers": [o for k in ks for o in clusters[k]["outliers"]],
-                       "canonical": name[root],
-                       "reason": "merged from: " + " / ".join(clusters[k]["canonical"] for k in ks),
+                       "canonical": name[root],                 # display only
+                       "anchor": anchor(clusters[ks[0]]),       # used for every later judgment
+                       "reason": "merged from: " + " / ".join(anchor(clusters[k]) for k in ks),
                        "method": clusters[ks[0]]["method"].split(":")[0] + "+merged"})
     return merged, decisions

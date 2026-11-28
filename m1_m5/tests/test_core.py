@@ -307,6 +307,41 @@ class MergeTests(unittest.TestCase):
         asked = [(d["a"], d["b"]) for d in dec]
         self.assertEqual(len(asked), len(set(asked)))
 
+    def test_judge_only_ever_sees_original_anchor_names_and_quotes(self):
+        clusters, (quotes, pos, emb) = self.two_families()
+        llm = StubMergeLLM(lambda u: "login" not in u, name="BROAD MERGED NAME")
+        out, dec = merge_duplicates(llm, Settings(merge_knn_k=1), clusters, quotes, pos, emb)
+        self.assertTrue(any(d["round"] == 2 and d["same_problem"] for d in dec))
+        # merged names are display-only: never shown to the judge, never logged as a side
+        self.assertFalse(any("BROAD MERGED NAME" in u for u in llm.users))
+        self.assertFalse(any("BROAD MERGED NAME" in (d["a"], d["b"]) for d in dec))
+        big = max(out, key=lambda c: len(c["members"]))
+        self.assertEqual(big["canonical"], "BROAD MERGED NAME")       # shown in outputs / report
+        self.assertIn(big["anchor"], ("cap a", "pay a"))               # an original statement
+        # in round 2 each side is the head's original statement with its own original quotes
+        r2 = llm.users[[d["round"] for d in dec].index(2)]
+        for side in ("cap a", "pay a"):
+            if f"Canonical problem: {side}\n" in r2:
+                self.assertIn(f'- "{side}0"', r2)
+
+    def test_anchoring_stops_name_drift_from_pulling_in_neighbours(self):
+        n = lambda v: np.array(v) / np.linalg.norm(v)  # noqa: E731
+        vecs = {"cap a": n([1, 0, 0]), "cap b": n([0.99, 0.14, 0]),
+                "price a": n([0.9, 0.44, 0]), "price b": n([0.88, 0.47, 0])}
+        mk = lambda name, members: {"members": members, "outliers": [], "canonical": name,  # noqa: E731
+                                    "reason": "r", "method": "agglomerative"}
+        clusters = [mk(k, [f"{k}{i}" for i in range(2)]) for k in vecs]
+        quotes, pos, emb = item_embeddings(clusters, vecs)
+
+        def judge(u):  # merges same-family pairs, and anything described with the broad wording
+            if "cap and price" in u:
+                return True
+            fams = {f for f in ("cap", "price") if f"Canonical problem: {f}" in u}
+            return len(fams) == 1
+        llm = StubMergeLLM(judge, name="cap and price restrictions")   # a broadened merged name
+        out, _ = merge_duplicates(llm, Settings(merge_knn_k=3), clusters, quotes, pos, emb)
+        self.assertEqual(sorted(len(c["members"]) for c in out), [4, 4])   # cap and price stay apart
+
     def test_single_round_setting_keeps_one_pass(self):
         clusters, (quotes, pos, emb) = self.two_families()
         out, dec = merge_duplicates(StubMergeLLM(lambda u: "login" not in u), Settings(merge_knn_k=1, merge_rounds=1),
