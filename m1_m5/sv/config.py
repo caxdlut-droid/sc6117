@@ -65,6 +65,7 @@ class Settings:
     merge_knn_k: int = 3                   # compare each cluster with its 3 nearest by centroid (0 = off) ...
     merge_knn_min_size: int = 2            # ... among clusters with >= 2 members
     merge_max_pairs: int = 400
+    merge_rounds: int = 3                  # recompute neighbours after each round; stop when nothing merges
 
     # ---- M3 ----
     weights: dict = field(default_factory=lambda: dict(DEFAULT_WEIGHTS))

@@ -250,6 +250,7 @@ class MergeTests(unittest.TestCase):
             self.assertEqual(len(rows), len(dec))
             self.assertEqual(rows[0]["reason"], "stub reason")
             self.assertEqual(rows[0]["confidence"], 1.0)
+            self.assertEqual(db.query("SELECT DISTINCT round FROM merge_log")[0]["round"], 1)
             log_merges(db, dec)   # a second run is appended, not overwritten
             self.assertEqual(db.query("SELECT COUNT(*) n FROM merge_log")[0]["n"], 2 * len(dec))
 
@@ -280,12 +281,62 @@ class MergeTests(unittest.TestCase):
         self.assertEqual(sorted(len(c["members"]) for c in out), [2, 5])
         self.assertEqual([(d["a"], d["b"], d["same_problem"]) for d in dec], [("A", "B", True), ("A", "C", False)])
 
+    def two_families(self):
+        n = lambda v: np.array(v) / np.linalg.norm(v)  # noqa: E731
+        vecs = {"cap a": n([1, 0, 0]), "cap b": n([0.99, 0.14, 0]),        # near-duplicates
+                "pay a": n([0.6, 0.8, 0]), "pay b": n([0.5, 0.866, 0]),     # near-duplicates
+                "login a": n([0, 0, 1]), "login b": n([0, 0.14, 0.99])}
+        mk = lambda name, members: {"members": members, "outliers": [], "canonical": name,  # noqa: E731
+                                    "reason": "r", "method": "agglomerative"}
+        clusters = [mk(k, [f"{k}{i}" for i in range(2)]) for k in vecs]
+        return clusters, item_embeddings(clusters, vecs)
+
+    def test_later_round_merges_groups_whose_slots_were_taken_by_duplicates(self):
+        clusters, (quotes, pos, emb) = self.two_families()
+        same = lambda u: "login" not in u  # noqa: E731   cap and pay are the same root problem here
+        out, dec = merge_duplicates(StubMergeLLM(same), Settings(merge_knn_k=1), clusters, quotes, pos, emb)
+        # round 1 (k=1): cap a~cap b and pay a~pay b only; cap and pay never meet
+        self.assertEqual([(d["round"], d["same_problem"]) for d in dec if d["round"] == 1].count((1, True)), 2)
+        self.assertFalse(any({d["a"], d["b"]} & {"pay a", "pay b"} and {d["a"], d["b"]} & {"cap a", "cap b"}
+                             for d in dec if d["round"] == 1))
+        # round 2: neighbours recomputed from merged centroids -> cap group meets pay group
+        r2 = [d for d in dec if d["round"] == 2 and d["same_problem"]]
+        self.assertEqual(len(r2), 1)
+        self.assertEqual(sorted(len(c["members"]) for c in out), [2, 2, 8])
+        # a question with the same names and quotes is never asked twice
+        asked = [(d["a"], d["b"]) for d in dec]
+        self.assertEqual(len(asked), len(set(asked)))
+
+    def test_single_round_setting_keeps_one_pass(self):
+        clusters, (quotes, pos, emb) = self.two_families()
+        out, dec = merge_duplicates(StubMergeLLM(lambda u: "login" not in u), Settings(merge_knn_k=1, merge_rounds=1),
+                                    clusters, quotes, pos, emb)
+        self.assertEqual({d["round"] for d in dec}, {1})
+        self.assertEqual(sorted(len(c["members"]) for c in out), [2, 2, 4, 4])
+
     def test_rejected_pairs_stay_apart_and_k0_turns_merging_off(self):
         out, _ = self.run_merge(StubMergeLLM(lambda u: False))
         self.assertEqual(len(out), 4)
         llm = StubMergeLLM(lambda u: True)
         out, dec = self.run_merge(llm, merge_knn_k=0)
         self.assertEqual((len(out), dec, llm.calls), (4, [], 0))
+
+
+class MigrationTests(unittest.TestCase):
+    def test_old_merge_log_gets_round_column(self):
+        import sqlite3
+        with tempfile.TemporaryDirectory() as tmp:
+            path = str(Path(tmp) / "old.db")
+            con = sqlite3.connect(path)
+            con.execute("CREATE TABLE merge_log(id INTEGER PRIMARY KEY AUTOINCREMENT, run_at TEXT, a TEXT, b TEXT, "
+                        "a_size INTEGER, b_size INTEGER, centroid_similarity REAL, is_same_problem INTEGER, "
+                        "merged_canonical_pain TEXT, reason TEXT, confidence REAL, note TEXT)")
+            con.execute("INSERT INTO merge_log(a, b) VALUES ('x', 'y')")
+            con.commit()
+            con.close()
+            db = Database(path)
+            self.assertEqual(db.query("SELECT a, round FROM merge_log"), [{"a": "x", "round": None}])
+            Database(path)   # opening again is a no-op
 
 
 class CitationTests(unittest.TestCase):

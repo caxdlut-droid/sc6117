@@ -27,7 +27,7 @@ CREATE TABLE IF NOT EXISTS competitors(id INTEGER PRIMARY KEY AUTOINCREMENT, clu
   source_url TEXT, data TEXT);
 CREATE TABLE IF NOT EXISTS scans(cluster_id TEXT PRIMARY KEY, data TEXT);
 CREATE TABLE IF NOT EXISTS snapshots(url TEXT PRIMARY KEY, text TEXT, fetched_at TEXT);
-CREATE TABLE IF NOT EXISTS merge_log(id INTEGER PRIMARY KEY AUTOINCREMENT, run_at TEXT, a TEXT, b TEXT,
+CREATE TABLE IF NOT EXISTS merge_log(id INTEGER PRIMARY KEY AUTOINCREMENT, run_at TEXT, round INTEGER, a TEXT, b TEXT,
   a_size INTEGER, b_size INTEGER, centroid_similarity REAL, is_same_problem INTEGER,
   merged_canonical_pain TEXT, reason TEXT, confidence REAL, note TEXT);
 CREATE TABLE IF NOT EXISTS llm_cache(key TEXT PRIMARY KEY, value TEXT);
@@ -48,7 +48,14 @@ class Database:
         self.lock = threading.RLock()
         with self.lock:
             self.conn.executescript(DDL)
+            self._migrate()
             self.conn.commit()
+
+    def _migrate(self) -> None:
+        """Add columns introduced after a database was first created."""
+        cols = {r[1] for r in self.conn.execute("PRAGMA table_info(merge_log)")}
+        if "round" not in cols:
+            self.conn.execute("ALTER TABLE merge_log ADD COLUMN round INTEGER")
 
     def execute(self, sql: str, params: tuple = ()) -> sqlite3.Cursor:
         with self.lock:

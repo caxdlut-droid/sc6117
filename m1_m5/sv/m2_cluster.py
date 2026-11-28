@@ -5,7 +5,8 @@ single-item clusters so every source is kept.
 
 Second pass (merge): each cluster with >= merge_knn_min_size members is compared with
 its merge_knn_k nearest such clusters by centroid embedding (mean of the members'
-pain_summary vectors). The LLM sees canonical statement + up to 3 verbatim quotes per
+pain_summary vectors). Up to merge_rounds rounds: neighbours are recomputed from the
+merged groups after each round. The LLM sees canonical statement + up to 3 verbatim quotes per
 side; only pairs it confirms as the same root problem are merged, and the merged
 cluster takes the LLM's merged_canonical_pain (checked in code: <= 25 words). Every
 decision, with the LLM's reason and confidence, is appended to the merge_log table.
@@ -115,6 +116,7 @@ def run_clustering(llm: LLM, embedder: Embedder, db: Database, s: Settings) -> d
     return {"items": len(items), "clusters": len(final), "multi_item_clusters": multi,
             "outliers_moved": sum(len(c["outliers"]) for c in final),
             "merge_pairs_checked": len(decisions),
+            "merge_rounds_run": max((d["round"] for d in decisions), default=0),
             "merges_confirmed": sum(d["same_problem"] for d in decisions)}
 
 
@@ -122,10 +124,10 @@ def log_merges(db: Database, decisions: list[dict]) -> str:
     """Append every merge decision of this run to merge_log (kept across runs for audit)."""
     run_at = datetime.now(timezone.utc).isoformat()
     for d in decisions:
-        db.execute("INSERT INTO merge_log(run_at, a, b, a_size, b_size, centroid_similarity, "
+        db.execute("INSERT INTO merge_log(run_at, round, a, b, a_size, b_size, centroid_similarity, "
                    "is_same_problem, merged_canonical_pain, reason, confidence, note) "
-                   "VALUES (?,?,?,?,?,?,?,?,?,?,?)",
-                   (run_at, d["a"], d["b"], d["a_size"], d["b_size"], d["centroid_similarity"],
+                   "VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                   (run_at, d.get("round", 1), d["a"], d["b"], d["a_size"], d["b_size"], d["centroid_similarity"],
                     int(d["same_problem"]), d["merged_canonical_pain"], d["reason"],
                     d["confidence"], d["note"]))
     return run_at
@@ -193,8 +195,34 @@ def merged_name(d: MergeDecision, fallback: str) -> tuple[str, str]:
 def merge_duplicates(llm: LLM, s: Settings, clusters: list[dict], quotes: list[str],
                      pos: dict[str, int], item_emb: np.ndarray) -> tuple[list[dict], list[dict]]:
     """quotes[pos[item_id]] / item_emb[pos[item_id]]: verbatim quote and pain_summary
-    embedding of an item. Returns (merged clusters, one log entry per LLM decision)."""
+    embedding of an item. Returns (merged clusters, one log entry per LLM decision).
+
+    Runs up to merge_rounds rounds. After each round the top-k neighbours are recomputed
+    from the merged groups' centroids, so a group whose neighbour slots were first taken
+    by its own near-duplicates can meet related groups once those duplicates are merged.
+    Stops early when a round merges nothing. A question the judge has already answered
+    (same names and same quotes on both sides) is never asked again."""
     if len(clusters) < 2 or s.merge_knn_k <= 0:
+        return clusters, []
+    decided: set[frozenset] = set()   # questions already answered
+    decisions: list[dict] = []
+    for rnd in range(1, max(1, s.merge_rounds) + 1):
+        clusters, new = _merge_round(llm, s, clusters, quotes, pos, item_emb, decided, rnd)
+        decisions += new
+        if not any(d["same_problem"] for d in new):
+            break
+    return clusters, decisions
+
+
+def _side_key(name: str, members: list[str]) -> tuple:
+    """What the judge sees for one side: the name and the members whose quotes are shown."""
+    return (name, tuple(members[:3]))
+
+
+def _merge_round(llm: LLM, s: Settings, clusters: list[dict], quotes: list[str], pos: dict[str, int],
+                 item_emb: np.ndarray, decided: set[frozenset], rnd: int) -> tuple[list[dict], list[dict]]:
+    """One merge round over the current groups (see merge_duplicates)."""
+    if len(clusters) < 2:
         return clusters, []
     cent = cluster_centroids(clusters, item_emb, pos)
     sizes = [len(c["members"]) for c in clusters]
@@ -213,9 +241,12 @@ def merge_duplicates(llm: LLM, s: Settings, clusters: list[dict], quotes: list[s
             continue
         hi, hj = head[ri], head[rj]
         key = (min(hi, hj), max(hi, hj))
-        if key in asked or key not in knn:
+        pair_id = frozenset({_side_key(name[ri], clusters[hi]["members"]),
+                             _side_key(name[rj], clusters[hj]["members"])})
+        if key in asked or key not in knn or pair_id in decided:
             continue
         asked.add(key)
+        decided.add(pair_id)
         sim = float(cent[hi] @ cent[hj])
         user = (_describe("A", name[ri], clusters[hi]["members"], quotes, pos) + "\n\n"
                 + _describe("B", name[rj], clusters[hj]["members"], quotes, pos))
@@ -226,7 +257,7 @@ def merge_duplicates(llm: LLM, s: Settings, clusters: list[dict], quotes: list[s
             continue
         bigger = ri if sizes[hi] >= sizes[hj] else rj
         new_name, note = merged_name(d, name[bigger])
-        decisions.append({"a": name[ri], "b": name[rj], "a_size": sizes[hi], "b_size": sizes[hj],
+        decisions.append({"round": rnd, "a": name[ri], "b": name[rj], "a_size": sizes[hi], "b_size": sizes[hj],
                           "centroid_similarity": round(sim, 4), "same_problem": d.is_same_problem,
                           "merged_canonical_pain": d.merged_canonical_pain,
                           "reason": d.reason, "confidence": d.confidence, "note": note})
@@ -243,7 +274,7 @@ def merge_duplicates(llm: LLM, s: Settings, clusters: list[dict], quotes: list[s
         if len(ks) == 1:
             merged.append(clusters[ks[0]])
             continue
-        ks.sort(key=lambda k: -len(clusters[k]["members"]))
+        ks.sort(key=lambda k: (k != head[root], -len(clusters[k]["members"])))
         merged.append({"members": [m for k in ks for m in clusters[k]["members"]],
                        "outliers": [o for k in ks for o in clusters[k]["outliers"]],
                        "canonical": name[root],
