@@ -27,6 +27,9 @@ CREATE TABLE IF NOT EXISTS competitors(id INTEGER PRIMARY KEY AUTOINCREMENT, clu
   source_url TEXT, data TEXT);
 CREATE TABLE IF NOT EXISTS scans(cluster_id TEXT PRIMARY KEY, data TEXT);
 CREATE TABLE IF NOT EXISTS snapshots(url TEXT PRIMARY KEY, text TEXT, fetched_at TEXT);
+CREATE TABLE IF NOT EXISTS merge_log(id INTEGER PRIMARY KEY AUTOINCREMENT, run_at TEXT, a TEXT, b TEXT,
+  a_size INTEGER, b_size INTEGER, centroid_similarity REAL, is_same_problem INTEGER,
+  merged_canonical_pain TEXT, reason TEXT, confidence REAL, note TEXT);
 CREATE TABLE IF NOT EXISTS llm_cache(key TEXT PRIMARY KEY, value TEXT);
 CREATE TABLE IF NOT EXISTS embed_cache(key TEXT PRIMARY KEY, vec BLOB);
 CREATE TABLE IF NOT EXISTS llm_usage(id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT, model TEXT,

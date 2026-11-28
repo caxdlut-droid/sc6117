@@ -3,16 +3,19 @@ flags outliers (workflow 4.2). The LLM cannot add or delete members: outlier ids
 are not in the cluster are ignored, and flagged outliers are moved to their own
 single-item clusters so every source is kept.
 
-Second pass (merge): clusters whose names are close in embedding space (cosine >=
-merge_similarity) are shown to the LLM in pairs (canonical statement + up to 3 verbatim
-quotes); only pairs it confirms as the same root problem are merged, and the merged
-cluster takes the LLM's merged_canonical_pain (checked in code: <= 25 words). Decisions are always made between the two groups' representative
-(largest) clusters, so merges cannot chain through intermediate clusters. Every
-decision is stored in meta 'm2_merges' for audit."""
+Second pass (merge): each cluster with >= merge_knn_min_size members is compared with
+its merge_knn_k nearest such clusters by centroid embedding (mean of the members'
+pain_summary vectors). The LLM sees canonical statement + up to 3 verbatim quotes per
+side; only pairs it confirms as the same root problem are merged, and the merged
+cluster takes the LLM's merged_canonical_pain (checked in code: <= 25 words). Every
+decision, with the LLM's reason and confidence, is appended to the merge_log table.
+Decisions are always made between the two groups' representative (largest) clusters,
+so merges cannot chain through intermediate clusters."""
 from __future__ import annotations
 
 import json
 import logging
+from datetime import datetime, timezone
 
 import numpy as np
 
@@ -98,10 +101,10 @@ def run_clustering(llm: LLM, embedder: Embedder, db: Database, s: Settings) -> d
                           "reason": "flagged as outlier of another cluster",
                           "method": f"{s.cluster_method}:outlier"})
     quotes = [it["extraction"]["quote"] for it in items]
-    final, decisions = merge_duplicates(llm, embedder, s, final, quotes,
-                                        {it["item_id"]: k for k, it in enumerate(items)})
+    final, decisions = merge_duplicates(llm, s, final, quotes,
+                                        {it["item_id"]: k for k, it in enumerate(items)}, emb)
     final.sort(key=lambda c: -len(c["members"]))
-    db.put_json("meta", "key", "m2_merges", {"decisions": decisions})
+    log_merges(db, decisions)
     db.execute("DELETE FROM clusters")
     for n, c in enumerate(final, 1):
         db.execute("INSERT INTO clusters(cluster_id, canonical_pain, member_ids, outlier_ids, reason, method) "
@@ -113,6 +116,19 @@ def run_clustering(llm: LLM, embedder: Embedder, db: Database, s: Settings) -> d
             "outliers_moved": sum(len(c["outliers"]) for c in final),
             "merge_pairs_checked": len(decisions),
             "merges_confirmed": sum(d["same_problem"] for d in decisions)}
+
+
+def log_merges(db: Database, decisions: list[dict]) -> str:
+    """Append every merge decision of this run to merge_log (kept across runs for audit)."""
+    run_at = datetime.now(timezone.utc).isoformat()
+    for d in decisions:
+        db.execute("INSERT INTO merge_log(run_at, a, b, a_size, b_size, centroid_similarity, "
+                   "is_same_problem, merged_canonical_pain, reason, confidence, note) "
+                   "VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                   (run_at, d["a"], d["b"], d["a_size"], d["b_size"], d["centroid_similarity"],
+                    int(d["same_problem"]), d["merged_canonical_pain"], d["reason"],
+                    d["confidence"], d["note"]))
+    return run_at
 
 
 class _UnionFind:
@@ -129,27 +145,27 @@ class _UnionFind:
         self.parent[self.find(b)] = self.find(a)
 
 
-def merge_candidates(name_emb: np.ndarray, sizes: list[int], threshold: float, max_pairs: int,
-                     knn_k: int = 0, knn_min_size: int = 3) -> list[tuple[int, int, float, bool]]:
-    """Pairs (i, j, sim, via_knn), most similar first, from two gates:
-      * name similarity >= threshold, at least one side with 2+ members;
-      * nearest neighbours: among clusters with >= knn_min_size members, each cluster's
-        knn_k most similar such clusters (catches same-root problems worded differently,
-        e.g. "daily entry cap" vs "core features locked behind payment", cosine ~0.7)."""
-    sim = name_emb @ name_emb.T
-    n = len(sizes)
-    pairs: dict[tuple[int, int], bool] = {}
-    for i in range(n):
-        for j in range(i + 1, n):
-            if sim[i, j] >= threshold and max(sizes[i], sizes[j]) > 1:
-                pairs[(i, j)] = False
-    if knn_k > 0:
-        big = [i for i in range(n) if sizes[i] >= knn_min_size]
-        for a in big:
-            for b in sorted((b for b in big if b != a), key=lambda b: -sim[a, b])[:knn_k]:
-                pairs.setdefault((min(a, b), max(a, b)), True)
-    out = [(i, j, float(sim[i, j]), via) for (i, j), via in pairs.items()]
-    return sorted(out, key=lambda p: -p[2])[:max_pairs]
+def cluster_centroids(clusters: list[dict], item_emb: np.ndarray, pos: dict[str, int]) -> np.ndarray:
+    """Unit-length mean of the members' pain_summary embeddings, one row per cluster."""
+    return l2_normalize(np.vstack([item_emb[[pos[m] for m in c["members"]]].mean(axis=0)
+                                   for c in clusters]))
+
+
+def merge_candidates(centroids: np.ndarray, sizes: list[int], k: int = 3, min_size: int = 2,
+                     max_pairs: int = 400) -> list[tuple[int, int, float]]:
+    """Centroid top-k nearest neighbours: among clusters with >= min_size members, each
+    cluster is paired with its k most similar such clusters (by centroid cosine).
+    Returns unique pairs (i, j, sim), most similar first."""
+    if k <= 0:
+        return []
+    sim = centroids @ centroids.T
+    pool = [i for i in range(len(sizes)) if sizes[i] >= min_size]
+    pairs: set[tuple[int, int]] = set()
+    for a in pool:
+        for b in sorted((b for b in pool if b != a), key=lambda b: (-sim[a, b], b))[:k]:
+            pairs.add((min(a, b), max(a, b)))
+    out = [(i, j, float(sim[i, j])) for i, j in pairs]
+    return sorted(out, key=lambda p: (-p[2], p[0], p[1]))[:max_pairs]
 
 
 MAX_MERGED_WORDS = 25
@@ -174,35 +190,33 @@ def merged_name(d: MergeDecision, fallback: str) -> tuple[str, str]:
     return name, ""
 
 
-def merge_duplicates(llm: LLM, embedder: Embedder, s: Settings, clusters: list[dict],
-                     quotes: list[str], pos: dict[str, int]) -> tuple[list[dict], list[dict]]:
-    """quotes[pos[item_id]] is the verbatim quote of an item."""
-    if len(clusters) < 2 or s.merge_similarity >= 1:
+def merge_duplicates(llm: LLM, s: Settings, clusters: list[dict], quotes: list[str],
+                     pos: dict[str, int], item_emb: np.ndarray) -> tuple[list[dict], list[dict]]:
+    """quotes[pos[item_id]] / item_emb[pos[item_id]]: verbatim quote and pain_summary
+    embedding of an item. Returns (merged clusters, one log entry per LLM decision)."""
+    if len(clusters) < 2 or s.merge_knn_k <= 0:
         return clusters, []
-    name_emb = embedder.embed([c["canonical"] for c in clusters])
+    cent = cluster_centroids(clusters, item_emb, pos)
     sizes = [len(c["members"]) for c in clusters]
-    pairs = merge_candidates(name_emb, sizes, s.merge_similarity, s.merge_max_pairs,
-                             s.merge_knn_k, s.merge_knn_min_size)
+    pairs = merge_candidates(cent, sizes, s.merge_knn_k, s.merge_knn_min_size, s.merge_max_pairs)
+    knn = {(i, j) for i, j, _ in pairs}
     # Each group is represented by its largest cluster (its "head"). A candidate pair is
     # always decided between the two current heads, never between arbitrary members, so
-    # A~B and B~C cannot chain A and C together without A's group head matching C's.
+    # A~B and B~C cannot chain A and C together. The head pair itself must be one of the
+    # top-k neighbour pairs, so every cluster is only ever compared with its k nearest.
     uf, decisions, asked = _UnionFind(len(clusters)), [], set()
     head = list(range(len(clusters)))
     name = [c["canonical"] for c in clusters]      # current name of each group (by root)
-    for i, j, _, via_knn in pairs:
+    for i, j, _ in pairs:
         ri, rj = uf.find(i), uf.find(j)
         if ri == rj:
             continue
         hi, hj = head[ri], head[rj]
-        if (min(hi, hj), max(hi, hj)) in asked:
+        key = (min(hi, hj), max(hi, hj))
+        if key in asked or key not in knn:
             continue
-        sim = float(name_emb[hi] @ name_emb[hj])
-        # The heads must still pass a gate: the similarity threshold, or (for a pair found
-        # by nearest neighbours) both heads large enough to have been in the k-NN pool.
-        knn_ok = via_knn and min(sizes[hi], sizes[hj]) >= s.merge_knn_min_size
-        if sim < s.merge_similarity and not knn_ok:
-            continue
-        asked.add((min(hi, hj), max(hi, hj)))
+        asked.add(key)
+        sim = float(cent[hi] @ cent[hj])
         user = (_describe("A", name[ri], clusters[hi]["members"], quotes, pos) + "\n\n"
                 + _describe("B", name[rj], clusters[hj]["members"], quotes, pos))
         try:
@@ -212,9 +226,10 @@ def merge_duplicates(llm: LLM, embedder: Embedder, s: Settings, clusters: list[d
             continue
         bigger = ri if sizes[hi] >= sizes[hj] else rj
         new_name, note = merged_name(d, name[bigger])
-        decisions.append({"a": name[ri], "b": name[rj], "similarity": round(sim, 4),
-                          "same_problem": d.is_same_problem,
-                          "merged_canonical_pain": d.merged_canonical_pain, "note": note})
+        decisions.append({"a": name[ri], "b": name[rj], "a_size": sizes[hi], "b_size": sizes[hj],
+                          "centroid_similarity": round(sim, 4), "same_problem": d.is_same_problem,
+                          "merged_canonical_pain": d.merged_canonical_pain,
+                          "reason": d.reason, "confidence": d.confidence, "note": note})
         if d.is_same_problem:
             uf.union(ri, rj)
             root = uf.find(ri)

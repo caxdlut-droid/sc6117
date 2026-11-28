@@ -112,7 +112,7 @@ Rules:
 2. Do NOT merge distinct technical failures even if they happen in the same app (e.g., "wrong balance calculation" != "data disappearing/sync failure" != "app crashing/lagging").
 3. Base your decision strictly on the provided canonical statements and quotes. Do not assume unstated context.
 4. If is_same_problem is true, write a neutral, single-sentence "merged_canonical_pain" (max 25 words) that covers both clusters without mentioning any product or solution. If false, leave "merged_canonical_pain" as an empty string "".
-5. Output JSON only, matching the schema."""
+5. Output JSON only, matching the schema: {"is_same_problem": bool, "merged_canonical_pain": str, "reason": str, "confidence": float}."""
 
 # ---------------- M4 ----------------
 # Team prompt (verbatim).

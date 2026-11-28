@@ -14,7 +14,8 @@ from sv.config import Settings
 from sv.db import Database
 from sv.llm import LLM, StructureError
 from sv.m1_profile import is_vague_skill, missing_fields, next_questions
-from sv.m2_cluster import cluster_embeddings, group_labels, merge_candidates, merge_duplicates
+from sv.m2_cluster import (cluster_centroids, cluster_embeddings, group_labels, log_merges,
+                           merge_candidates, merge_duplicates)
 from sv.m3_score import forced_not_willing
 from sv.m4_fit import cited_ok, profile_block
 from sv.schemas import PainExtraction, SignalAnnotation
@@ -62,6 +63,18 @@ class ScoringTests(unittest.TestCase):
         self.assertAlmostEqual(recency_score([sig(1, age=12.0)]), 0.5)
         self.assertAlmostEqual(recency_score([sig(1, age=0.0)]), 1.0)
         self.assertAlmostEqual(recency_score([sig(1, age=None)]), 0.5)
+
+    def test_indirect_signals_capped_at_half(self):
+        five_workarounds = [sig(i, f"a{i}", pay="workaround") for i in range(5)]       # raw 3.0
+        self.assertEqual(payment_score(five_workarounds), 0.5)
+        mixed = [sig(i, f"s{i}", pay="switching_intent") for i in range(3)]            # raw 1.8 -> 1.5
+        self.assertEqual(payment_score(mixed), 0.5)
+        # direct signals still count fully on top of the capped indirect part
+        self.assertEqual(payment_score(five_workarounds + [sig(9, "d", pay="explicit_wtp")]), (1 + 1.5) / 3)
+        self.assertEqual(payment_score([sig(i, f"c{i}", pay="current_spend") for i in range(2)]), 2 / 3)
+        self.assertEqual(payment_score(five_workarounds + [sig(8, "x", pay="explicit_wtp"),
+                                                           sig(9, "y", pay="current_spend")]), 1.0)
+        self.assertEqual(payment_score([sig(1, pay="none")]), 0.0)
 
     def test_payment_weights_and_cap(self):
         self.assertAlmostEqual(payment_score([sig(1, pay="workaround"), sig(2, pay="switching_intent")]), 0.4)
@@ -161,14 +174,6 @@ class ClusterTests(unittest.TestCase):
         self.assertEqual(list(cluster_embeddings(np.ones((1, 3)))), [0])
 
 
-class StubEmbedder:
-    def __init__(self, vecs):
-        self.vecs = vecs
-
-    def embed(self, texts):
-        return np.array([self.vecs[t] for t in texts], dtype=np.float32)
-
-
 class StubMergeLLM:
     def __init__(self, same, name=""):
         self.same, self.name, self.calls, self.users = same, name, 0, []
@@ -177,7 +182,15 @@ class StubMergeLLM:
         self.calls += 1
         self.users.append(user)
         same = self.same(user)
-        return schema(is_same_problem=same, merged_canonical_pain=self.name if same else "")
+        return schema(is_same_problem=same, merged_canonical_pain=self.name if same else "",
+                      reason="stub reason", confidence=1.4)   # out of range on purpose: clamped to 1
+
+
+def item_embeddings(clusters, vecs):
+    """Each member gets its cluster's vector, so every centroid equals that vector."""
+    ids = [m for c in clusters for m in c["members"]]
+    emb = np.array([vecs[c["canonical"]] for c in clusters for _ in c["members"]], dtype=np.float32)
+    return ids, {m: k for k, m in enumerate(ids)}, emb
 
 
 class MergeTests(unittest.TestCase):
@@ -189,25 +202,30 @@ class MergeTests(unittest.TestCase):
                                     "reason": "r", "method": "agglomerative"}
         self.clusters = [mk("daily entry cap", ["a", "b", "c"]), mk("limit on entries per day", ["d", "e"]),
                          mk("too many ads", ["f", "g"]), mk("login fails", ["h", "i"])]
-        self.summ, self.pos = list("abcdefghi"), {c: i for i, c in enumerate("abcdefghi")}
+        self.quotes, self.pos, self.emb = item_embeddings(self.clusters, self.vecs)
+        self.same_entries = lambda u: "ads" not in u and "login" not in u  # noqa: E731
 
-    def test_candidates_need_similarity_and_a_multi_item_side(self):
-        emb = StubEmbedder(self.vecs).embed([c["canonical"] for c in self.clusters])
-        pairs = merge_candidates(emb, [3, 2, 2, 2], 0.8, 10)
-        self.assertEqual({(i, j) for i, j, _, _ in pairs}, {(0, 1), (0, 2), (1, 2)})
-        self.assertEqual(merge_candidates(emb, [1, 1, 1, 1], 0.8, 10), [])
+    def run_merge(self, llm, **settings):
+        return merge_duplicates(llm, Settings(**settings), self.clusters, self.quotes, self.pos, self.emb)
 
-    def test_knn_gate_adds_nearest_large_clusters_only(self):
-        emb = StubEmbedder(self.vecs).embed([c["canonical"] for c in self.clusters])
-        # threshold 0.99 disables the similarity gate; k-NN among clusters with >= 3 members
-        pairs = merge_candidates(emb, [3, 3, 3, 1], 0.99, 10, knn_k=1, knn_min_size=3)
-        self.assertEqual({(i, j) for i, j, _, _ in pairs}, {(0, 1), (1, 2)})   # each one's nearest
-        self.assertTrue(all(via for *_, via in pairs))
+    def test_centroid_is_mean_of_member_embeddings(self):
+        emb = np.array([[1, 0], [0, 1], [1, 0]], dtype=np.float32)
+        cent = cluster_centroids([{"members": ["x", "y"]}, {"members": ["z"]}], emb, {"x": 0, "y": 1, "z": 2})
+        np.testing.assert_allclose(cent, [[0.70710677, 0.70710677], [1, 0]], rtol=1e-6)
+
+    def test_candidates_are_top_k_neighbours_by_centroid(self):
+        cent = cluster_centroids(self.clusters, self.emb, self.pos)
+        # k=1: 0<->1 (0.950), 2->1 (0.946), 3 has no similar cluster but still gets its nearest
+        self.assertEqual({(i, j) for i, j, _ in merge_candidates(cent, [3, 2, 2, 2], k=1, min_size=2)},
+                         {(0, 1), (1, 2), (0, 3)})
+        # clusters below min_size are left out entirely
+        self.assertEqual({(i, j) for i, j, _ in merge_candidates(cent, [3, 2, 2, 1], k=3, min_size=2)},
+                         {(0, 1), (0, 2), (1, 2)})
+        self.assertEqual(merge_candidates(cent, [3, 2, 2, 2], k=0), [])
 
     def test_only_llm_confirmed_pairs_merge_and_largest_name_wins(self):
-        llm = StubMergeLLM(lambda u: "ads" not in u)
-        s = Settings(merge_similarity=0.8)
-        out, dec = merge_duplicates(llm, StubEmbedder(self.vecs), s, self.clusters, self.summ, self.pos)
+        llm = StubMergeLLM(self.same_entries)
+        out, dec = self.run_merge(llm)
         names = sorted((c["canonical"], len(c["members"])) for c in out)
         self.assertEqual(names, [("daily entry cap", 5), ("login fails", 2), ("too many ads", 2)])
         merged = next(c for c in out if c["canonical"] == "daily entry cap")
@@ -217,18 +235,33 @@ class MergeTests(unittest.TestCase):
         self.assertIn("Cluster A\nCanonical problem: daily entry cap\nUser quotes (verbatim):\n- \"a\"", llm.users[0])
         self.assertIn("Cluster B\nCanonical problem: limit on entries per day", llm.users[0])
 
+    def test_decisions_carry_reason_confidence_and_similarity(self):
+        _, dec = self.run_merge(StubMergeLLM(self.same_entries))
+        d = dec[0]
+        self.assertEqual((d["reason"], d["confidence"], d["a_size"], d["b_size"]), ("stub reason", 1.0, 3, 2))
+        self.assertAlmostEqual(d["centroid_similarity"], 0.9507, places=3)
+
+    def test_merge_log_table_keeps_every_decision(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            db = Database(str(Path(tmp) / "m.db"))
+            _, dec = self.run_merge(StubMergeLLM(self.same_entries))
+            log_merges(db, dec)
+            rows = db.query("SELECT a, b, is_same_problem, reason, confidence, centroid_similarity FROM merge_log")
+            self.assertEqual(len(rows), len(dec))
+            self.assertEqual(rows[0]["reason"], "stub reason")
+            self.assertEqual(rows[0]["confidence"], 1.0)
+            log_merges(db, dec)   # a second run is appended, not overwritten
+            self.assertEqual(db.query("SELECT COUNT(*) n FROM merge_log")[0]["n"], 2 * len(dec))
+
     def test_merged_name_from_llm_is_used_when_valid(self):
-        llm = StubMergeLLM(lambda u: "ads" not in u, name="Free tier blocks adding more than a few expenses per day")
-        out, dec = merge_duplicates(llm, StubEmbedder(self.vecs), Settings(merge_similarity=0.8),
-                                    self.clusters, self.summ, self.pos)
+        llm = StubMergeLLM(self.same_entries, name="Free tier blocks adding more than a few expenses per day")
+        out, dec = self.run_merge(llm)
         merged = next(c for c in out if len(c["members"]) == 5)
         self.assertEqual(merged["canonical"], "Free tier blocks adding more than a few expenses per day")
         self.assertEqual(dec[0]["note"], "")
 
     def test_merged_name_over_25_words_falls_back(self):
-        llm = StubMergeLLM(lambda u: "ads" not in u, name=" ".join(["word"] * 26))
-        out, dec = merge_duplicates(llm, StubEmbedder(self.vecs), Settings(merge_similarity=0.8),
-                                    self.clusters, self.summ, self.pos)
+        out, dec = self.run_merge(StubMergeLLM(self.same_entries, name=" ".join(["word"] * 26)))
         self.assertIn("daily entry cap", [c["canonical"] for c in out])
         self.assertIn("over 25 words", dec[0]["note"])
 
@@ -240,19 +273,19 @@ class MergeTests(unittest.TestCase):
         mk = lambda name, members: {"members": members, "outliers": [], "canonical": name,  # noqa: E731
                                     "reason": "r", "method": "agglomerative"}
         clusters = [mk("A", ["a1", "a2", "a3"]), mk("B", ["b1", "b2"]), mk("C", ["c1", "c2"])]
-        summ = ["a1", "a2", "a3", "b1", "b2", "c1", "c2"]
-        pos = {x: k for k, x in enumerate(summ)}
+        quotes, pos, emb = item_embeddings(clusters, vecs)
         # The judge accepts A~B and B~C but rejects A~C.
         same = lambda u: not ("Canonical problem: A\n" in u and "Canonical problem: C\n" in u)  # noqa: E731
-        out, dec = merge_duplicates(StubMergeLLM(same), StubEmbedder(vecs), Settings(merge_similarity=0.78),
-                                    clusters, summ, pos)
+        out, dec = merge_duplicates(StubMergeLLM(same), Settings(), clusters, quotes, pos, emb)
         self.assertEqual(sorted(len(c["members"]) for c in out), [2, 5])
         self.assertEqual([(d["a"], d["b"], d["same_problem"]) for d in dec], [("A", "B", True), ("A", "C", False)])
 
-    def test_rejected_pairs_stay_apart(self):
-        llm = StubMergeLLM(lambda u: False)
-        out, _ = merge_duplicates(llm, StubEmbedder(self.vecs), Settings(), self.clusters, self.summ, self.pos)
+    def test_rejected_pairs_stay_apart_and_k0_turns_merging_off(self):
+        out, _ = self.run_merge(StubMergeLLM(lambda u: False))
         self.assertEqual(len(out), 4)
+        llm = StubMergeLLM(lambda u: True)
+        out, dec = self.run_merge(llm, merge_knn_k=0)
+        self.assertEqual((len(out), dec, llm.calls), (4, [], 0))
 
 
 class CitationTests(unittest.TestCase):

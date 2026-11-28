@@ -111,7 +111,9 @@ class FakeDeepSeek:
             a, b = user.split("\n\nCluster B\n")
             same = "expense" in a.lower() and "expense" in b.lower()
             return {"is_same_problem": same,
-                    "merged_canonical_pain": "Tracking shared household expenses is tedious" if same else ""}
+                    "merged_canonical_pain": "Tracking shared household expenses is tedious" if same else "",
+                    "reason": "both describe tracking shared expenses" if same else "different problems",
+                    "confidence": 0.9}
         if system.startswith("You are a pragmatic startup advisor"):
             assert "Reported by" in user and "Representative quotes" in user
             assert "Available build time: 96 hours" in user

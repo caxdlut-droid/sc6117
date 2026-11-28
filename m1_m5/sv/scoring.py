@@ -4,8 +4,10 @@ every number here is computed in code so it is reproducible and auditable.
   frequency f = min(1, ln(1 + n_authors) / ln(1 + 30))      one vote per author
   emotion   e = (mean(emotion_intensity) - 1) / 4
   recency   r = mean(0.5 ^ (age_months / 12))                half-life 12 months
-  payment   p = min(1, sum(weight) / 3)   explicit_wtp=1, current_spend=1,
-                                          workaround=0.6, switching_intent=0.6, none=0
+  payment   p = min(1, (direct + min(1.5, indirect)) / 3)
+              direct   = sum of 1.0 per explicit_wtp / current_spend (uncapped up to p = 1)
+              indirect = sum of 0.6 per workaround / switching_intent, capped at 1.5
+                         (so indirect signals alone give at most p = 0.5)
   evidence_score = 100 * (0.30 f + 0.25 e + 0.20 r + 0.25 p)
 """
 from __future__ import annotations
@@ -16,6 +18,9 @@ from statistics import mean
 
 PAY_WEIGHTS = {"explicit_wtp": 1.0, "current_spend": 1.0,
                "workaround": 0.6, "switching_intent": 0.6, "none": 0.0}
+DIRECT_PAY = ("explicit_wtp", "current_spend")
+INDIRECT_PAY = ("workaround", "switching_intent")
+INDIRECT_CAP = 1.5   # raw cap: indirect signals alone contribute at most 1.5 / 3 = 0.5
 DEFAULT_WEIGHTS = {"frequency": 0.30, "emotion": 0.25, "recency": 0.20, "payment": 0.25}
 COMPONENTS = ("frequency", "emotion", "recency", "payment")
 UNKNOWN_DATE_RECENCY = 0.5   # an item without a date counts as one half-life old
@@ -66,7 +71,11 @@ def recency_score(items: list[ItemSignal], half_life: float = 12.0) -> float:
 
 
 def payment_score(items: list[ItemSignal]) -> float:
-    return min(1.0, sum(PAY_WEIGHTS.get(i.payment_signal, 0.0) for i in items) / 3.0)
+    """Direct signals count fully; indirect ones (a workaround, looking for an alternative)
+    are capped so that many workarounds without anyone willing to pay stay at <= 0.5."""
+    direct = sum(PAY_WEIGHTS[i.payment_signal] for i in items if i.payment_signal in DIRECT_PAY)
+    indirect = sum(PAY_WEIGHTS[i.payment_signal] for i in items if i.payment_signal in INDIRECT_PAY)
+    return min(1.0, (direct + min(INDIRECT_CAP, indirect)) / 3.0)
 
 
 def weighted_total(scores: dict[str, float], weights: dict[str, float]) -> float:

@@ -74,6 +74,8 @@ class MergeDecision(Strict):
     """Second pass: are two already-named clusters the same root problem?"""
     is_same_problem: bool
     merged_canonical_pain: Str(300)   # "" unless is_same_problem; <= 25 words (checked in code)
+    reason: Str(200)                  # logged for audit
+    confidence: Annotated[float, _clamp(0.0, 1.0), Field(ge=0, le=1)]   # logged; not used to filter yet
 
 
 # ---------------- M3 Evidence scorer ----------------
