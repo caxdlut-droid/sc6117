@@ -86,20 +86,29 @@ class SignalAnnotation(Strict):
 
 
 # ---------------- M4 Fit matcher ----------------
+FormFactor = Literal["web_app", "pwa", "telegram_bot", "telegram_mini_app", "native_mobile", "other"]
+
+
+class MvpProposal(Strict):
+    form_factor: FormFactor
+    description: Str(300)              # leanest viable MVP, one or two sentences (hypothesis)
+    native_required_reason: Str(200)   # why native OS APIs are strictly needed; "" otherwise
+
+
 class DimensionFit(Strict):
-    requirement: Str(300)        # what an MVP for THIS pain needs on this dimension (hypothesis)
     score: Literal[0, 1, 2, 3, 4]
-    profile_evidence: Str(300)   # copied from the founder profile; verified in code
-    reason: Str(300)
+    cited_from_profile: Str(300)       # exact facts copied from the profile; verified in code
+    reasoning: Str(300)
 
 
 class FitAssessment(Strict):
+    mvp_proposal: MvpProposal
+    estimated_build_hours: Annotated[int, Field(ge=0)]
     skills: DimensionFit
     budget: DimensionFit
     time: DimensionFit
     channel: DimensionFit
     missing: list[str]
-    solution_concept: Str(300)   # a hypothesis used for M5 search, never evidence
 
 
 # ---------------- M5 Competitor scan ----------------

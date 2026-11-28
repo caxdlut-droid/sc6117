@@ -3,9 +3,13 @@ Workflow: take M3 top-N pains -> embedding pre-filter against the M1 profile vec
 LLM rubric (skills, budget, time, channel) -> fit_score, reasons and "what is missing".
 combined = evidence_score x fit_score; output top 3-5.
 
-Rubric: per dimension the LLM first states what an MVP for THIS pain needs (from who
-reports it and their quotes), then scores the founder 0-4 against that requirement.
-fit_score = sum / 16.
+Team prompt: the LLM proposes the leanest MVP for the founder's stack and channels
+(web app / PWA / Telegram bot before native mobile), estimates build hours, and scores
+skills, budget, time, channel 0-4. fit_score = sum / 16. Checks in code:
+  * cited_from_profile must appear in the profile, else that score -> 0;
+  * available hours = hours_per_week x 8 is computed in code; if the estimate exceeds it,
+    the time score is capped at 2 ("moderate gap");
+  * native_mobile without a stated native-API reason is flagged.
 
 Anti-flattery guardrail: a dimension scored above 0 must cite text that really appears
 in the founder profile; otherwise it is reset to 0 and the reset is recorded."""
@@ -41,23 +45,67 @@ def pain_context(cluster: dict, items: dict[str, dict], n_quotes: int = 5) -> st
             f"Representative quotes:\n{quotes}")
 
 
-def assess(llm: LLM, profile_txt: str, cluster: dict, context: str = "") -> dict:
-    user = (f"FOUNDER PROFILE:\n{profile_txt}\n\nCUSTOMER PAIN POINT:\n{cluster['canonical_pain']}\n\n"
+BUILD_WEEKS = 8
+TIME_CAP_WHEN_OVER = 2
+
+
+def available_hours(profile: dict) -> float | None:
+    h = profile.get("hours_per_week")
+    return None if h is None else float(h) * BUILD_WEEKS
+
+
+def cited_ok(profile_block: str, cited: str) -> bool:
+    """A citation is accepted if it appears in the profile block as a whole, or if it joins
+    several facts with ';' or ',' and every part appears in the block."""
+    cited = (cited or "").strip()
+    if not cited:
+        return False
+    if quote_ok(profile_block, cited):
+        return True
+    for sep in (";", ","):
+        parts = [x.strip() for x in cited.split(sep) if x.strip()]
+        if len(parts) > 1 and all(quote_ok(profile_block, x) for x in parts):
+            return True
+    return False
+
+
+def profile_block(profile_txt: str, avail: float | None) -> str:
+    """Profile as shown to the LLM, including the build time computed in code."""
+    return (f"{profile_txt}\nAvailable build time: {'unknown' if avail is None else f'{avail:g} hours'} "
+            f"(hours_per_week * {BUILD_WEEKS} weeks)")
+
+
+def assess(llm: LLM, profile_txt: str, cluster: dict, context: str = "",
+           avail: float | None = None) -> dict:
+    block = profile_block(profile_txt, avail)
+    user = (f"FOUNDER PROFILE (structured):\n{block}\n\n"
+            f"VALIDATED PAIN-POINT CLUSTER:\n{cluster['canonical_pain']}\n"
             f"Evidence: {cluster['n_authors']} independent authors on {cluster['n_platforms']} platform(s).\n"
             f"{context}")
     a: FitAssessment = llm.json(FitAssessment, M4_SYSTEM, user, purpose="m4_fit")
-    dims, resets = {}, []
+    dims, notes = {}, []
     for d in DIMS:
         part = getattr(a, d)
         score = int(part.score)
-        if score > 0 and not (part.profile_evidence and quote_ok(profile_txt, part.profile_evidence)):
-            resets.append(f"{d}: {score} -> 0 (citation not found in profile)")
+        if score > 0 and not cited_ok(block, part.cited_from_profile):
+            notes.append(f"{d}: {score} -> 0 (citation not found in profile)")
             score = 0
-        dims[d] = {"requirement": part.requirement, "score": score,
-                   "profile_evidence": part.profile_evidence, "reason": part.reason}
+        dims[d] = {"score": score, "cited_from_profile": part.cited_from_profile,
+                   "reasoning": part.reasoning}
+    over = avail is not None and a.estimated_build_hours > avail
+    if over and dims["time"]["score"] > TIME_CAP_WHEN_OVER:
+        notes.append(f"time: {dims['time']['score']} -> {TIME_CAP_WHEN_OVER} "
+                     f"(estimate {a.estimated_build_hours} h > available {avail:g} h)")
+        dims["time"]["score"] = TIME_CAP_WHEN_OVER
+    mvp = a.mvp_proposal.model_dump()
+    if mvp["form_factor"] == "native_mobile" and not mvp["native_required_reason"].strip():
+        notes.append("mvp: native_mobile chosen without a native-API reason")
     fit = sum(v["score"] for v in dims.values()) / (MAX_SCORE * len(DIMS))
     return {"dimensions": dims, "fit_exact": fit, "fit_score": round(fit, 3), "missing": a.missing,
-            "solution_concept": a.solution_concept, "citation_resets": resets}
+            "mvp_proposal": mvp, "solution_concept": mvp["description"],
+            "estimated_build_hours": a.estimated_build_hours, "available_hours": avail,
+            "hours_gap": None if avail is None else round(a.estimated_build_hours - avail, 1),
+            "citation_resets": [n for n in notes if "citation" in n], "adjustments": notes}
 
 
 def run_fit(llm: LLM, embedder: Embedder, db: Database, s: Settings,
@@ -90,7 +138,7 @@ def run_fit(llm: LLM, embedder: Embedder, db: Database, s: Settings,
                 "profile_similarity": c["profile_similarity"], "flags": c["flags"],
                 "missing_profile_fields": profile.get("missing", [])}
         try:
-            fit = assess(llm, ptxt, c, pain_context(c, items))
+            fit = assess(llm, ptxt, c, pain_context(c, items), available_hours(profile))
         except StructureError as e:
             results.append({**base, "status": "structure_error", "error": str(e)[:300],
                             "fit_score": 0.0, "combined": 0.0})

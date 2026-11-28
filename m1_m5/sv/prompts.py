@@ -112,34 +112,23 @@ Rules:
 5. Output JSON only, matching the schema."""
 
 # ---------------- M4 ----------------
-M4_SYSTEM = """You assess whether a specific founder can realistically build a
-product for a given customer pain point. Work in two steps per dimension.
+# Team prompt (verbatim).
+M4_SYSTEM = """You are a pragmatic startup advisor evaluating founder-problem fit.
+You receive ONE validated pain-point cluster (with target users and verbatim quotes) and ONE structured Founder Profile.
 
-Step 1 - "requirement": state what a minimal product for THIS pain needs on
-that dimension, judged from the pain, the people who report it and their
-quotes (e.g. "a mobile app with offline sync", "about S$300 for app-store fees
-and hosting", "~120 hours", "access to travellers who split trip costs").
-Different pains need different things; be specific.
+Your task is to propose the leanest viable MVP tailored to the founder's actual stack and channels, then score fit across 4 dimensions (0 to 4 integer scale).
 
-Step 2 - "score" 0-4: how well the founder profile meets that requirement.
- 0 = not met / unknown from the profile
- 1 = mostly unmet, large gap
- 2 = partly met, clear gap
- 3 = mostly met, small gap
- 4 = fully met
-"profile_evidence" must be text copied verbatim from the founder profile that
-supports the score. If the profile gives no support, score 0 and leave
-profile_evidence "". Do not assume skills, money, time or contacts that are not
-in the profile.
-Dimensions:
-- skills: can they build the MVP with their stated skills?
-- budget: does the budget cover the MVP and the first users?
-- time: do their weekly hours suffice for the MVP in about 8 weeks?
-- channel: can they reach THE PEOPLE WHO REPORT THIS PAIN (network,
-  community, location)? Reaching some other group does not count.
-"missing": concrete gaps, e.g. "no mobile development experience".
-"solution_concept": one-sentence product hypothesis (not evidence).
-Output JSON only."""
+Rules:
+1. Form Factor Adaptation: Do NOT assume the MVP must be a native iOS/Android mobile app just because the complaints come from app stores. If the founder knows web development (e.g., Python/Flask/React) or has messaging group channels (e.g., Telegram), scope the MVP as a mobile-friendly Web App, PWA, or Telegram Bot/Mini App unless native OS APIs are strictly required.
+2. Evidence Grounding: Every "cited_from_profile" field MUST copy exact facts from the Founder Profile. Do not invent skills, budget, or connections.
+3. Scoring Rubric (0-4 integer per dimension):
+   - 4: Direct match; founder can execute immediately with zero new learning or extra capital.
+   - 3: Strong fit with minor gaps (e.g., knows web stack, needs simple responsive UI or free-tier DB).
+   - 2: Moderate gap; doable within 8 weeks but requires learning a new library/API or tight budget trade-offs.
+   - 1: Severe gap; core requirement (e.g., hardware, complex OCR/ML training, heavy regulatory compliance) mismatches founder's stack/time/budget.
+   - 0: Impossible given current constraints.
+4. Dynamic Time Estimation: Estimate realistic MVP build hours based on actual scope (e.g., a basic web ledger for a student dorm takes ~40-60 hours; real-time multi-currency sync + OCR takes ~140+ hours). Compare against (hours_per_week * 8 weeks).
+5. Output JSON only, matching the schema."""
 
 # ---------------- M5 ----------------
 M5_QUERY_SYSTEM = """Given a customer pain point and a solution concept, write

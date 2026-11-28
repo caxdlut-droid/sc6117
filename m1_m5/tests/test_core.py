@@ -16,6 +16,7 @@ from sv.llm import LLM, StructureError
 from sv.m1_profile import is_vague_skill, missing_fields, next_questions
 from sv.m2_cluster import cluster_embeddings, group_labels, merge_candidates, merge_duplicates
 from sv.m3_score import forced_not_willing
+from sv.m4_fit import cited_ok, profile_block
 from sv.schemas import PainExtraction, SignalAnnotation
 from sv.scoring import (ItemSignal, dedupe_by_author, frequency_score, payment_score, perturbed_weights,
                         recency_score, score_cluster, sensitivity)
@@ -252,6 +253,21 @@ class MergeTests(unittest.TestCase):
         llm = StubMergeLLM(lambda u: False)
         out, _ = merge_duplicates(llm, StubEmbedder(self.vecs), Settings(), self.clusters, self.summ, self.pos)
         self.assertEqual(len(out), 4)
+
+
+class CitationTests(unittest.TestCase):
+    BLOCK = profile_block("Skills: Python, 2 years, built Flask web apps\nHours per week: 10.0", 80.0)
+
+    def test_whole_and_joined_citations(self):
+        self.assertTrue(cited_ok(self.BLOCK, "Python, 2 years, built Flask web apps"))
+        self.assertTrue(cited_ok(self.BLOCK, "Available build time: 80 hours (hours_per_week * 8 weeks)"))
+        self.assertTrue(cited_ok(self.BLOCK, "Hours per week: 10.0; Available build time: 80 hours"))
+        self.assertTrue(cited_ok(self.BLOCK, "Hours per week: 10.0, Available build time: 80 hours"))
+
+    def test_invented_parts_rejected(self):
+        self.assertFalse(cited_ok(self.BLOCK, "Hours per week: 10.0; knows many landlords"))
+        self.assertFalse(cited_ok(self.BLOCK, "React Native, 3 years"))
+        self.assertFalse(cited_ok(self.BLOCK, ""))
 
 
 class PaymentGuardTests(unittest.TestCase):

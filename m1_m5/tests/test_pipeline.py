@@ -112,20 +112,21 @@ class FakeDeepSeek:
             same = "expense" in a.lower() and "expense" in b.lower()
             return {"is_same_problem": same,
                     "merged_canonical_pain": "Tracking shared household expenses is tedious" if same else ""}
-        if system.startswith("You assess whether a specific founder"):
+        if system.startswith("You are a pragmatic startup advisor"):
             assert "Reported by" in user and "Representative quotes" in user
-            return {"skills": {"requirement": "a responsive web app", "score": 4,
-                               "profile_evidence": "Python, 3 years, built Flask web apps",
-                               "reason": "can build a web MVP"},
-                    "budget": {"requirement": "about S$200 hosting", "score": 3,
-                               "profile_evidence": "Budget (SGD): 800", "reason": "enough"},
-                    "time": {"requirement": "~100 hours", "score": 2,
-                             "profile_evidence": "Hours per week: 12", "reason": "tight"},
-                    "channel": {"requirement": "access to flatmates", "score": 3,
-                                "profile_evidence": "knows many landlords",   # not in profile
-                                "reason": "made up"},
-                    "missing": ["no mobile development experience"],
-                    "solution_concept": "A web app that splits shared bills automatically"}
+            assert "Available build time: 96 hours" in user
+            return {"mvp_proposal": {"form_factor": "pwa",
+                                     "description": "A mobile-friendly web app that splits shared bills",
+                                     "native_required_reason": ""},
+                    "estimated_build_hours": 120,
+                    "skills": {"score": 4, "cited_from_profile": "Python, 3 years, built Flask web apps",
+                               "reasoning": "can build a web MVP"},
+                    "budget": {"score": 3, "cited_from_profile": "Budget (SGD): 800", "reasoning": "enough"},
+                    "time": {"score": 3, "cited_from_profile": "Hours per week: 12",      # 120 h > 96 h
+                             "reasoning": "tight"},
+                    "channel": {"score": 3, "cited_from_profile": "knows many landlords",  # not in profile
+                                "reasoning": "made up"},
+                    "missing": ["no mobile development experience"]}
         if system.startswith("Given a customer pain point"):
             return {"queries": ["split bills app", "shared expense tracker", "alternative to splitwise",
                                 "bill splitting spreadsheet template", "how to split rent with flatmates"]}
@@ -218,7 +219,11 @@ class PipelineTest(unittest.TestCase):
         fits = run_fit(self.llm, self.emb, self.db, self.s)
         f = next(x for x in fits if x["cluster_id"] == top["cluster_id"])
         self.assertEqual(f["dimensions"]["channel"]["score"], 0)   # fabricated citation reset
-        self.assertEqual(f["dimensions"]["skills"]["requirement"], "a responsive web app")
+        self.assertEqual(f["dimensions"]["time"]["score"], 2)      # 120 h estimate > 96 h available -> capped
+        self.assertEqual((f["estimated_build_hours"], f["available_hours"], f["hours_gap"]), (120, 96.0, 24.0))
+        self.assertEqual(f["mvp_proposal"]["form_factor"], "pwa")
+        self.assertEqual(f["solution_concept"], "A mobile-friendly web app that splits shared bills")
+        self.assertEqual(len(f["adjustments"]), 2)
         self.assertEqual(f["fit_score"], round(9 / 16, 3))
         self.assertAlmostEqual(f["combined"], round(top["evidence_score"] * 9 / 16, 2))
 
@@ -244,6 +249,7 @@ class PipelineTest(unittest.TestCase):
         path = build_report(self.db, str(Path(self.tmp.name) / "report.md"))
         md = Path(path).read_text(encoding="utf-8")
         self.assertIn("SplitPal", md)
+        self.assertIn("estimated 120 h vs available 96 h", md)
         self.assertIn("https://example.org/e", md)
 
         # Re-running costs nothing: every call is cached
