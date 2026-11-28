@@ -50,6 +50,7 @@ def build_parser() -> argparse.ArgumentParser:
     e = sub.add_parser("extract", help="M2: screen + extract + quote check")
     e.add_argument("--domain", default="")
     e.add_argument("--limit", type=int)
+    e.add_argument("--redo", action="store_true", help="reprocess all posts (after a prompt change)")
 
     sub.add_parser("cluster", help="M2: cluster accepted pain items and name clusters")
     sub.add_parser("score", help="M3: annotate signals, compute evidence scores, sensitivity")
@@ -107,7 +108,7 @@ def main() -> None:
         print(f"read {len(posts)}, new rows: {col.save_posts(db, posts)}")
     elif args.cmd == "extract":
         from sv.m2_extract import run_extraction
-        show(run_extraction(llm, db, s, args.domain, args.limit))
+        show(run_extraction(llm, db, s, args.domain, args.limit, redo=args.redo))
     elif args.cmd == "cluster":
         from sv.m2_cluster import run_clustering
         show(run_clustering(llm, emb, db, s))

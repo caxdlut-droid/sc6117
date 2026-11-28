@@ -28,7 +28,7 @@ uv run python run.py collect --queries "split bills" "shared expenses" \
     --hn --subreddits singapore personalfinance --play com.example.app --apple 123456789
 uv run python run.py import --file data/g2_sample.csv --platform g2      # manual samples (optional)
 uv run python run.py import --file data/amazon.jsonl --format amazon     # Amazon Reviews 2023 (optional)
-uv run python run.py extract --domain "shared living expenses"  # M2-A
+uv run python run.py extract --domain "shared living expenses"  # M2-A (add --redo after changing a prompt)
 uv run python run.py cluster                                    # M2-B
 uv run python run.py score                                      # M3-A + M3-B + sensitivity
 uv run python run.py match                                      # M4 (top 3–5 marked *)
@@ -52,7 +52,7 @@ and reproducible. Delete the DB to start over.
 |---|---|---|
 | M1 | `sv/m1_profile.py` | Fixed-schema extraction → rule + LLM detection of missing / vague fields ("I can code") → up to 3 follow-up rounds → profile JSON + BGE embedding |
 | M2 sources | `sv/m2_collect.py` | Reddit (PRAW), HN Algolia, Google Play & Apple reviews (1–3★), Product Hunt GraphQL, file import for G2/Trustpilot manual samples, Amazon Reviews 2023, Yelp Open Dataset |
-| M2-A (4.1) | `sv/m2_extract.py`, `sv/prompts.py` | Screen → extract with the verbatim prompt & schema → `quote_ok` (NFKC + whitespace + lower-case substring); stored record has exactly the 4.1 fields |
+| M2-A (4.1) | `sv/m2_extract.py`, `sv/prompts.py` | Team *noise filter* screen (`keep`) → extract with the verbatim prompt & schema → `quote_ok` (NFKC + whitespace + lower-case substring); stored record has exactly the 4.1 fields |
 | M2-B (4.2) | `sv/m2_cluster.py` | BGE + hierarchical clustering (average linkage, cosine 0.25; HDBSCAN optional) → LLM names each cluster from up to 40 central items and flags outliers; invented ids ignored, outliers kept as own clusters → **merge pass**: candidate pairs (name cosine ≥ 0.78, plus each 3+-item cluster's 3 nearest 3+-item clusters) are judged by the LLM with the team's *strict taxonomy deduplicator* prompt (canonical statement + up to 3 verbatim quotes per side; always group representative vs. group representative, so merges cannot chain); confirmed pairs merge and take the LLM's `merged_canonical_pain` (≤ 25 words, checked in code) (decisions stored in `meta.m2_merges`) |
 | M3-A (4.3) | `sv/m3_score.py` | Workflow prompt & schema with a **stricter payment definition** (being forced to pay, price or ad complaints are not signals); evidence phrases must appear in the quote; `explicit_wtp` evidence that only says the user is forced to pay is reset to `none`; annotations are re-run when the prompt changes |
 | M3-B (4.4) | `sv/scoring.py` | f, e, r, p and `evidence_score = 100 × (0.30f + 0.25e + 0.20r + 0.25p)`, one vote per author, flags, ±0.1 weight sensitivity of the top-5 |

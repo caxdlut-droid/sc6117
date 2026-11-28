@@ -79,8 +79,8 @@ class FakeDeepSeek:
                     "budget_sgd": 800 if full else None, "hours_per_week": 12 if full else None,
                     "network": ["NTU hall residents"] if full else [], "location": "Singapore",
                     "vague_fields": [], "follow_up_questions": []}
-        if system.startswith("You screen"):
-            return {"is_complaint": "Announcing" not in user}
+        if system.startswith("You are a fast noise filter"):
+            return {"keep": "Announcing" not in user}
         if system.startswith("You are an evidence extractor"):
             text = post_text(user)
             if "bank app" in text:   # planted hallucination: quote not in the post
@@ -196,7 +196,11 @@ class PipelineTest(unittest.TestCase):
         # M2
         self.assertEqual(save_posts(self.db, posts()), 9)
         stats = run_extraction(self.llm, self.db, self.s, "shared living")
-        self.assertEqual(stats, {"accepted": 7, "not_complaint": 1, "quote_not_in_source": 1})
+        self.assertEqual(stats, {"accepted": 7, "screened_out": 1, "quote_not_in_source": 1})
+        # --redo reprocesses everything; all calls come from the cache
+        calls = self.client.calls
+        self.assertEqual(run_extraction(self.llm, self.db, self.s, "shared living", redo=True), stats)
+        self.assertEqual(self.client.calls, calls)
         rec = json.loads(self.db.query("SELECT record FROM pain_items WHERE item_id='reddit_t3_e1'")[0]["record"])
         self.assertEqual(set(rec), {"item_id", "source_url", "platform", "post_date", "author_id_hash",
                                     "post_text_hash", "extraction", "quote_verified"})

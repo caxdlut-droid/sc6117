@@ -1,7 +1,7 @@
 """M2 extraction: screen (small model) -> extract (main model, workflow 4.1) -> quote check.
 
 Status of each raw post after this step:
-  not_complaint        screened out
+  screened_out         dropped by the noise filter (no concrete frustration in the domain)
   not_pain_point       extractor says it is not a pain point
   quote_not_in_source  quote is not a substring of the post -> dropped (hard rule)
   structure_error      model output failed the schema twice -> for manual review
@@ -44,8 +44,8 @@ def process_post(llm: LLM, s: Settings, post: dict, domain: str) -> dict:
     prompt = user_prompt(post, domain)
     try:
         if not llm.json(PainScreen, M2_SCREEN_SYSTEM, prompt, model=s.model_mini,
-                        purpose="m2_screen").is_complaint:
-            row["status"] = "not_complaint"
+                        purpose="m2_screen").keep:
+            row["status"] = "screened_out"
             return row
         ext = llm.json(PainExtraction, M2_EXTRACT_SYSTEM, prompt, model=s.model_main,
                        purpose="m2_extract")
@@ -69,8 +69,12 @@ def process_post(llm: LLM, s: Settings, post: dict, domain: str) -> dict:
 
 
 def run_extraction(llm: LLM, db: Database, s: Settings, domain: str = "",
-                   limit: int | None = None, retry_errors: bool = True) -> dict:
-    """Processes posts not yet processed (and, by default, earlier API errors)."""
+                   limit: int | None = None, retry_errors: bool = True, redo: bool = False) -> dict:
+    """Processes posts not yet processed (and, by default, earlier API errors).
+    redo=True reprocesses every post, e.g. after a prompt change; unchanged LLM calls
+    are served from the cache, so only calls whose prompt changed cost anything."""
+    if redo:
+        db.execute("DELETE FROM pain_items")
     skip = "status != 'error'" if retry_errors else "1=1"
     sql = (f"SELECT * FROM raw_posts WHERE item_id NOT IN (SELECT item_id FROM pain_items WHERE {skip}) "
            "ORDER BY item_id")

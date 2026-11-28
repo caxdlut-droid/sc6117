@@ -16,14 +16,14 @@ Missing or vague: nothing
 
 ## Evidence funnel and traceability
 
-- Raw posts: 984; status counts: {'accepted': 867, 'not_pain_point': 20, 'not_complaint': 96, 'quote_not_in_source': 1}
-- Pain claims with a quote: 868; unsupported (quote not in source, dropped): 1 (0.1%)
+- Raw posts: 984; status counts: {'accepted': 839, 'screened_out': 137, 'not_pain_point': 7, 'quote_not_in_source': 1}
+- Pain claims with a quote: 840; unsupported (quote not in source, dropped): 1 (0.1%)
 - M3 annotations downgraded (evidence phrase not in quote): 3
 - M4 fit scores reset (no citation in profile): 0
 - M5 prices not verifiable: 0; not published: 0
 - Outputs that failed the schema twice (manual review): 0
 
-Weight sensitivity (each weight +/-0.1): top-5 unchanged in 6/8 variants, mean Jaccard 0.9167.
+Weight sensitivity (each weight +/-0.1): top-5 unchanged in 7/8 variants, mean Jaccard 0.9583.
 
 ## #1 Incorrect or inconsistent balance and expense-split calculations make the app unreliable and untrustworthy.
 
@@ -76,138 +76,144 @@ Differentiation gaps (from 1-2 star competitor reviews):
 - The interface becomes confusing and unclear on small screens during active events, making it hard to work out who owes what. (Splitwise): "things are not clearly labelled or set out while an event is going on and trying to get things worked out on a normal phone screen, (Pixel9), is no longer poss" [source](https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile&reviewId=7132a346-9582-4eb3-8c94-9c6e2b5aeb82)
 - Updates made the app confusing and broke previously simple expense tracking. (Splitwise): "it us s to be simple but some update fkedup everything and made confusing. deleted and not coming back again." [source](https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile&reviewId=bd57b250-266f-46dd-bb0b-648efa450350)
 
-## #2 Users object to paying recurring subscription fees for limited or infrequently used basic functionality, finding the cost unjustified.
+## #2 The app crashes or fails to open, preventing or disrupting use.
 
-- Combined **74.51** = evidence **74.51** x fit **1.0** (evidence rank 4, top-5 stability 100%)
-- Authors 19 / items 19 / platforms 2; flags: none
-- Scores: frequency 0.87, emotion 0.46, recency 0.59, payment 1.00
+- Combined **57.64** = evidence **57.64** x fit **1.0** (evidence rank 6, top-5 stability 12%)
+- Authors 18 / items 19 / platforms 1; flags: low_evidence, single_platform
+- Scores: frequency 0.86, emotion 0.50, recency 0.72, payment 0.20
 
 **Founder fit (M4)**
 
-- Leanest MVP (hypothesis, not evidence): `web_app` - Mobile-friendly Flask web app for splitting shared expenses among NTU hall mates. Users create groups, add expenses, and see who owes whom. No subscription—free with optional one-time 'pro' unlock (e.g., export to CSV). Deployed on free tier (Render/Fly.io) with SQLite. (native needed: No native OS APIs needed; web app suffices for expense tracking and works across devices via browser.)
+- Leanest MVP (hypothesis, not evidence): `telegram_mini_app` - A lightweight Telegram Mini App for NTU hall students to split shared living costs (rent, utilities, groceries). Built with Flask backend + React frontend served as a Telegram Web App, using Telegram login for identity. Core features: create a group, add expenses, auto-calculate who owes whom, and s (native needed: None — Telegram Mini App covers identity, distribution, and notifications without native OS APIs.)
 - Build time: estimated 60 h vs available 80 h (hours/week x 8)
 
 | dimension | score | cited from profile | reasoning |
 |---|---|---|---|
-| skills | 4/4 | Python, 2 years, built Flask web apps, basic React | Founder has direct experience building Flask web apps; basic React can enhance UI but not required. Core stack matches exactly. |
-| budget | 4/4 | Budget (SGD): 500.0 | MVP can be built with free tiers (Render, SQLite) and minimal costs (domain ~SGD 15/year). Well within SGD 500. |
-| time | 4/4 | Hours per week: 10.0, Available build time: 80 hours | Estimated 60 hours fits within 80-hour budget, leaving buffer for testing and deployment. |
-| channel | 4/4 | Network: NTU hall Telegram groups (~300 students), NTU Fintech Club | Direct access to target users (students splitting expenses) via Telegram groups; can launch and gather feedback immediately. |
+| skills | 4/4 | Python, 2 years, built Flask web apps, basic React | Flask backend + React frontend is exactly the founder's existing stack. Telegram Mini App is a web page loaded in Telegram's webview, so no new language or framework needed. |
+| budget | 4/4 | Budget (SGD): 500.0 | Free-tier hosting (Render/Fly.io), free Telegram Bot API, and free-tier Postgres/SQLite keep costs near zero. SGD 500 is more than enough for domain and minor hosting. |
+| time | 4/4 | Hours per week: 10.0; Available build time: 80 hours | Estimated 60 hours fits comfortably within the 80-hour budget. Scope is a simple CRUD ledger with balance calculation — no OCR, real-time sync, or complex ML. |
+| channel | 4/4 | Network: NTU hall Telegram groups (~300 students), NTU Fintech Club | The MVP is a Telegram Mini App, so distribution is native to the founder's existing Telegram hall groups. Directly reachable ~300 students with zero acquisition cost. |
 
-Missing: No explicit validation of willingness to pay one-time fee vs. free with optional paid features, No details on required features (e.g., multiple currencies, receipt scanning) that could increase scope
-
-**Evidence (M2/M3)**
-
-- [apple_13221391316] "Not a bad app but wayyyy too expensive. If you made the app and all features available for a year for $10 I would definitely pay for it every year" (appstore, emotion 3/5, payment: explicit_wtp) [source](https://apps.apple.com/sg/app/id458023433?see-all=reviews)
-- [play_171b0f6b-5248-4070-8737-81a0de5241db] "This is a nifty app and I want to like it, but it endlessly nags to to subscribe to it. I'd happily pay a small one-time fee, but a monthly subscription for what you can easily replicate in a spreadsheet in 30 seconds?" (googleplay, emotion 3/5, payment: explicit_wtp) [source](https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile&reviewId=171b0f6b-5248-4070-8737-81a0de5241db)
-- [play_570a1bf0-f66a-41d9-b6fa-fd03c4cea969] "please give me an option to pay once for a lifetime and be done with it. I don't use the app so often to pay a recurring subscription fee." (googleplay, emotion 3/5, payment: explicit_wtp) [source](https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile&reviewId=570a1bf0-f66a-41d9-b6fa-fd03c4cea969)
-- [play_7923c2b3-3854-4f2d-ac67-09e9729ecfed] "I'm debating on leaving because I don't want a subscription, I'd rather pay a one time fee to use the app for the basic features. I'm looking around for equivalents because of the restrictions made enforcing a subscription splitwise. the limits on entry are 😑" (googleplay, emotion 3/5, payment: explicit_wtp) [source](https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile&reviewId=7923c2b3-3854-4f2d-ac67-09e9729ecfed)
-- [play_f242e6d1-9427-4c7c-acec-de58c640f4f6] "good except I prefer a one time payment option instead of milking me forever." (googleplay, emotion 3/5, payment: explicit_wtp) [source](https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile&reviewId=f242e6d1-9427-4c7c-acec-de58c640f4f6)
-- [play_7aadb763-7465-4f7c-803a-bd97b6ee3b80] "Now it is becoming a bit complex in the free version. I would like to opt for a one time purchase if it's reasonable. But having a subscription for trips I go once In a while is a question." (googleplay, emotion 2/5, payment: explicit_wtp) [source](https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile&reviewId=7aadb763-7465-4f7c-803a-bd97b6ee3b80)
-- [play_e0e08442-15df-44bb-a742-0bc0976b9239] "The app is great but I don't want to pay every month for this kind of app. A down payment would be ok." (googleplay, emotion 2/5, payment: explicit_wtp) [source](https://play.google.com/store/apps/details?id=cz.destil.settleup&reviewId=e0e08442-15df-44bb-a742-0bc0976b9239)
-- [play_431f7aad-dc3c-47b0-9a21-8ac72a592347] "they only want to make money, try with some other free app" (googleplay, emotion 3/5, payment: switching_intent) [source](https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile&reviewId=431f7aad-dc3c-47b0-9a21-8ac72a592347)
-
-**Competitor scan (M5)**: coverage `competitors_found`, direct 4, substitutes 0, sources appstore, googleplay
-
-| competitor | type | price | Flexible bill splitting | Multi-currency | Debt settlement / payments | Offline access | Expense tracking & totals | Export & backup | Budgeting & categorization | Recurring bills & alerts | No subscription / unlimited use | Receipt scanning (OCR) | source |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Splitwise | direct | Free; in-app purchases $1.48 - $119.99 per item | x | x | x | x | x | x | x | x |  | x | [link](https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile) |
-| Splid | direct | Free; in-app purchases $4.49 per item | x | x | x | x | x | x |  |  |  |  | [link](https://play.google.com/store/apps/details?id=splid.teamturtle.com.splid) |
-| tricount | direct | 0 SGD | x | x | x | x | x |  |  |  | x |  | [link](https://play.google.com/store/apps/details?id=com.tribab.tricount.android) |
-| SubShare: Subscription Manager | direct | Free | x |  |  |  |  |  | x | x |  |  | [link](https://apps.apple.com/sg/app/subshare-subscription-manager/id6794603046?uo=4) |
-
-Differentiation gaps (from 1-2 star competitor reviews):
-- No affordable one-time-purchase or pay-as-you-use option; users who only need occasional expense splitting are forced into recurring subscriptions. (Splitwise): "I'd happily pay a small one-time fee, but a monthly subscription for what you can easily replicate in a spreadsheet in 30 seconds?" [source](https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile&reviewId=171b0f6b-5248-4070-8737-81a0de5241db)
-- No tiered pricing for infrequent/vacation-only users; the jump from free to full pro is too steep. (Splitwise): "have multiple pricing tier, like lite, basic, everyday user and pro for example. price it so it makes sense for people with different needs. have an option for those who only use this adhoc for vacations." [source](https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile&reviewId=8095aa38-a967-49d5-a14b-417f45303c9a)
-- Annual-only subscription model alienates users who want to pay only when they actually use the app. (Splitwise): "instead of a "pay as you use", annual subscription has made me stop using it." [source](https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile&reviewId=0661d3d0-21da-42d5-ab63-af088c6fdae8)
-- Free tier is so restricted that the core function (adding expenses) is unusable without paying, with no middle ground. (Splitwise): "I'm fully fine with ad supported free tier, but basic functionality like adding expenses should not be limited" [source](https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile&reviewId=7bc02a6c-997e-45b5-83c2-21a1094055b0)
-- Paid pro tier delivers no perceived benefit over free, so the subscription feels unjustified even after purchase. (Splitwise): "pro did not provide any benefits. ..stick with the free plan" [source](https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile&reviewId=cc44a8b5-3e45-474a-bfd8-ea232aa54854)
-- No reminder before subscription renewal/expiry, leading to surprise charges users consider unjustified. (Splitwise): "They refuse a refund after charging for a premium membership without any reminder about the expiry" [source](https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile&reviewId=e9d7be4b-95ca-48b1-85bb-eb57830dec5f)
-
-## #3 Users find the redesigned interface confusing and cumbersome, making common tasks harder and reducing visibility of expense summaries and history.
-
-- Combined **71.11** = evidence **75.85** x fit **0.938** (evidence rank 3, top-5 stability 100%)
-- Authors 25 / items 53 / platforms 2; flags: none
-- Scores: frequency 0.95, emotion 0.51, recency 0.48, payment 1.00
-
-**Founder fit (M4)**
-
-- Leanest MVP (hypothesis, not evidence): `telegram_mini_app` - A dead-simple shared-expense ledger for NTU hall groups: create a group, add members, log expenses with payer/split, and see a clear per-person balance summary and history. No accounts, no paywall, no redesign churn. Launched inside the NTU hall Telegram groups the founder already has access to. (native needed: None — core flows (ledger, balances, history) are pure CRUD; Telegram Mini App gives distribution via existing groups without app-store friction.)
-- Build time: estimated 60 h vs available 80 h (hours/week x 8)
-
-| dimension | score | cited from profile | reasoning |
-|---|---|---|---|
-| skills | 4/4 | Python, 2 years, built Flask web apps, basic React | Flask backend + React frontend maps directly onto a Telegram Mini App (web view). No new language or framework needed; only Telegram WebApp SDK glue, which is minor. |
-| budget | 4/4 | Budget (SGD): 500.0 | Free-tier hosting (e.g., Render/Fly) plus free Postgres/SQLite and a free Telegram bot covers this well under SGD 500; no paid APIs or app-store fees required. |
-| time | 3/4 | Hours per week: 10.0; Available build time: 80 hours | ~60h scope fits within the 80h budget with ~20h buffer. Minor gap: learning Telegram Mini App SDK and auth adds a few hours, but no new stack. |
-| channel | 4/4 | Network: NTU hall Telegram groups (~300 students), NTU Fintech Club | The MVP ships as a Telegram Mini App, so it can be dropped directly into the ~300-student hall groups the founder already belongs to — zero acquisition cost and instant feedback loop. |
-
-Missing: Telegram bot token / Mini App setup experience, Simple auth/user identity mapping within Telegram, Basic responsive UI polish for in-chat webview, Lightweight DB schema for groups, expenses, splits, balances
+Missing: Telegram Bot token setup and Mini App registration (quick, free), Simple auth/user identity mapping via Telegram initData, Basic UI polish for mobile webview responsiveness, A plan to migrate users from the crashing incumbent app (e.g., import/export or manual re-entry)
 
 **Evidence (M2/M3)**
 
-- [apple_10633051572] "Pay $60/year for 5 stars A recent update basically rendered this app useless." (appstore, emotion 4/5, payment: current_spend) [source](https://apps.apple.com/sg/app/id458023433?see-all=reviews)
-- [play_38973e49-4bcf-4634-b8e4-40f8fe00c0e6] "I already paid for previous "legacy" app and I am not happy with this business model, when you scam your former users." (googleplay, emotion 4/5, payment: current_spend) [source](https://play.google.com/store/apps/details?id=cz.destil.settleup&reviewId=38973e49-4bcf-4634-b8e4-40f8fe00c0e6)
-- [play_3e03195d-de4b-47ed-a487-3215e3c67fcc] "Used to be the best. Now hating it for the same reasons described everywhere. On to Tricount." (googleplay, emotion 5/5, payment: switching_intent) [source](https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile&reviewId=3e03195d-de4b-47ed-a487-3215e3c67fcc)
-- [play_f0d38c73-ab9f-4fa3-9a0b-39b538ba50da] "switched from Splitwise. UI is unintuitive and confusing." (googleplay, emotion 3/5, payment: switching_intent) [source](https://play.google.com/store/apps/details?id=cz.destil.settleup&reviewId=f0d38c73-ab9f-4fa3-9a0b-39b538ba50da)
-- [play_fae41aa6-8533-4982-841b-20d00d1c0d7c] "Not like it at all, I will use another ap which is easy to use" (googleplay, emotion 3/5, payment: switching_intent) [source](https://play.google.com/store/apps/details?id=cz.destil.settleup&reviewId=fae41aa6-8533-4982-841b-20d00d1c0d7c)
-- [play_3e6a5994-7c01-40f1-b31f-d2ab43dccc86] "The user interface and design is trash, and does not do a good job of showing who owes who what. It attempts to, but it is not clear" (googleplay, emotion 4/5, payment: none) [source](https://play.google.com/store/apps/details?id=cz.destil.settleup&reviewId=3e6a5994-7c01-40f1-b31f-d2ab43dccc86)
-- [play_7132a346-9582-4eb3-8c94-9c6e2b5aeb82] "As soon as things are on a small screen and things start getting busy, this turns into the worst app in the world. things are not clearly labelled or set out while an event is going on and trying to get things worked out on a normal phone screen, (Pixel9), is no longer possible." (googleplay, emotion 4/5, payment: none) [source](https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile&reviewId=7132a346-9582-4eb3-8c94-9c6e2b5aeb82)
-- [play_9df01076-6708-4945-a99b-007b8581d6cf] "How on God's green Earth do you use this thing?!!? Super annoyed!!!!" (googleplay, emotion 4/5, payment: none) [source](https://play.google.com/store/apps/details?id=cz.destil.settleup&reviewId=9df01076-6708-4945-a99b-007b8581d6cf)
+- [play_058392e4-1fac-43ec-a56f-f70849cda772] "latest version is completely unusable. Please try triucount app instead" (googleplay, emotion 4/5, payment: switching_intent) [source](https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile&reviewId=058392e4-1fac-43ec-a56f-f70849cda772)
+- [play_88a01d69-f4cc-407d-9d82-9e154ff129e6] "There is a new update that renders the app impossible to use now. Screens to ages to load/never load. Opening the app from a link seems to put you in a weird mode where you can't navigate around the app properly (going 'back' exits completely)" (googleplay, emotion 4/5, payment: none) [source](https://play.google.com/store/apps/details?id=cz.destil.settleup&reviewId=88a01d69-f4cc-407d-9d82-9e154ff129e6)
+- [play_fa8d62a7-5060-42e1-9845-48da2b8bfd74] "Unusable! It loops through "oops something went wrong" and refreshing. I cannot do anything!" (googleplay, emotion 4/5, payment: none) [source](https://play.google.com/store/apps/details?id=com.tribab.tricount.android&reviewId=fa8d62a7-5060-42e1-9845-48da2b8bfd74)
+- [play_10391a05-0d5c-4a26-a352-4075cbb01526] "after update I can't use it, always crushing" (googleplay, emotion 3/5, payment: none) [source](https://play.google.com/store/apps/details?id=com.tribab.tricount.android&reviewId=10391a05-0d5c-4a26-a352-4075cbb01526)
+- [play_11521a96-3865-4ce9-9441-c57c3438cc35] "經下載後，不停地閃退，完全未能打開app 刪除再重新下載，用另一手機去下載都未能成功使用" (googleplay, emotion 3/5, payment: none) [source](https://play.google.com/store/apps/details?id=com.tribab.tricount.android&reviewId=11521a96-3865-4ce9-9441-c57c3438cc35)
+- [play_349882f0-c6f9-4804-af90-066c16319608] "with the latest release i can't open the app anymore. it keeps crashing. can you please revert the to previous stable release. I'm on android latest version amd i already tried uninstalling and installing the app." (googleplay, emotion 3/5, payment: none) [source](https://play.google.com/store/apps/details?id=com.tribab.tricount.android&reviewId=349882f0-c6f9-4804-af90-066c16319608)
+- [play_3ffaf7de-4c62-4481-813b-e74693ad493f] "Crashing while opening, unable to even open the app." (googleplay, emotion 3/5, payment: none) [source](https://play.google.com/store/apps/details?id=com.tribab.tricount.android&reviewId=3ffaf7de-4c62-4481-813b-e74693ad493f)
+- [play_6050f740-59bf-4ef1-a552-0a57963976ca] "Was good but they vibe-coded it into an infinite crash-loop" (googleplay, emotion 3/5, payment: none) [source](https://play.google.com/store/apps/details?id=com.tribab.tricount.android&reviewId=6050f740-59bf-4ef1-a552-0a57963976ca)
 
-**Competitor scan (M5)**: coverage `competitors_found`, direct 4, substitutes 0, sources appstore, googleplay
+**Competitor scan (M5)**: coverage `competitors_found`, direct 1, substitutes 0, sources appstore, googleplay
 
-| competitor | type | price | Expense history and summaries | Debt settlement / payments | Multi-currency | Offline and sync | Flexible splitting | Export and backup | Groups and sharing | Receipts and photos | Recurring and income | Integrated payments | source |
+| competitor | type | price | 100+ currencies | 7+ supported languages | activity feed and push notifications | add expenses, ious, or informal debts in any currency | calculate group totals | comment on expenses | create groups or private friendships | edit history | expense categorization | export to csv | source |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | Splitwise | direct | Free; in-app purchases $1.48 - $119.99 per item | x | x | x | x | x | x | x | x | x | x | [link](https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile) |
-| Splid | direct | Free; in-app purchases $4.49 per item | x | x | x | x |  | x | x |  |  |  | [link](https://play.google.com/store/apps/details?id=splid.teamturtle.com.splid) |
-| tricount: Split & Settle Bills | direct | 0 SGD | x | x | x | x | x |  |  | x |  |  | [link](https://play.google.com/store/apps/details?id=com.tribab.tricount.android) |
-| Settle Up – Group Expenses | direct | Free; in-app purchases $1.21 - $209.98 per item | x | x | x | x | x | x | x | x | x |  | [link](https://play.google.com/store/apps/details?id=cz.destil.settleup) |
 
 Differentiation gaps (from 1-2 star competitor reviews):
-- Redesigned interface is confusing and unintuitive, making the app harder to use than before. (Splitwise): "it us s to be simple but some update fkedup everything and made confusing. deleted and not coming back again." [source](https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile&reviewId=bd57b250-266f-46dd-bb0b-648efa450350)
-- App has become complicated and non-intuitive, requiring excessive data entry. (Splitwise): "aplikacja zrobiła się skomplikowana i nieintuicyjna, ale za to każe sobie podawać dużo danych i płacić już jak uda ci się wpisać pierwszy wydatek. brawo!" [source](https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile&reviewId=22db2b13-7dcf-4617-8e28-5f61eae9d32a)
-- On small phone screens with busy groups, labels and layout are unclear, making it hard to track what is owed. (Splitwise): "things are not clearly labelled or set out while an event is going on and trying to get things worked out on a normal phone screen, (Pixel9), is no longer poss" [source](https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile&reviewId=7132a346-9582-4eb3-8c94-9c6e2b5aeb82)
-- Core actions like recording a payment are hard to find and not intuitive. (Splitwise): "Poorly constructed, e.g. Record a payment is hard to find. These sorts of things should be intuitive." [source](https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile&reviewId=b8bfef4a-c010-4052-a999-cd7467c4d81c)
-- App is too convoluted and over-engineered for simple expense tracking needs. (Splitwise): "Too convoluted for my needs. The app wants to hook too deep." [source](https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile&reviewId=e10531c8-c2e3-4a6a-bda8-7b37fd68ad5d)
-- Steep learning curve and slow operation make setup and use cumbersome. (Splitwise): "slow operation and. huge learning curve to set up and work ...latest free version" [source](https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile&reviewId=afce49a6-6ed5-450d-89a8-04596a1be119)
-- Complex split logic creates inconsistency and confusion for families just tracking bills. (Splitwise): "Not user friendly for families that just want to track bills. It keeps trying to ask who is paying what amount and there is too much inconsistency" [source](https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile&reviewId=aa2e0ee4-c048-407d-9167-39ebc4b03198)
-- Users want a simpler model (expense divided by number of people) instead of complex bifurcation and daily debit/credit notes. (Splitwise): "later found out currency issues, smart bifurcation issues and every day a new debit and credit note in it...bhai saab, make it simple....expense divided by number of people." [source](https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile&reviewId=a4752262-cf01-4a53-837a-1fad8bed6ff1)
-- Split calculations show wrong amounts owed, reducing trust in expense summaries. (Splitwise): "Recently its calculating the group splits correctly. showing the wrong amount that is owed." [source](https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile&reviewId=884c1084-95b5-4381-9cb5-ce4fcaabe0b8)
-- Calculation issues appear after a month of use, undermining expense history accuracy. (Splitwise): "1 month it was running smoothly after that we are facing lots of issues regarding calculation 🥲..." [source](https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile&reviewId=1628cdd8-4b1e-48f3-97b1-919a66e63f11)
-- Missing basic categories like accommodation make expense entry and summaries harder. (Splitwise): "the categories are a joke. no accommodation category???" [source](https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile&reviewId=43f5000b-49a5-42a5-b74c-de5447c76fca)
-- No option to settle owed money via Forgive or Bad Debt, limiting how users can close out balances. (Splitwise): "and there should be an option to settle money owed through "Forgive" or "Bad Debt" - currently only allows recording payment to settle." [source](https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile&reviewId=f781689c-27b5-4a6f-a61d-181149c8ba63)
+- App becomes unusable after a small number of daily expense entries, blocking core use. (Splitwise): "this has become unusable. After two expenses, you need to wait 10 seconds after hitting add expense before you can add another." [source](https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile&reviewId=4cf1f1df-7364-4db7-87f2-6c43ce60a59a)
+- Unskippable 10-second ad delay before each expense entry disrupts use. (Splitwise): "Now can't even add a single expense without an unskiplable 10s Pro ad." [source](https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile&reviewId=7bb9221e-3c3b-40e5-90f2-c2d3b755a5d0)
+- Free tier is so limited that the app cannot be used for real trips or group tracking. (Splitwise): "Works fine but has such a tiny daily limit to put in expenses. I am on a trip and I can only put in 3 transactions????" [source](https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile&reviewId=22d79a90-9ec8-4f61-88ad-fba912254c60)
+- App blocks all further use after a few days unless paid, effectively locking users out. (Splitwise): "very bad application.. requires payment just after 2 days and whole application blocked..." [source](https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile&reviewId=b8163043-e400-4c7c-8087-c5c30efa883a)
+- Core expense-adding functionality is paywalled, making the app useless for its main purpose. (Splitwise): "YOU CANNOT PAYWALL BASIC FUNCTIONALITY SUCH AS ADDING EXPENSES!!" [source](https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile&reviewId=bfb20b3e-ed5e-4b10-80f9-68a74340603e)
+- App is described as literally unplayable, indicating it fails to open or function. (Splitwise): "literally unplayable" [source](https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile&reviewId=79c0bce6-92fc-4185-92ba-b3f1514fe16e)
+- Latest version is completely unusable, forcing users to seek alternatives. (Splitwise): "latest version is completely unusable. Please try triucount app instead" [source](https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile&reviewId=058392e4-1fac-43ec-a56f-f70849cda772)
+- App becomes unusable for non-subscribers due to daily limits. (Splitwise): "It's become unusable if you are not willing to do a subsceiption Having a daily limit is just silly." [source](https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile&reviewId=233c238b-61f5-452f-8b84-56aedffe4387)
+- App completely blocks adding transactions after the daily cap. (Splitwise): "you can only add 4 transaction per day until app completely blocks you." [source](https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile&reviewId=7f22c05b-0f67-4deb-a1db-da612c626bba)
+- Basic features paywalled with delay and daily limit make the app no longer usable. (Splitwise): "basic features are now paywalled, with a 10 second delay to add expenses and a daily expense limit. this app is no longer useable" [source](https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile&reviewId=e65545ee-dcee-4c5b-a262-6521e7afc80f)
+- App's core functionality does not work on the free tier. (Splitwise): "Depending on how you use it, the app's core functionality doesn't work on the free tier." [source](https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile&reviewId=7bb9221e-3c3b-40e5-90f2-c2d3b755a5d0)
+- Forced 10-second wait before adding an expense disrupts workflow. (Splitwise): "Really? going to make me wait 10 seconds to add an expense?" [source](https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile&reviewId=34af87a5-bc15-4b69-8877-3340bb48db94)
+- Free version is so limited it is worse than useless. (Splitwise): "Free tier is worse than useless." [source](https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile&reviewId=f781689c-27b5-4a6f-a61d-181149c8ba63)
+- App is unusable unless you buy the pro version. (Splitwise): "this app is not useful unless you buy the pro version." [source](https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile&reviewId=a2646cf6-f28c-4303-ba91-50c5b8a23e79)
+- Free version no longer usable due to limits. (Splitwise): "the free version is no longer usable as it is." [source](https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile&reviewId=8095aa38-a967-49d5-a14b-417f45303c9a)
+- App is unusable for free users due to paywalling of the one feature people use. (Splitwise): "You got one feature that people use this app for and its behind a paywall. Straight up useless app now." [source](https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile&reviewId=8da16577-ae5e-4848-9094-47a3108dde99)
+- App becomes unusable after a few free splits. (Splitwise): "works good for 5 seconds then you run out of free splits" [source](https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile&reviewId=464af458-5c06-4713-a9a7-90362a2f0f8a)
+- Free tier is unusable. (Splitwise): "Mediocre at what it does with an unusable free tier" [source](https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile&reviewId=b7a26d76-443c-4c1d-98bb-f29b5cbbc1d1)
+- App is now unusable due to daily expense cap. (Splitwise): "then after 4 expenses, YOU CAN NO LONGER ADD ANY." [source](https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile&reviewId=4cf1f1df-7364-4db7-87f2-6c43ce60a59a)
+- App is now unusable for tallying trip expenses. (Splitwise): "THIS APP IS NOW UNUSEABLE." [source](https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile&reviewId=bfb20b3e-ed5e-4b10-80f9-68a74340603e)
 
-## #4 Expense data fails to save, sync, or load reliably, causing long delays, endless loading, and inaccessible records.
+## #3 Users unexpectedly lose access to their previously stored data or groups, making their information inaccessible.
 
-- Combined **56.25** = evidence **64.28** x fit **0.875** (evidence rank 5, top-5 stability 75%)
-- Authors 108 / items 113 / platforms 1; flags: low_evidence, single_platform
-- Scores: frequency 1.00, emotion 0.52, recency 0.56, payment 0.40
+- Combined **54.76** = evidence **54.76** x fit **1.0** (evidence rank 9, top-5 stability 0%)
+- Authors 14 / items 15 / platforms 1; flags: low_evidence, single_platform
+- Scores: frequency 0.79, emotion 0.61, recency 0.55, payment 0.20
 
 **Founder fit (M4)**
 
-- Leanest MVP (hypothesis, not evidence): `telegram_mini_app` - A Telegram Mini App for shared expense tracking with reliable local-first storage (IndexedDB) and optional cloud sync via Telegram CloudStorage. Users create groups, add expenses, and view balances. Data persists locally and syncs across devices when online, with conflict resolution. Built with Pyth (native needed: No native OS APIs required; Telegram Mini App provides sufficient access to Telegram user identity and cloud storage.)
-- Build time: estimated 70 h vs available 80 h (hours/week x 8)
+- Leanest MVP (hypothesis, not evidence): `telegram_mini_app` - A Telegram Mini App for shared expense tracking with local-first storage (IndexedDB) and optional encrypted cloud backup. Users create groups, add expenses, and data persists locally; backup/restore via Telegram CloudStorage or simple export/import. No account login required. (native needed: Not required; Telegram Mini App leverages existing Telegram groups and web tech (React) for mobile-friendly access.)
+- Build time: estimated 60 h vs available 80 h (hours/week x 8)
 
 | dimension | score | cited from profile | reasoning |
 |---|---|---|---|
-| skills | 3/4 | Python, 2 years, built Flask web apps, basic React | Founder has Flask and basic React experience, but Telegram Mini App requires learning Telegram Web Apps API and IndexedDB for local-first sync. Minor learning gap, doable within 8 weeks. |
-| budget | 4/4 | Budget (SGD): 500.0 | MVP can be built with free tiers: Telegram Bot API, Flask on free hosting (e.g., Render), and client-side storage. No additional capital needed. |
-| time | 3/4 | Hours per week: 10.0, Available build time: 80 hours | Estimated 70 hours fits within 80-hour budget, but requires efficient learning of Telegram Mini App APIs and sync logic. Tight but feasible. |
-| channel | 4/4 | Network: NTU hall Telegram groups (~300 students), NTU Fintech Club | Direct access to target users via Telegram groups enables immediate distribution and feedback. Telegram Mini App aligns perfectly with existing channel. |
+| skills | 4/4 | Python, 2 years, built Flask web apps, basic React | Founder has Flask and React experience, directly applicable to building a Telegram Mini App with web frontend and simple backend (if needed). |
+| budget | 4/4 | Budget (SGD): 500.0 | MVP can be built with free tiers (Telegram Bot API, static hosting, IndexedDB) and minimal costs, well within SGD 500. |
+| time | 4/4 | Available build time: 80 hours (hours_per_week * 8 weeks) | Estimated 60 hours to build, leaving buffer within 80-hour budget; founder can execute within 8 weeks at 10 hrs/week. |
+| channel | 4/4 | Network: NTU hall Telegram groups (~300 students), NTU Fintech Club | Direct access to Telegram groups enables immediate distribution and user testing of a Telegram Mini App. |
 
-Missing: Experience with Telegram Mini App development, Knowledge of local-first sync and conflict resolution, Backend hosting and database setup (free tier)
+Missing: No prior experience with Telegram Mini Apps or Bot API, Limited UI/UX design experience for mobile-friendly interfaces
 
 **Evidence (M2/M3)**
 
 - [play_4c563861-490c-4300-bf93-fd52ef7c54a2] "After archiving the file it is not getting restored, it is a very useless app, I will have to enter all the entries again, I will download some other app." (googleplay, emotion 4/5, payment: switching_intent) [source](https://play.google.com/store/apps/details?id=com.tribab.tricount.android&reviewId=4c563861-490c-4300-bf93-fd52ef7c54a2)
-- [play_bf03201e-1638-4e7f-9999-ef464a9edf8e] "there have been a lot of bugs recently with all the data keep deleting itself, so frustrating... I filled so many entries and all of sudden, nothing at all. Happened many times already. Not sure I'll continue using it since the app it is not reliable" (googleplay, emotion 4/5, payment: switching_intent) [source](https://play.google.com/store/apps/details?id=com.tribab.tricount.android&reviewId=bf03201e-1638-4e7f-9999-ef464a9edf8e)
 - [play_f811a9c1-cb89-4e29-a5e7-9126c847a2bc] "I had to log in again. Trips are visible but all expenses disappeared. This app cannot be trusted and is completely useless. Just a total loss of time." (googleplay, emotion 5/5, payment: none) [source](https://play.google.com/store/apps/details?id=com.tribab.tricount.android&reviewId=f811a9c1-cb89-4e29-a5e7-9126c847a2bc)
 - [play_10591d76-5c3f-44f5-a449-b01f774fb964] "Expenses were out of sync in my device, so I logged out and in to force refresh it. now it is completely empty and only my partner can see the expenses. unusable." (googleplay, emotion 4/5, payment: none) [source](https://play.google.com/store/apps/details?id=com.tribab.tricount.android&reviewId=10591d76-5c3f-44f5-a449-b01f774fb964)
-- [play_161f762f-c749-4f5e-8637-16e1c02d3808] "they wiped all my exspenses because i went into one category and backed without editing or saving. ALLL MY EXSPENSES ARE GONE. I am sharing these exspenses with a friend." (googleplay, emotion 4/5, payment: none) [source](https://play.google.com/store/apps/details?id=com.tribab.tricount.android&reviewId=161f762f-c749-4f5e-8637-16e1c02d3808)
+- [play_af23f9a1-6ab7-478d-932d-64e3bc25eb95] "should have let it be with the local only storage. Lost all my tts just now." (googleplay, emotion 4/5, payment: none) [source](https://play.google.com/store/apps/details?id=com.tribab.tricount.android&reviewId=af23f9a1-6ab7-478d-932d-64e3bc25eb95)
+- [play_fe501e3f-43ce-43a7-b870-724abee07606] "App suddenly deleted my groups and stop working, my data is now nowhere to be found" (googleplay, emotion 4/5, payment: none) [source](https://play.google.com/store/apps/details?id=cz.destil.settleup&reviewId=fe501e3f-43ce-43a7-b870-724abee07606)
+- [play_006510f0-70a0-4416-b738-13a13d13ebd4] "Didn't log in in the old version and lost all my data with the update. I liked the old app because I explicitly had the option not to keep all my data in the cloud" (googleplay, emotion 3/5, payment: none) [source](https://play.google.com/store/apps/details?id=cz.destil.settleup&reviewId=006510f0-70a0-4416-b738-13a13d13ebd4)
+- [play_26bffe48-69df-410f-97c6-a84998018626] "Active group frequently disappears at random. I still get notifications but group is gone." (googleplay, emotion 3/5, payment: none) [source](https://play.google.com/store/apps/details?id=com.tribab.tricount.android&reviewId=26bffe48-69df-410f-97c6-a84998018626)
+- [play_349c1acd-6d73-4f9b-87af-ffa2674dfa75] "Whole trips disappear even after logging out and back and reinstalling the application." (googleplay, emotion 3/5, payment: none) [source](https://play.google.com/store/apps/details?id=com.tribab.tricount.android&reviewId=349c1acd-6d73-4f9b-87af-ffa2674dfa75)
+
+**Competitor scan (M5)**: coverage `competitors_found`, direct 2, substitutes 1, sources appstore, googleplay
+
+| competitor | type | price | Backup and restore | Multi-currency | Reports and statistics | Budgeting | Account and card management | Automatic tracking | Data entry | Categories | Cloud sync | Local data privacy | source |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| zero: offline expense tracker | direct | 0 SGD | x | x | x | x |  |  | x | x |  | x | [link](https://play.google.com/store/apps/details?id=com.anotherwhy.zero) |
+| Wallet: Budget Expense Tracker | direct | Free; in-app purchases $0.99 - $199.98 per item | x | x | x | x | x | x |  |  |  |  | [link](https://play.google.com/store/apps/details?id=com.droid4you.application.wallet) |
+| Money Manager Expense & Budget | indirect_substitute | Free; US$2.49/month; US$19.99/year | x | x | x | x | x | x | x | x | x |  | [link](https://apps.apple.com/sg/app/money-manager-expense-budget/id560481810?uo=4) |
+
+Differentiation gaps (from 1-2 star competitor reviews):
+- Data loss after an update with no way to restore offline data (Wallet: Budget Expense Tracker): "data lost after update. FAQ says can't restore if data lost offline. wth does that even mean?" [source](https://play.google.com/store/apps/details?id=com.droid4you.application.wallet&reviewId=1582c1f1-1710-4b9c-8b63-08d527c37547)
+- Unexpected logout and complete loss of stored progress with no recovery (Wallet: Budget Expense Tracker): "I used it again today and all my data is gone and I got logged out. When I logged back in, all my progress has gone missing." [source](https://play.google.com/store/apps/details?id=com.droid4you.application.wallet&reviewId=f17cadac-8a7f-429f-86f8-3de5f64c6468)
+- Bank reconnection wipes historical data and requires deleting the whole account (Wallet: Budget Expense Tracker): "Had to delete the whole account and reconnect it. Almost a year's worth of data is lost." [source](https://play.google.com/store/apps/details?id=com.droid4you.application.wallet&reviewId=a735ecdf-b1e8-445b-80eb-693659e32bfc)
+- Re-adding a bank account loses all previously assigned transaction categories (Wallet: Budget Expense Tracker): "then it unsyncd my accounts and I had to readd my bank account like it was brand new. This meant I lost all the assigned categories." [source](https://play.google.com/store/apps/details?id=com.droid4you.application.wallet&reviewId=66abaf02-6812-4f4e-8677-a40b5c62588f)
+- No backups of the database, so sync errors corrupt balances with no recovery path (Wallet: Budget Expense Tracker): "they have no way of keeping backups of their database, so now I am screwd again" [source](https://play.google.com/store/apps/details?id=com.droid4you.application.wallet&reviewId=8fd59de7-6591-4574-807e-7280904a6d62)
+- Login via email link fails, locking users out of years of stored data (Wallet: Budget Expense Tracker): "I've years of data in the app that I'd rather not lose, but at the moment, I can't do anything to" [source](https://play.google.com/store/apps/details?id=com.droid4you.application.wallet&reviewId=fbc03150-d50d-4fe9-b3e5-2d7f161c3932)
+- Lifetime purchase does not transfer to a new device, blocking access to stored data (Wallet: Budget Expense Tracker): "I bought lifetime access and had to switch to a new phone. i cant log in in my new device." [source](https://play.google.com/store/apps/details?id=com.droid4you.application.wallet&reviewId=f1942ac3-a678-41b4-a366-ad8915091d0b)
+- Currency migration deletes old statistics because there is no conversion option (Wallet: Budget Expense Tracker): "No way to switch my old stats to euro so I had to delete them all." [source](https://play.google.com/store/apps/details?id=com.droid4you.application.wallet&reviewId=5c0907ec-fad3-44e4-99e9-82e102b19053)
+
+## #4 Expense data syncs unreliably, with slow or endless loading that prevents records from appearing or refreshing.
+
+- Combined **54.35** = evidence **54.35** x fit **1.0** (evidence rank 10, top-5 stability 0%)
+- Authors 87 / items 89 / platforms 1; flags: low_evidence, single_platform, no_payment_signal
+- Scores: frequency 1.00, emotion 0.51, recency 0.57, payment 0.00
+
+**Founder fit (M4)**
+
+- Leanest MVP (hypothesis, not evidence): `web_app` - A mobile-friendly web app for NTU hall students to create shared expense groups, add expenses, and see real-time balances. Uses Flask backend with SQLite, React frontend, and simple polling for updates. No native app required. (native needed: No native OS APIs needed; web app suffices for expense tracking and sync.)
+- Build time: estimated 60 h vs available 80 h (hours/week x 8)
+
+| dimension | score | cited from profile | reasoning |
+|---|---|---|---|
+| skills | 4/4 | Python, 2 years, built Flask web apps, basic React | Founder has direct experience with Flask and React, exactly matching the proposed stack. No new learning required. |
+| budget | 4/4 | Budget (SGD): 500.0 | MVP can be built with free tiers (e.g., Heroku free dyno, SQLite) and minimal costs for domain, well within SGD 500. |
+| time | 4/4 | Hours per week: 10.0, Available build time: 80 hours | Estimated 60 hours is within the 80-hour budget, leaving buffer for testing and iteration. |
+| channel | 4/4 | Network: NTU hall Telegram groups (~300 students), NTU Fintech Club | Direct access to target users via Telegram groups and fintech club enables immediate distribution and feedback. |
+
+Missing: No explicit mention of database or hosting experience, but Flask implies some backend knowledge., No prior experience with real-time sync, but polling is sufficient for MVP.
+
+**Evidence (M2/M3)**
+
+- [play_396289d2-e3e7-4876-8acd-5a77d4594244] "terrible software architecture, the app loading times are horrendous, I was kicked out from random accounts for no reason, no security checks when a user is removed (and can't be added back) making the whole account unusable anymore since you don't know who owns to whom" (googleplay, emotion 4/5, payment: none) [source](https://play.google.com/store/apps/details?id=com.tribab.tricount.android&reviewId=396289d2-e3e7-4876-8acd-5a77d4594244)
 - [play_561255ef-6e11-4ee9-a021-fb9a1775f09e] "tricounts keep disappearing. app is unusable now." (googleplay, emotion 4/5, payment: none) [source](https://play.google.com/store/apps/details?id=com.tribab.tricount.android&reviewId=561255ef-6e11-4ee9-a021-fb9a1775f09e)
 - [play_6c09d74a-dfe2-4c08-ad8c-a17e896f45cd] "The tricount never updates. I do not see spends added by others. Base currency can not be update after account creation. Still a terrible product. Completely unusable" (googleplay, emotion 4/5, payment: none) [source](https://play.google.com/store/apps/details?id=com.tribab.tricount.android&reviewId=6c09d74a-dfe2-4c08-ad8c-a17e896f45cd)
-- [play_74a8fa4c-6ae3-4e79-a5e9-f8778892b488] "app doesn't load on a Sunday evening. Invest in servers. not being able to use the app after a weekend with friends makes the app useless" (googleplay, emotion 4/5, payment: none) [source](https://play.google.com/store/apps/details?id=com.tribab.tricount.android&reviewId=74a8fa4c-6ae3-4e79-a5e9-f8778892b488)
+- [play_796736ad-c045-4e38-a943-19c064ed86e0] "since a recent update, one of the two tricounts that I have keep disappearing and reappearing randomly! it's important notes that I keep here, it's not tolerable to just lose all the data like this or at least have it inaccessible for a while" (googleplay, emotion 4/5, payment: none) [source](https://play.google.com/store/apps/details?id=com.tribab.tricount.android&reviewId=796736ad-c045-4e38-a943-19c064ed86e0)
+- [play_7d96bfb5-f422-4225-bb06-82f06077346c] "Totally messed up all the transactions. - members account got mixed up - profile pictures got mixed up - transactions hot mixed" (googleplay, emotion 4/5, payment: none) [source](https://play.google.com/store/apps/details?id=com.tribab.tricount.android&reviewId=7d96bfb5-f422-4225-bb06-82f06077346c)
+- [play_80f4f6af-cee2-4507-9dd6-4d427373e802] "Random deletion of groupsthat had me lose all data. one of the groups just disappeared and now no one knows how much money each owes the other. this is the second time it happened." (googleplay, emotion 4/5, payment: none) [source](https://play.google.com/store/apps/details?id=com.tribab.tricount.android&reviewId=80f4f6af-cee2-4507-9dd6-4d427373e802)
+- [play_93fe4ea3-dbcb-45cf-bcbe-431837519a01] "Tricounts and expenses keep disappearing which makes the app basically useless (and very frustrating too)..." (googleplay, emotion 4/5, payment: none) [source](https://play.google.com/store/apps/details?id=com.tribab.tricount.android&reviewId=93fe4ea3-dbcb-45cf-bcbe-431837519a01)
+- [play_96c891c9-001f-47e2-9efd-0f67b92a6e85] "The last three weeks have been a constant synchronization disaster. Expenses and tricounts disappear and reappear." (googleplay, emotion 4/5, payment: none) [source](https://play.google.com/store/apps/details?id=com.tribab.tricount.android&reviewId=96c891c9-001f-47e2-9efd-0f67b92a6e85)
 
 **Competitor scan (M5)**: coverage `competitors_found`, direct 4, substitutes 0, sources appstore, googleplay
 
@@ -241,7 +247,7 @@ Differentiation gaps (from 1-2 star competitor reviews):
 
 ## #5 Charged for premium membership without expiry reminder, and refund refused.
 
-- Combined **51.55** = evidence **51.55** x fit **1.0** (evidence rank 10, top-5 stability 0%)
+- Combined **51.55** = evidence **51.55** x fit **1.0** (evidence rank 12, top-5 stability 0%)
 - Authors 1 / items 1 / platforms 1; flags: low_evidence, single_platform
 - Scores: frequency 0.20, emotion 0.75, recency 0.92, payment 0.33
 

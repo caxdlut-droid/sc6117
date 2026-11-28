@@ -48,7 +48,7 @@ class ProfileExtraction(Strict):
 
 # ---------------- M2 Pain-point miner ----------------
 class PainScreen(Strict):
-    is_complaint: bool
+    keep: bool
 
 
 class PainExtraction(Strict):

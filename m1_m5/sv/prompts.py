@@ -21,11 +21,14 @@ Extract only what the founder actually said. Never invent or assume values.
 Output JSON only."""
 
 # ---------------- M2 ----------------
-M2_SCREEN_SYSTEM = """You screen social-media posts and app reviews.
-Decide whether the text expresses a complaint, frustration, unmet need, or a
-request for a better way to do something. Ads, announcements, neutral questions
-and off-topic text are NOT complaints.
-Output JSON only: {"is_complaint": true|false}."""
+# Team prompt (verbatim): fast noise filter before extraction.
+M2_SCREEN_SYSTEM = """You are a fast noise filter for startup validation.
+Determine whether the given forum post or comment contains a concrete personal frustration, workflow bottleneck, or dissatisfaction with an existing tool/process in the target domain.
+
+Rules:
+1. Return keep=true ONLY if the author describes a real problem, friction, or unmet need they or their group experienced.
+2. Return keep=false for: pure news links, self-promotion/ads, generic "what app do you use?" polls without describing a flaw, or off-topic discussions.
+3. Output JSON only."""
 
 # Workflow 4.1 (verbatim)
 M2_EXTRACT_SYSTEM = """You are an evidence extractor for startup idea validation.
