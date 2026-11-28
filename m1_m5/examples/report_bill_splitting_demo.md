@@ -20,7 +20,7 @@ Missing or vague: nothing
 - Pain claims with a quote: 840; unsupported (quote not in source, dropped): 1 (0.1%)
 - M3 annotations downgraded (evidence phrase not in quote): 3
 - M4 fit scores reset (no citation in profile): 0
-- M5 prices not verifiable: 0; not published: 2
+- M5 prices not verifiable: 0; not published: 0
 - Outputs that failed the schema twice (manual review): 0
 
 Weight sensitivity (each weight +/-0.1): top-5 unchanged in 2/8 variants, mean Jaccard 0.75.
@@ -56,14 +56,15 @@ Missing: Telegram Bot API / Mini App SDK familiarity (small learning curve), Sim
 - [play_37a18808-9bcc-4dc2-bbea-4c065e213f9d] "but then they put tons of paywalls in the way of it working. if it was such that just one person in a community could pay a yearly amount and then other people who came and went from the community could join for free it would make sense to pay. but if everyone has to pay for it to work it becomes pr" (googleplay, emotion 3/5, payment: explicit_wtp) [source](https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile&reviewId=37a18808-9bcc-4dc2-bbea-4c065e213f9d)
 - [play_5c37f811-165a-4992-9bf1-ef1030c7c959] "4 expenses per day? Common. I'd be ok with a one time payment. But never a subscription." (googleplay, emotion 3/5, payment: explicit_wtp) [source](https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile&reviewId=5c37f811-165a-4992-9bf1-ef1030c7c959)
 
-**Competitor scan (M5)**: coverage `competitors_found`, direct 4, substitutes 0, sources appstore, googleplay
+**Competitor scan (M5)**: coverage `competitors_found`, direct 3, substitutes 0, sources appstore, googleplay
 
-| competitor | type | price | Expense splitting | Multi-currency | Debt settlement | Offline access | Balances and totals | Groups and friends | Export and backup | Receipt scanning | Unlimited free access | Multiple payers | source |
+| competitor | type | price | Expense splitting | Debt settlement / payments | Multi-currency | Offline use | Expense tracking and totals | Export and backups | Unlimited free access | Groups and friendships | Multiple payers | Receipt scanning | source |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Splitwise | direct | Free; in-app purchases $1.48 - $119.99 per item | x | x | x | x | x | x | x | x |  | x | [link](https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile) |
-| Splid – Split group bills | direct | Free; in-app purchases $4.49 per item | x | x | x | x | x | x | x |  |  |  | [link](https://play.google.com/store/apps/details?id=splid.teamturtle.com.splid) |
-| tricount: Split & Settle Bills | direct | 0 SGD | x | x | x | x | x |  |  | x | x |  | [link](https://play.google.com/store/apps/details?id=com.tribab.tricount.android) |
-| SubShare: Subscription Manager | direct | not published (unverified) | x |  |  |  |  |  |  |  |  |  | [link](https://apps.apple.com/sg/app/subshare-subscription-manager/id6794603046?uo=4) |
+| Splitwise | direct | Free; in-app purchases $1.48 - $119.99 per item | x | x | x | x | x | x |  | x | x | x | [link](https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile) |
+| Splid | direct | Free; in-app purchases $4.49 per item | x | x | x | x | x | x |  |  |  |  | [link](https://play.google.com/store/apps/details?id=splid.teamturtle.com.splid) |
+| tricount: Split & Settle Bills | direct | 0 SGD | x | x | x | x | x |  | x |  |  |  | [link](https://play.google.com/store/apps/details?id=com.tribab.tricount.android) |
+
+Filtered out as not serving this pain's core scenario: WhatsApp Messenger ([source](https://apps.apple.com/sg/app/whatsapp-messenger/id310633997?uo=4))
 
 Differentiation gaps (from 1-2 star competitor reviews):
 - Free tier caps daily expense entries, making the app unusable for trips or ongoing tracking without paying. (Splitwise): "this has become unusable. After two expenses, you need to wait 10 seconds after hitting add expense before you can add another. as if it is a YouTube skip add button. then after 4 expenses, YOU CAN NO LONGER ADD ANY. There is a daily expense cap of 4." [source](https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile&reviewId=4cf1f1df-7364-4db7-87f2-6c43ce60a59a)
@@ -108,14 +109,15 @@ Missing: No explicit mention of UI/UX design skills; may need to use a template 
 - [apple_14055174617] "Premium is very expensive, limits inputs and does not allow my friends to post multiple expense in a group we share.  It does not connect to my banks as I am based in Asia.  As for the free version, it is far too limited." (appstore, emotion 3/5, payment: none) [source](https://apps.apple.com/sg/app/id458023433?see-all=reviews)
 - [play_6843bbdb-7be9-4ed0-98f9-04f9e0328593] "2 star for advertisements. Paid subscriptions are just a money gouges, like micro transactions for games." (googleplay, emotion 3/5, payment: none) [source](https://play.google.com/store/apps/details?id=cz.destil.settleup&reviewId=6843bbdb-7be9-4ed0-98f9-04f9e0328593)
 
-**Competitor scan (M5)**: coverage `competitors_found`, direct 4, substitutes 0, sources appstore, googleplay
+**Competitor scan (M5)**: coverage `competitors_found`, direct 3, substitutes 0, sources appstore, googleplay
 
-| competitor | type | price | Free core splitting | Multi-currency | Debt settlement | Offline access | Expense tracking | Export and backup | Recurring bills and alerts | Collaboration and notifications | Premium-only features | No-cost unlimited use | source |
+| competitor | type | price | Currency conversion | Debt simplification and settlement | Flexible splitting | Offline access | Receipt scanning and storage | Budgeting and charts | Export and backup | Integrated payments | Recurring bills | History and activity | source |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Splitwise | direct | Free; in-app purchases $1.48 - $119.99 per item | x | x | x | x | x | x | x | x | x |  | [link](https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile) |
-| Splid | direct | Free; in-app purchases $4.49 per item | x | x | x | x | x | x |  | x |  |  | [link](https://play.google.com/store/apps/details?id=splid.teamturtle.com.splid) |
-| tricount: Split & Settle Bills | direct | 0 SGD | x | x | x | x | x |  |  |  |  | x | [link](https://play.google.com/store/apps/details?id=com.tribab.tricount.android) |
-| SubShare: Subscription Manager | direct | not published (unverified) |  |  |  |  |  |  | x |  |  |  | [link](https://apps.apple.com/sg/app/subshare-subscription-manager/id6794603046?uo=4) |
+| Splitwise | direct | Free; in-app purchases $1.48 - $119.99 per item | x | x | x | x | x | x | x | x | x | x | [link](https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile) |
+| Splid | direct | Free; in-app purchases $4.49 per item | x | x | x | x |  | x | x |  |  |  | [link](https://play.google.com/store/apps/details?id=splid.teamturtle.com.splid) |
+| tricount | direct | 0 SGD | x | x | x | x | x |  |  |  |  |  | [link](https://play.google.com/store/apps/details?id=com.tribab.tricount.android) |
+
+Filtered out as not serving this pain's core scenario: SubShare: Subscription Manager ([source](https://apps.apple.com/sg/app/subshare-subscription-manager/id6794603046?uo=4))
 
 Differentiation gaps (from 1-2 star competitor reviews):
 - Free tier caps daily expense entries, making the app unusable for real trips or ongoing tracking. (Splitwise): "There is a daily expense cap of 4. that is crazy. what is this app even for??? you can't use it for vacations with friends with that limit." [source](https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile&reviewId=4cf1f1df-7364-4db7-87f2-6c43ce60a59a)
@@ -162,12 +164,12 @@ Missing: No explicit prior experience with Telegram Bot API / Mini App SDK, No s
 
 **Competitor scan (M5)**: coverage `competitors_found`, direct 4, substitutes 0, sources appstore, googleplay
 
-| competitor | type | price | Flexible expense splitting | Balance calculation and overview | Debt settlement / payments | Multi-currency | Offline mode | Groups and sharing | Export and backup | Expense tracking and history | Multiple payers | Recurring expenses | source |
+| competitor | type | price | Flexible expense splitting | Balance calculation and overview | Debt settlement / payments | Multi-currency | Groups and sharing | Offline access | Export and backup | Expense records and history | Recurring expenses | Receipt scanning | source |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | Splitwise | direct | Free; in-app purchases $1.48 - $119.99 per item | x | x | x | x | x | x | x | x | x | x | [link](https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile) |
 | Splid | direct | Free; in-app purchases $4.49 per item | x | x | x | x | x | x | x |  |  |  | [link](https://play.google.com/store/apps/details?id=splid.teamturtle.com.splid) |
-| tricount: Split & Settle Bills | direct | 0 SGD | x | x | x | x | x |  |  | x |  |  | [link](https://play.google.com/store/apps/details?id=com.tribab.tricount.android) |
-| Banana Split - Bill & Expenses | direct | Free (Premium subscription available; price shown in app) | x | x | x | x |  | x | x | x | x | x | [link](https://apps.apple.com/sg/app/banana-split-bill-expenses/id497258676?uo=4) |
+| tricount | direct | 0 SGD | x | x | x | x |  | x |  |  |  |  | [link](https://play.google.com/store/apps/details?id=com.tribab.tricount.android) |
+| Banana Split - Bill & Expenses | direct | Free | x | x | x | x | x |  | x | x | x |  | [link](https://apps.apple.com/sg/app/banana-split-bill-expenses/id497258676?uo=4) |
 
 Differentiation gaps (from 1-2 star competitor reviews):
 - Balance calculations are wrong, so users cannot trust who owes whom and must verify manually. (Splitwise): "Recently its calculating the group splits correctly. showing the wrong amount that is owed." [source](https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile&reviewId=884c1084-95b5-4381-9cb5-ce4fcaabe0b8)
@@ -211,29 +213,6 @@ Missing: Telegram Bot token / Mini App setup experience, Basic auth/user identit
 - [play_74a8fa4c-6ae3-4e79-a5e9-f8778892b488] "app doesn't load on a Sunday evening. Invest in servers. not being able to use the app after a weekend with friends makes the app useless" (googleplay, emotion 4/5, payment: none) [source](https://play.google.com/store/apps/details?id=com.tribab.tricount.android&reviewId=74a8fa4c-6ae3-4e79-a5e9-f8778892b488)
 - [play_796736ad-c045-4e38-a943-19c064ed86e0] "since a recent update, one of the two tricounts that I have keep disappearing and reappearing randomly! it's important notes that I keep here, it's not tolerable to just lose all the data like this or at least have it inaccessible for a while" (googleplay, emotion 4/5, payment: none) [source](https://play.google.com/store/apps/details?id=com.tribab.tricount.android&reviewId=796736ad-c045-4e38-a943-19c064ed86e0)
 - [play_7d96bfb5-f422-4225-bb06-82f06077346c] "Totally messed up all the transactions. - members account got mixed up - profile pictures got mixed up - transactions hot mixed" (googleplay, emotion 4/5, payment: none) [source](https://play.google.com/store/apps/details?id=com.tribab.tricount.android&reviewId=7d96bfb5-f422-4225-bb06-82f06077346c)
-
-**Competitor scan (M5)**: coverage `competitors_found`, direct 4, substitutes 0, sources appstore, googleplay
-
-| competitor | type | price | Offline access and sync | Expense entry and splitting | Multi-currency support | Settlement and balances | Group sharing and collaboration | Data export and backup | Receipts and attachments | Activity history and notifications | Recurring and categorized expenses | Restore and recovery | source |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Splitwise | direct | Free; in-app purchases $1.48 - $119.99 per item | x | x | x | x | x | x | x | x | x | x | [link](https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile) |
-| Splid | direct | Free; in-app purchases $4.49 per item | x | x | x | x | x | x |  |  |  |  | [link](https://play.google.com/store/apps/details?id=splid.teamturtle.com.splid) |
-| tricount | direct | 0 SGD | x | x | x | x |  |  | x |  |  |  | [link](https://play.google.com/store/apps/details?id=com.tribab.tricount.android) |
-| Settle Up – Group Expenses | direct | Free; in-app purchases $1.21 - $209.98 per item | x | x | x | x | x | x | x | x | x |  | [link](https://play.google.com/store/apps/details?id=cz.destil.settleup) |
-
-Differentiation gaps (from 1-2 star competitor reviews):
-- Expense entry is blocked by a daily cap, so users cannot log all their transactions during trips or busy periods. (Splitwise): "then after 4 expenses, YOU CAN NO LONGER ADD ANY. There is a daily expense cap of 4." [source](https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile&reviewId=4cf1f1df-7364-4db7-87f2-6c43ce60a59a)
-- A forced 10-second ad delay before each expense entry makes adding expenses slow and frustrating. (Splitwise): "Now can't even add a single expense without an unskiplable 10s Pro ad." [source](https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile&reviewId=7bb9221e-3c3b-40e5-90f2-c2d3b755a5d0)
-- Group split calculations show incorrect amounts owed, so users cannot trust the balances they see. (Splitwise): "Recently its calculating the group splits correctly. showing the wrong amount that is owed." [source](https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile&reviewId=884c1084-95b5-4381-9cb5-ce4fcaabe0b8)
-- Calculations break down after a month of use, making tracked data unreliable. (Splitwise): "1 month it was running smoothly after that we are facing lots of issues regarding calculation" [source](https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile&reviewId=1628cdd8-4b1e-48f3-97b1-919a66e63f11)
-- Users cannot access their own money after settling because of withdrawal limits and expired payments. (Splitwise): "but only allowing me to transfer $800 of my own money into my bank account a week. It's my money, why can't I access it?" [source](https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile&reviewId=b93820d1-4859-44d1-ac38-4d134bdb88d0)
-- Payments fail to reach recipients even when users think everything is settled. (Splitwise): "Splitwise Pay has been a huge pain with multiple folks unable to get their payments after thinking everything is settled up." [source](https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile&reviewId=a69945b7-d35f-4f7f-bfd2-7ed18b33628e)
-- Payment attempts fail with messages that no money will be sent, leaving balances unresolved. (Splitwise): "every attempt I made to pay my shares were met with messages saying that no money would be sent and that the change was only to the balance recorded in the app." [source](https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile&reviewId=64ef41c4-4fa6-4aa6-aae1-f4b40498a797)
-- No way to settle a debt as forgiven or bad debt, forcing users to record a payment that did not happen. (Splitwise): "there should be an option to settle money owed through "Forgive" or "Bad Debt" - currently only allows recording payment to settle." [source](https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile&reviewId=f781689c-27b5-4a6f-a61d-181149c8ba63)
-- Currency and smart bifurcation issues make expense tracking confusing and error-prone. (Splitwise): "later found out currency issues, smart bifurcation issues and every day a new debit and credit note in it" [source](https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile&reviewId=a4752262-cf01-4a53-837a-1fad8bed6ff1)
-- The interface is too complex and unclear on small screens, making it hard to view and work out expenses during an event. (Splitwise): "things are not clearly labelled or set out while an event is going on and trying to get things worked out on a normal phone screen" [source](https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile&reviewId=7132a346-9582-4eb3-8c94-9c6e2b5aeb82)
-- Recording a payment is hard to find, so users struggle to update balances. (Splitwise): "Record a payment is hard to find. These sorts of things should be intuitive." [source](https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile&reviewId=b8bfef4a-c010-4052-a999-cd7467c4d81c)
-- Missing expense categories (e.g., accommodation) prevent users from properly tracking trip costs. (Splitwise): "the categories are a joke. no accommodation category???" [source](https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile&reviewId=43f5000b-49a5-42a5-b74c-de5447c76fca)
 
 ## #5 Users who pay for the premium upgrade are still blocked from premium features and repeatedly prompted to purchase again.
 

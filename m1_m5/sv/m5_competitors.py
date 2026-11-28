@@ -8,7 +8,10 @@ Rules enforced in code:
   * every page is stored as a snapshot; the LLM only reads the snapshot;
   * a price must be quoted verbatim from the snapshot, otherwise it is "unknown";
   * a gap must quote a review that exists, otherwise it is dropped;
-  * "no competitor found" is a coverage status, never a claim of an open market.
+  * "no competitor found" is a coverage status, never a claim of an open market;
+  * products that do not serve the pain's core scenario (is_relevant_competitor=false,
+    e.g. a subscription manager for a bill-splitting pain) are filtered out of the
+    table and matrix and listed separately for audit.
 Network functions are module-level so tests can replace them."""
 from __future__ import annotations
 
@@ -180,9 +183,9 @@ def extract_competitor(llm: LLM, pain: str, url: str, text: str) -> dict | None:
     except StructureError as e:
         log.warning("competitor extraction failed for %s: %s", url, e)
         return None
-    if c.category == "not_relevant":
-        return None
     d = c.model_dump()
+    if c.category == "not_relevant":       # unrelated page: goes to the filtered list, not the matrix
+        d["is_relevant_competitor"] = False
     if d["pricing_quote"] and not quote_ok(text, d["pricing_quote"]):
         d.update(pricing_quote="", price_model="unknown", price="unknown (quoted price not found on page)",
                  price_verified=False)
@@ -192,6 +195,16 @@ def extract_competitor(llm: LLM, pain: str, url: str, text: str) -> dict | None:
         d["price_verified"] = True
     d["source_url"] = url
     return d
+
+
+def split_relevant(comps: list[dict]) -> tuple[list[dict], list[dict]]:
+    """Relevance guard: only products that serve the pain's core scenario enter the
+    competitor table, the feature matrix, feature grouping and gap analysis. The others
+    are kept (name, category, source) in the scan for audit."""
+    keep = [c for c in comps if c.get("is_relevant_competitor", True)]
+    dropped = [{"name": c["name"], "category": c["category"], "source_url": c["source_url"]}
+               for c in comps if not c.get("is_relevant_competitor", True)]
+    return keep, dropped
 
 
 def coverage_status(n_queries: int, sources: set[str], n_direct: int, n_subs: int, min_queries: int) -> str:
@@ -262,6 +275,7 @@ def scan_one(llm: LLM, db: Database, s: Settings, idea: dict) -> dict:
             d.update(store=store, app_id=app_id)
             comps.append(d)
 
+    comps, filtered = split_relevant(comps)
     db.execute("DELETE FROM competitors WHERE cluster_id=?", (cid,))
     for d in comps:
         db.execute("INSERT INTO competitors(cluster_id, source_url, data) VALUES (?,?,?)",
@@ -278,6 +292,7 @@ def scan_one(llm: LLM, db: Database, s: Settings, idea: dict) -> dict:
     scan = {"cluster_id": cid, "canonical_pain": pain, "queries": queries, "sources": sorted(sources),
             "coverage": coverage_status(len(queries), sources, n_direct, n_subs, s.min_queries),
             "n_direct": n_direct, "n_substitutes": n_subs, "n_reviews_read": len(reviews),
+            "filtered_not_relevant": filtered,
             "gaps": gaps, "matrix": competitor_matrix(comps, group_features(llm, pain, comps))}
     db.put_json("scans", "cluster_id", cid, scan)
     return scan
@@ -340,6 +355,10 @@ def run_competitors(llm: LLM, db: Database, s: Settings, top: int = 3) -> list[d
     ideas = [f for f in load_fits(db, selected_only=True)][:top]
     if not ideas:
         raise SystemExit("No fit results. Run match first.")
+    # Start from a clean slate: cluster ids change between clustering runs, so scans of
+    # clusters that no longer exist must not linger (they would inflate report counts).
+    db.execute("DELETE FROM competitors")
+    db.execute("DELETE FROM scans")
     return [scan_one(llm, db, s, idea) for idea in ideas]
 
 

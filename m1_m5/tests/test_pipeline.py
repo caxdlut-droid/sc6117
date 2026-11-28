@@ -134,15 +134,23 @@ class FakeDeepSeek:
             return {"queries": ["split bills app", "shared expense tracker", "alternative to splitwise",
                                 "bill splitting spreadsheet template", "how to split rent with flatmates"]}
         if system.startswith("You extract competitor facts"):
+            assert "is_relevant_competitor" in system
+            if "SubShare" in user:   # unrelated category: subscription manager
+                return {"category": "direct", "is_relevant_competitor": False, "name": "SubShare",
+                        "target_user": "anyone", "features": ["subscription reminders"], "pricing_quote": "",
+                        "price_model": "unknown", "price": "not published"}
             if "TemplateHub" in user:
-                return {"category": "indirect_substitute", "name": "TemplateHub", "target_user": "anyone",
+                return {"category": "indirect_substitute", "is_relevant_competitor": True,
+                        "name": "TemplateHub", "target_user": "anyone",
                         "features": ["spreadsheet template"], "pricing_quote": "only $3 forever",  # not on page
                         "price_model": "one_time", "price": "$3"}
             if "SplitPal" in user:
-                return {"category": "direct", "name": "SplitPal", "target_user": "flatmates",
+                return {"category": "direct", "is_relevant_competitor": True,
+                        "name": "SplitPal", "target_user": "flatmates",
                         "features": ["bill splitting", "reminders"], "pricing_quote": "S$4.98 per month",
                         "price_model": "subscription", "price": "S$4.98/month"}
-            return {"category": "not_relevant", "name": "x", "target_user": "", "features": [],
+            return {"category": "not_relevant", "is_relevant_competitor": False,
+                    "name": "x", "target_user": "", "features": [],
                     "pricing_quote": "", "price_model": "unknown", "price": "not published"}
         if system.startswith("You normalise competitor feature lists"):
             return {"groups": [{"name": "Bill splitting", "raw_features": ["bill splitting", "Spreadsheet Template"]},
@@ -162,7 +170,9 @@ def fake_web(monkey):
         "TemplateHub bill splitting spreadsheet template. Download free.", [])
     monkey["store_search"] = lambda q, n=3: [{
         "store": "googleplay", "app_id": "com.splitpal", "url": "https://play.google.com/store/apps/details?id=com.splitpal",
-        "snapshot": "SplitPal: split bills with flatmates, reminders. Premium S$4.98 per month."}]
+        "snapshot": "SplitPal: split bills with flatmates, reminders. Premium S$4.98 per month."},
+        {"store": "appstore", "app_id": "999", "url": "https://apps.apple.com/sg/app/id999",
+         "snapshot": "SubShare: Subscription Manager. Track your subscriptions and renewals."}]
     monkey["store_low_reviews"] = lambda store, app_id, per_score=40: [
         {"review_id": "play_r1", "text": "Useless, I cannot set recurring utility bills at all.",
          "url": "https://play.google.com/store/apps/details?id=com.splitpal&reviewId=r1"},
@@ -239,6 +249,12 @@ class PipelineTest(unittest.TestCase):
         scan = scans[0]
         self.assertEqual(scan["coverage"], "competitors_found")
         names = {r["name"]: r for r in scan["matrix"]["rows"]}
+        # relevance guard: the subscription manager is kept out of table, matrix and counts
+        self.assertNotIn("SubShare", names)
+        self.assertEqual([x["name"] for x in scan["filtered_not_relevant"]], ["SubShare"])
+        self.assertEqual(scan["n_direct"], 1)
+        stored = [json.loads(r["data"])["name"] for r in self.db.query("SELECT data FROM competitors")]
+        self.assertNotIn("SubShare", stored)
         self.assertTrue(names["SplitPal"]["price_verified"])
         self.assertFalse(names["TemplateHub"]["price_verified"])   # price not on page -> unknown
         self.assertEqual([g["review_id"] for g in scan["gaps"]], ["play_r1"])
@@ -257,6 +273,7 @@ class PipelineTest(unittest.TestCase):
         md = Path(path).read_text(encoding="utf-8")
         self.assertIn("SplitPal", md)
         self.assertIn("estimated 120 h vs available 96 h", md)
+        self.assertIn("Filtered out as not serving this pain's core scenario: SubShare", md)
         self.assertIn("https://example.org/e", md)
 
         # Re-running costs nothing: every call is cached

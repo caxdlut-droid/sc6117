@@ -106,6 +106,10 @@ def build_report(db: Database, path: str = "outputs/report.md") -> str:
                     L.append(f"| {_cell(r['name'])} | {r['category']} | {_cell(price)} | "
                              + " | ".join("x" if r["features"][c] else "" for c in cols)
                              + f" | [link]({r['source_url']}) |")
+            if scan.get("filtered_not_relevant"):
+                L += ["", "Filtered out as not serving this pain's core scenario: "
+                      + ", ".join(f"{_cell(x['name'])} ([source]({x['source_url']}))"
+                                  for x in scan["filtered_not_relevant"])]
             L += ["", "Differentiation gaps (from 1-2 star competitor reviews):"]
             if not scan["gaps"]:
                 L.append("- none verified")

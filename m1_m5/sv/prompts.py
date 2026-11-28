@@ -156,6 +156,13 @@ Use ONLY the snapshot text. category:
  direct = a product that solves the same pain for the same user
  indirect_substitute = a different approach (spreadsheet, agency, general tool)
  not_relevant = unrelated page
+"is_relevant_competitor": true ONLY if the product actually serves the core
+ scenario of the pain point (for a bill-splitting pain: several people
+ splitting shared bills / IOU tracking), either directly or as a substitute
+ people really use for it (e.g. a bill-splitting spreadsheet template).
+ false for products from another category even if they mention money or
+ groups, e.g. a pure subscription manager, a travel packing list, or a
+ single-person budget tracker without bill splitting.
 "features": short feature names stated on the page.
 "pricing_quote" must be copied verbatim from the snapshot, or "" if no price is
 shown. Never guess or infer a price; if none is shown use price_model "unknown"

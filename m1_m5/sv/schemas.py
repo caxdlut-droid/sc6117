@@ -120,6 +120,7 @@ class QueryPlan(Strict):
 
 class CompetitorExtraction(Strict):
     category: Literal["direct", "indirect_substitute", "not_relevant"]
+    is_relevant_competitor: bool   # serves the pain's core scenario? false -> kept out of the matrix
     name: Str(120)
     target_user: Str(200)
     features: list[str]
