@@ -17,7 +17,7 @@ from sv.m1_profile import is_vague_skill, missing_fields, next_questions
 from sv.m2_cluster import (accept_outliers, cluster_centroids, cluster_embeddings, group_labels, log_merges,
                            merge_candidates, merge_duplicates)
 from sv.m3_score import forced_not_willing
-from sv.m4_fit import cited_ok, profile_block
+from sv.m4_fit import cited_ok, profile_block, select_shortlist
 from sv.schemas import PainExtraction, SignalAnnotation
 from sv.scoring import (ItemSignal, dedupe_by_author, frequency_score, payment_score, perturbed_weights,
                         recency_score, score_cluster, sensitivity)
@@ -389,6 +389,19 @@ class MigrationTests(unittest.TestCase):
             db = Database(path)
             self.assertEqual(db.query("SELECT a, round FROM merge_log"), [{"a": "x", "round": None}])
             Database(path)   # opening again is a no-op
+
+
+class ShortlistTests(unittest.TestCase):
+    CANDS = [{"cluster_id": f"C{r}", "rank": r, "profile_similarity": sim}
+             for r, sim in [(1, 0.10), (2, 0.90), (3, 0.80), (4, 0.95), (5, 0.20)]]
+
+    def test_evidence_top_keeps_strongest_pains_regardless_of_similarity(self):
+        out = select_shortlist(self.CANDS, evidence_top=3, llm_top=2)
+        self.assertEqual([c["cluster_id"] for c in out], ["C1", "C2", "C3"])   # C1 kept despite 0.10
+
+    def test_zero_falls_back_to_embedding_prefilter(self):
+        out = select_shortlist(self.CANDS, evidence_top=0, llm_top=2)
+        self.assertEqual([c["cluster_id"] for c in out], ["C4", "C2"])         # C1 would be dropped
 
 
 class CitationTests(unittest.TestCase):

@@ -3,6 +3,10 @@ Workflow: take M3 top-N pains -> embedding pre-filter against the M1 profile vec
 LLM rubric (skills, budget, time, channel) -> fit_score, reasons and "what is missing".
 combined = evidence_score x fit_score; output top 3-5.
 
+Shortlist: by default the M3 top-12 by evidence all go to the rubric (fit_evidence_top);
+embedding similarity to the profile is recorded but never filters, because on real data
+the strongest pain (free-tier paywall, 185 authors) was dropped by the pre-filter.
+
 Team prompt: the LLM proposes the leanest MVP for the founder's stack and channels
 (web app / PWA / Telegram bot before native mobile), estimates build hours, and scores
 skills, budget, time, channel 0-4. fit_score = sum / 16. Checks in code:
@@ -108,6 +112,16 @@ def assess(llm: LLM, profile_txt: str, cluster: dict, context: str = "",
             "citation_resets": [n for n in notes if "citation" in n], "adjustments": notes}
 
 
+def select_shortlist(cands: list[dict], evidence_top: int, llm_top: int) -> list[dict]:
+    """Clusters sent to the LLM rubric. cands are in evidence-rank order and carry
+    profile_similarity. With evidence_top > 0 the top clusters by evidence are taken as
+    they are, so a strong pain is never dropped for being far from the profile in
+    embedding space. With evidence_top = 0 the workflow's embedding pre-filter is used."""
+    if evidence_top > 0:
+        return sorted(cands, key=lambda c: c["rank"])[:evidence_top]
+    return sorted(cands, key=lambda c: (-c["profile_similarity"], c["rank"]))[:llm_top]
+
+
 def run_fit(llm: LLM, embedder: Embedder, db: Database, s: Settings,
             only_qualified: bool = False) -> list[dict]:
     profile, profile_vec = load_profile(db)
@@ -116,11 +130,11 @@ def run_fit(llm: LLM, embedder: Embedder, db: Database, s: Settings,
     scores = load_scores(db)
     if only_qualified:
         scores = [x for x in scores if "low_evidence" not in x["flags"]]
-    cands = scores[:s.fit_top_n]
+    cands = scores[:max(s.fit_top_n, s.fit_evidence_top)]
     if not cands:
         raise SystemExit("No scored clusters to match. Run score first.")
-    # Embedding pre-filter against the M1 profile vector. The TF-IDF fallback is fitted
-    # per call, so in that mode the profile is re-embedded together with the pains.
+    # Similarity to the M1 profile vector is computed for every candidate and recorded.
+    # The TF-IDF fallback is fitted per call, so there the profile is re-embedded too.
     pains = [c["canonical_pain"] for c in cands]
     if s.embed_backend == "tfidf":
         emb = embedder.embed([ptxt] + pains)
@@ -129,7 +143,7 @@ def run_fit(llm: LLM, embedder: Embedder, db: Database, s: Settings,
         sims = cosine_sim(profile_vec, embedder.embed(pains))[0]
     for c, sim in zip(cands, sims):
         c["profile_similarity"] = round(float(sim), 4)
-    shortlist = sorted(cands, key=lambda c: (-c["profile_similarity"], c["rank"]))[:s.fit_llm_top]
+    shortlist = select_shortlist(cands, s.fit_evidence_top, s.fit_llm_top)
 
     results = []
     for c in shortlist:

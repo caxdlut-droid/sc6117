@@ -78,8 +78,11 @@ class Settings:
     top_k: int = 5
 
     # ---- M4 ----
-    fit_top_n: int = 15                    # take M3 top-N
-    fit_llm_top: int = 8                   # keep this many after the embedding pre-filter
+    fit_evidence_top: int = 12             # M3 top-12 by evidence all go to the LLM rubric
+                                           # (embedding similarity is recorded, never filters);
+                                           # 0 = use the embedding pre-filter below instead
+    fit_top_n: int = 15                    # pre-filter mode: take M3 top-N ...
+    fit_llm_top: int = 8                   # ... and keep this many most similar to the profile
     fit_output: int = 5                    # output top 3-5
 
     # ---- M5 ----
