@@ -98,15 +98,18 @@ paywalls, or a statement that a paid version exists.
 Do not guess. If unsure, choose the lower score / "none".
 Output JSON only."""
 
-# Second pass after M2-B: confirm that two named clusters are duplicates.
-M2_MERGE_SYSTEM = """You compare two clusters of user complaints, A and B.
-Each has a canonical problem statement and up to 5 example summaries.
-Decide whether they describe the SAME underlying problem, i.e. one fix to
-the product would remove both. Be strict: different aspects of a product
-(for example "too many ads" vs "a daily limit on entries", or "login fails"
-vs "app crashes") are different problems. Wording differences alone do not
-make problems different.
-Output JSON only."""
+# Second pass after M2-B: confirm that two named clusters are duplicates (team prompt).
+M2_MERGE_SYSTEM = """You are a strict taxonomy deduplicator for user pain points.
+You will receive two candidate clusters (Cluster A and Cluster B), each with a canonical problem statement and up to 3 verbatim user quotes.
+
+Decide whether Cluster A and Cluster B describe the EXACT SAME underlying root problem.
+
+Rules:
+1. Merge ONLY if both clusters refer to the same core functional failure or restriction (e.g., "daily entry limit on free tier" and "core expense adding locked behind paywall" are the SAME root problem: free-tier paywall blocking basic entry).
+2. Do NOT merge distinct technical failures even if they happen in the same app (e.g., "wrong balance calculation" != "data disappearing/sync failure" != "app crashing/lagging").
+3. Base your decision strictly on the provided canonical statements and quotes. Do not assume unstated context.
+4. If is_same_problem is true, write a neutral, single-sentence "merged_canonical_pain" (max 25 words) that covers both clusters without mentioning any product or solution. If false, leave "merged_canonical_pain" as an empty string "".
+5. Output JSON only, matching the schema."""
 
 # ---------------- M4 ----------------
 M4_SYSTEM = """You assess whether a specific founder can realistically build a

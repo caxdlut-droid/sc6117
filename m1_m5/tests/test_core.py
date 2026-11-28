@@ -169,12 +169,14 @@ class StubEmbedder:
 
 
 class StubMergeLLM:
-    def __init__(self, same):
-        self.same, self.calls = same, 0
+    def __init__(self, same, name=""):
+        self.same, self.name, self.calls, self.users = same, name, 0, []
 
     def json(self, schema, system, user, **kw):
         self.calls += 1
-        return schema(same_problem=self.same(user), reason="stub")
+        self.users.append(user)
+        same = self.same(user)
+        return schema(is_same_problem=same, merged_canonical_pain=self.name if same else "")
 
 
 class MergeTests(unittest.TestCase):
@@ -191,8 +193,15 @@ class MergeTests(unittest.TestCase):
     def test_candidates_need_similarity_and_a_multi_item_side(self):
         emb = StubEmbedder(self.vecs).embed([c["canonical"] for c in self.clusters])
         pairs = merge_candidates(emb, [3, 2, 2, 2], 0.8, 10)
-        self.assertEqual({(i, j) for i, j, _ in pairs}, {(0, 1), (0, 2), (1, 2)})
+        self.assertEqual({(i, j) for i, j, _, _ in pairs}, {(0, 1), (0, 2), (1, 2)})
         self.assertEqual(merge_candidates(emb, [1, 1, 1, 1], 0.8, 10), [])
+
+    def test_knn_gate_adds_nearest_large_clusters_only(self):
+        emb = StubEmbedder(self.vecs).embed([c["canonical"] for c in self.clusters])
+        # threshold 0.99 disables the similarity gate; k-NN among clusters with >= 3 members
+        pairs = merge_candidates(emb, [3, 3, 3, 1], 0.99, 10, knn_k=1, knn_min_size=3)
+        self.assertEqual({(i, j) for i, j, _, _ in pairs}, {(0, 1), (1, 2)})   # each one's nearest
+        self.assertTrue(all(via for *_, via in pairs))
 
     def test_only_llm_confirmed_pairs_merge_and_largest_name_wins(self):
         llm = StubMergeLLM(lambda u: "ads" not in u)
@@ -203,6 +212,24 @@ class MergeTests(unittest.TestCase):
         merged = next(c for c in out if c["canonical"] == "daily entry cap")
         self.assertIn("limit on entries per day", merged["reason"])
         self.assertEqual(sum(d["same_problem"] for d in dec), 1)
+        # the judge sees canonical statements and verbatim quotes, as the prompt promises
+        self.assertIn("Cluster A\nCanonical problem: daily entry cap\nUser quotes (verbatim):\n- \"a\"", llm.users[0])
+        self.assertIn("Cluster B\nCanonical problem: limit on entries per day", llm.users[0])
+
+    def test_merged_name_from_llm_is_used_when_valid(self):
+        llm = StubMergeLLM(lambda u: "ads" not in u, name="Free tier blocks adding more than a few expenses per day")
+        out, dec = merge_duplicates(llm, StubEmbedder(self.vecs), Settings(merge_similarity=0.8),
+                                    self.clusters, self.summ, self.pos)
+        merged = next(c for c in out if len(c["members"]) == 5)
+        self.assertEqual(merged["canonical"], "Free tier blocks adding more than a few expenses per day")
+        self.assertEqual(dec[0]["note"], "")
+
+    def test_merged_name_over_25_words_falls_back(self):
+        llm = StubMergeLLM(lambda u: "ads" not in u, name=" ".join(["word"] * 26))
+        out, dec = merge_duplicates(llm, StubEmbedder(self.vecs), Settings(merge_similarity=0.8),
+                                    self.clusters, self.summ, self.pos)
+        self.assertIn("daily entry cap", [c["canonical"] for c in out])
+        self.assertIn("over 25 words", dec[0]["note"])
 
     def test_merges_do_not_chain(self):
         a = np.array([1.0, 0, 0])
@@ -215,7 +242,7 @@ class MergeTests(unittest.TestCase):
         summ = ["a1", "a2", "a3", "b1", "b2", "c1", "c2"]
         pos = {x: k for k, x in enumerate(summ)}
         # The judge accepts A~B and B~C but rejects A~C.
-        same = lambda u: not (u.startswith("A: A") and "B: C" in u)  # noqa: E731
+        same = lambda u: not ("Canonical problem: A\n" in u and "Canonical problem: C\n" in u)  # noqa: E731
         out, dec = merge_duplicates(StubMergeLLM(same), StubEmbedder(vecs), Settings(merge_similarity=0.78),
                                     clusters, summ, pos)
         self.assertEqual(sorted(len(c["members"]) for c in out), [2, 5])

@@ -4,8 +4,9 @@ are not in the cluster are ignored, and flagged outliers are moved to their own
 single-item clusters so every source is kept.
 
 Second pass (merge): clusters whose names are close in embedding space (cosine >=
-merge_similarity) are shown to the LLM in pairs; only pairs it confirms as the same
-problem are merged. Decisions are always made between the two groups' representative
+merge_similarity) are shown to the LLM in pairs (canonical statement + up to 3 verbatim
+quotes); only pairs it confirms as the same root problem are merged, and the merged
+cluster takes the LLM's merged_canonical_pain (checked in code: <= 25 words). Decisions are always made between the two groups' representative
 (largest) clusters, so merges cannot chain through intermediate clusters. Every
 decision is stored in meta 'm2_merges' for audit."""
 from __future__ import annotations
@@ -96,7 +97,8 @@ def run_clustering(llm: LLM, embedder: Embedder, db: Database, s: Settings) -> d
             final.append({"members": [o], "outliers": [], "canonical": summaries[idx[j]],
                           "reason": "flagged as outlier of another cluster",
                           "method": f"{s.cluster_method}:outlier"})
-    final, decisions = merge_duplicates(llm, embedder, s, final, summaries,
+    quotes = [it["extraction"]["quote"] for it in items]
+    final, decisions = merge_duplicates(llm, embedder, s, final, quotes,
                                         {it["item_id"]: k for k, it in enumerate(items)})
     final.sort(key=lambda c: -len(c["members"]))
     db.put_json("meta", "key", "m2_merges", {"decisions": decisions})
@@ -127,34 +129,67 @@ class _UnionFind:
         self.parent[self.find(b)] = self.find(a)
 
 
-def merge_candidates(name_emb: np.ndarray, sizes: list[int], threshold: float,
-                     max_pairs: int) -> list[tuple[int, int, float]]:
-    """Pairs (i, j, sim) with name similarity >= threshold where at least one side has
-    2+ members (two singletons are left to clustering), most similar first."""
+def merge_candidates(name_emb: np.ndarray, sizes: list[int], threshold: float, max_pairs: int,
+                     knn_k: int = 0, knn_min_size: int = 3) -> list[tuple[int, int, float, bool]]:
+    """Pairs (i, j, sim, via_knn), most similar first, from two gates:
+      * name similarity >= threshold, at least one side with 2+ members;
+      * nearest neighbours: among clusters with >= knn_min_size members, each cluster's
+        knn_k most similar such clusters (catches same-root problems worded differently,
+        e.g. "daily entry cap" vs "core features locked behind payment", cosine ~0.7)."""
     sim = name_emb @ name_emb.T
-    pairs = [(i, j, float(sim[i, j])) for i in range(len(sizes)) for j in range(i + 1, len(sizes))
-             if sim[i, j] >= threshold and max(sizes[i], sizes[j]) > 1]
-    return sorted(pairs, key=lambda p: -p[2])[:max_pairs]
+    n = len(sizes)
+    pairs: dict[tuple[int, int], bool] = {}
+    for i in range(n):
+        for j in range(i + 1, n):
+            if sim[i, j] >= threshold and max(sizes[i], sizes[j]) > 1:
+                pairs[(i, j)] = False
+    if knn_k > 0:
+        big = [i for i in range(n) if sizes[i] >= knn_min_size]
+        for a in big:
+            for b in sorted((b for b in big if b != a), key=lambda b: -sim[a, b])[:knn_k]:
+                pairs.setdefault((min(a, b), max(a, b)), True)
+    out = [(i, j, float(sim[i, j]), via) for (i, j), via in pairs.items()]
+    return sorted(out, key=lambda p: -p[2])[:max_pairs]
 
 
-def _describe(c: dict, summaries: list[str], pos: dict[str, int], k: int = 5) -> str:
-    examples = "\n".join(f"  - {summaries[pos[m]]}" for m in c["members"][:k])
-    return f"{c['canonical']}\n  examples:\n{examples}"
+MAX_MERGED_WORDS = 25
+
+
+def _describe(label: str, name: str, members: list[str], quotes: list[str], pos: dict[str, int],
+              k: int = 3) -> str:
+    lines = "\n".join(f'- "{quotes[pos[m]][:300]}"' for m in members[:k])
+    return f"Cluster {label}\nCanonical problem: {name}\nUser quotes (verbatim):\n{lines}"
+
+
+def merged_name(d: MergeDecision, fallback: str) -> tuple[str, str]:
+    """Rule 4 of the merge prompt, enforced in code: a merged name is used only when the
+    clusters are the same problem and the name is non-empty and at most 25 words."""
+    name = " ".join(d.merged_canonical_pain.split())
+    if not d.is_same_problem:
+        return fallback, ""
+    if not name:
+        return fallback, "empty merged name: kept the larger cluster's name"
+    if len(name.split()) > MAX_MERGED_WORDS:
+        return fallback, f"merged name over {MAX_MERGED_WORDS} words: kept the larger cluster's name"
+    return name, ""
 
 
 def merge_duplicates(llm: LLM, embedder: Embedder, s: Settings, clusters: list[dict],
-                     summaries: list[str], pos: dict[str, int]) -> tuple[list[dict], list[dict]]:
+                     quotes: list[str], pos: dict[str, int]) -> tuple[list[dict], list[dict]]:
+    """quotes[pos[item_id]] is the verbatim quote of an item."""
     if len(clusters) < 2 or s.merge_similarity >= 1:
         return clusters, []
     name_emb = embedder.embed([c["canonical"] for c in clusters])
     sizes = [len(c["members"]) for c in clusters]
-    pairs = merge_candidates(name_emb, sizes, s.merge_similarity, s.merge_max_pairs)
+    pairs = merge_candidates(name_emb, sizes, s.merge_similarity, s.merge_max_pairs,
+                             s.merge_knn_k, s.merge_knn_min_size)
     # Each group is represented by its largest cluster (its "head"). A candidate pair is
     # always decided between the two current heads, never between arbitrary members, so
     # A~B and B~C cannot chain A and C together without A's group head matching C's.
     uf, decisions, asked = _UnionFind(len(clusters)), [], set()
     head = list(range(len(clusters)))
-    for i, j, _ in pairs:
+    name = [c["canonical"] for c in clusters]      # current name of each group (by root)
+    for i, j, _, via_knn in pairs:
         ri, rj = uf.find(i), uf.find(j)
         if ri == rj:
             continue
@@ -162,37 +197,41 @@ def merge_duplicates(llm: LLM, embedder: Embedder, s: Settings, clusters: list[d
         if (min(hi, hj), max(hi, hj)) in asked:
             continue
         sim = float(name_emb[hi] @ name_emb[hj])
-        if sim < s.merge_similarity:
+        # The heads must still pass a gate: the similarity threshold, or (for a pair found
+        # by nearest neighbours) both heads large enough to have been in the k-NN pool.
+        knn_ok = via_knn and min(sizes[hi], sizes[hj]) >= s.merge_knn_min_size
+        if sim < s.merge_similarity and not knn_ok:
             continue
         asked.add((min(hi, hj), max(hi, hj)))
-        user = (f"A: {_describe(clusters[hi], summaries, pos)}\n\n"
-                f"B: {_describe(clusters[hj], summaries, pos)}")
+        user = (_describe("A", name[ri], clusters[hi]["members"], quotes, pos) + "\n\n"
+                + _describe("B", name[rj], clusters[hj]["members"], quotes, pos))
         try:
             d = llm.json(MergeDecision, M2_MERGE_SYSTEM, user, purpose="m2_merge")
         except StructureError as e:
             log.warning("merge decision failed, kept apart: %s", e)
             continue
-        decisions.append({"a": clusters[hi]["canonical"], "b": clusters[hj]["canonical"],
-                          "similarity": round(sim, 4), "same_problem": d.same_problem,
-                          "reason": d.reason})
-        if d.same_problem:
+        bigger = ri if sizes[hi] >= sizes[hj] else rj
+        new_name, note = merged_name(d, name[bigger])
+        decisions.append({"a": name[ri], "b": name[rj], "similarity": round(sim, 4),
+                          "same_problem": d.is_same_problem,
+                          "merged_canonical_pain": d.merged_canonical_pain, "note": note})
+        if d.is_same_problem:
             uf.union(ri, rj)
             root = uf.find(ri)
             head[root] = hi if sizes[hi] >= sizes[hj] else hj
+            name[root] = new_name
     groups: dict[int, list[int]] = {}
     for k in range(len(clusters)):
         groups.setdefault(uf.find(k), []).append(k)
     merged = []
-    for ks in groups.values():
+    for root, ks in groups.items():
         if len(ks) == 1:
             merged.append(clusters[ks[0]])
             continue
         ks.sort(key=lambda k: -len(clusters[k]["members"]))
-        head = clusters[ks[0]]   # the largest cluster keeps its name; no new text is generated
         merged.append({"members": [m for k in ks for m in clusters[k]["members"]],
                        "outliers": [o for k in ks for o in clusters[k]["outliers"]],
-                       "canonical": head["canonical"],
-                       "reason": head["reason"] + " | merged with: "
-                                 + " / ".join(clusters[k]["canonical"] for k in ks[1:]),
-                       "method": head["method"].split(":")[0] + "+merged"})
+                       "canonical": name[root],
+                       "reason": "merged from: " + " / ".join(clusters[k]["canonical"] for k in ks),
+                       "method": clusters[ks[0]]["method"].split(":")[0] + "+merged"})
     return merged, decisions

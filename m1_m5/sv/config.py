@@ -63,7 +63,9 @@ class Settings:
     agglo_distance: float = 0.25           # cosine distance threshold, average linkage
     label_sample: int = 40                 # max items shown to the LLM when naming a cluster
     merge_similarity: float = 0.78         # name similarity that triggers an LLM merge check (1 = off)
-    merge_max_pairs: int = 300
+    merge_max_pairs: int = 400
+    merge_knn_k: int = 3                   # also check each cluster's 3 nearest neighbours (0 = off) ...
+    merge_knn_min_size: int = 3            # ... among clusters with >= 3 members
 
     # ---- M3 ----
     weights: dict = field(default_factory=lambda: dict(DEFAULT_WEIGHTS))

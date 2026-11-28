@@ -71,9 +71,9 @@ class ClusterLabel(Strict):
 
 
 class MergeDecision(Strict):
-    """Second pass: are two already-named clusters the same underlying problem?"""
-    same_problem: bool
-    reason: Str(200)
+    """Second pass: are two already-named clusters the same root problem?"""
+    is_same_problem: bool
+    merged_canonical_pain: Str(300)   # "" unless is_same_problem; <= 25 words (checked in code)
 
 
 # ---------------- M3 Evidence scorer ----------------

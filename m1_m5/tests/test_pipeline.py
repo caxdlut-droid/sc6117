@@ -107,10 +107,11 @@ class FakeDeepSeek:
             return {"emotion_intensity": 4 if emo else 3,           # 3 without evidence -> downgraded to 2
                     "emotion_evidence": emo, "payment_signal": "workaround" if pay else "none",
                     "payment_evidence": pay}
-        if system.startswith("You compare two clusters"):
-            a, b = user.split("\n\nB: ")
-            return {"same_problem": "expense" in a.lower() and "expense" in b.lower(),
-                    "reason": "compared statements"}
+        if system.startswith("You are a strict taxonomy deduplicator"):
+            a, b = user.split("\n\nCluster B\n")
+            same = "expense" in a.lower() and "expense" in b.lower()
+            return {"is_same_problem": same,
+                    "merged_canonical_pain": "Tracking shared household expenses is tedious" if same else ""}
         if system.startswith("You assess whether a specific founder"):
             assert "Reported by" in user and "Representative quotes" in user
             return {"skills": {"requirement": "a responsive web app", "score": 4,
