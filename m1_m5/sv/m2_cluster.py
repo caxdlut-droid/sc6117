@@ -64,6 +64,18 @@ def group_labels(labels: np.ndarray) -> list[list[int]]:
     return sorted(groups.values(), key=lambda g: (-len(g), g[0])) + singles
 
 
+def accept_outliers(outlier_ids: list[str], ids: list[str], shown: list[str]) -> tuple[list[str], str]:
+    """Code check on the label's outlier list. Ids not in the cluster are ignored (no
+    invented ids). The label must name the MAJORITY problem, so outliers must be fewer
+    than half of the items the LLM was shown; otherwise the split is rejected and the
+    cluster is kept whole (with a note), never emptied."""
+    shown_set = set(shown)
+    out = [o for o in dict.fromkeys(outlier_ids) if o in ids and o in shown_set]
+    if out and 2 * len(out) >= len(shown):
+        return [], f"outlier list rejected: {len(out)} of {len(shown)} shown items flagged (not a minority)"
+    return out, ""
+
+
 def run_clustering(llm: LLM, embedder: Embedder, db: Database, s: Settings) -> dict:
     items = accepted_items(db)
     if not items:
@@ -92,12 +104,10 @@ def run_clustering(llm: LLM, embedder: Embedder, db: Database, s: Settings) -> d
             final.append({"members": ids, "outliers": [], "canonical": summaries[idx[0]],
                           "reason": "label failed: needs manual review", "method": s.cluster_method})
             continue
-        outliers = [o for o in dict.fromkeys(lab.outlier_ids) if o in ids]   # no invented ids
+        outliers, note = accept_outliers(lab.outlier_ids, ids, [items[i]["item_id"] for i in shown])
         members = [i for i in ids if i not in outliers]
-        if not members:      # the LLM may not empty a cluster
-            members, outliers = ids, []
         final.append({"members": members, "outliers": outliers, "canonical": lab.canonical_pain,
-                      "reason": lab.reason, "method": s.cluster_method})
+                      "reason": lab.reason + (f" | {note}" if note else ""), "method": s.cluster_method})
         for o in outliers:   # keep every source: outliers become their own clusters
             j = ids.index(o)
             final.append({"members": [o], "outliers": [], "canonical": summaries[idx[j]],

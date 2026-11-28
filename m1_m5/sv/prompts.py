@@ -1,4 +1,5 @@
-"""System prompts. M2-A and M2-B are copied verbatim from workflow section 4.
+"""System prompts. M2-A is copied verbatim from workflow section 4; M2-B is the workflow
+prompt tightened to require one specific failure or restriction per cluster.
 M3-A is the workflow prompt with a stricter payment_signal definition: on real data
 about half of "explicit_wtp" labels were complaints about being forced to pay.
 (DeepSeek's JSON mode requires the word "json" in the prompt; every prompt here has it,
@@ -59,13 +60,23 @@ Post text:
 """'''
 
 # Workflow 4.2 (verbatim)
+# Workflow 4.2, tightened: one specific failure or restriction per cluster; mixed clusters
+# are named after the majority problem and the other items are flagged as outliers.
 M2_CLUSTER_SYSTEM = """You label clusters of user complaints.
 Input: a list of items, each with item_id and pain_summary.
 Tasks:
 1. Name the single underlying problem in one neutral sentence
    (canonical_pain). Do not mention any product or solution.
-2. Flag members that do NOT describe the same underlying problem
-   in "outlier_ids". Do not invent ids. Do not remove others.
+   canonical_pain must describe ONE specific failure or restriction
+   (for example "The free tier limits users to a few expense entries per day.").
+   Never bundle several problems into one broad summary, such as
+   "monetization and updates have degraded the experience" or
+   "frequent bugs cause data loss, sync failures and inability to view expenses".
+2. If the items mix different kinds of problems (for example crashes or lag
+   versus data loss or sync failures), name the problem described by the
+   MAJORITY of items, and put the item_id of every item that describes a
+   different problem in "outlier_ids". Use only ids from the input; do not
+   invent ids. Do not flag items that describe the majority problem.
 3. Give a one-sentence reason.
 Output JSON only."""
 

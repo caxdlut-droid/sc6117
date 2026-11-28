@@ -97,6 +97,7 @@ class FakeDeepSeek:
                     "target_user": "flatmates" if expense else "parents", "workaround_mentioned": None,
                     "willingness_to_pay_signal": "implicit", "confidence": 0.9}
         if system.startswith("You label clusters"):
+            assert "ONE specific failure or restriction" in system and "MAJORITY" in system
             ids = re.findall(r"\[([^\]]+)\]", user)
             return {"canonical_pain": re.sub(r"^\[[^\]]+\] ", "", user.splitlines()[0]),
                     "outlier_ids": ["invented_id"], "reason": f"{len(ids)} items share the problem"}

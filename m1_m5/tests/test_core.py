@@ -14,7 +14,7 @@ from sv.config import Settings
 from sv.db import Database
 from sv.llm import LLM, StructureError
 from sv.m1_profile import is_vague_skill, missing_fields, next_questions
-from sv.m2_cluster import (cluster_centroids, cluster_embeddings, group_labels, log_merges,
+from sv.m2_cluster import (accept_outliers, cluster_centroids, cluster_embeddings, group_labels, log_merges,
                            merge_candidates, merge_duplicates)
 from sv.m3_score import forced_not_willing
 from sv.m4_fit import cited_ok, profile_block
@@ -355,6 +355,23 @@ class MergeTests(unittest.TestCase):
         llm = StubMergeLLM(lambda u: True)
         out, dec = self.run_merge(llm, merge_knn_k=0)
         self.assertEqual((len(out), dec, llm.calls), (4, [], 0))
+
+
+class OutlierGuardTests(unittest.TestCase):
+    IDS = ["a", "b", "c", "d", "e"]
+
+    def test_minority_outliers_accepted_and_invented_or_unseen_ids_ignored(self):
+        self.assertEqual(accept_outliers(["d", "zzz", "d"], self.IDS, self.IDS), (["d"], ""))
+        self.assertEqual(accept_outliers(["d", "e"], self.IDS, self.IDS), (["d", "e"], ""))      # 2 of 5
+        # items the LLM was not shown (large clusters are sampled) cannot be flagged
+        self.assertEqual(accept_outliers(["e"], self.IDS, ["a", "b", "c", "d"]), ([], ""))
+
+    def test_majority_or_half_flagged_is_rejected_and_cluster_kept_whole(self):
+        out, note = accept_outliers(["c", "d", "e"], self.IDS, self.IDS)                       # 3 of 5
+        self.assertEqual(out, [])
+        self.assertIn("not a minority", note)
+        self.assertEqual(accept_outliers(["a", "b"], self.IDS, ["a", "b", "c", "d"])[0], [])   # exactly half
+        self.assertEqual(accept_outliers(self.IDS, self.IDS, self.IDS)[0], [])                 # never emptied
 
 
 class MigrationTests(unittest.TestCase):
