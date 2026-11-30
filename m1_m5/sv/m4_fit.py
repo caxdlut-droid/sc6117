@@ -1,0 +1,174 @@
+"""M4 Fit Matcher.
+Workflow: take M3 top-N pains -> embedding pre-filter against the M1 profile vector ->
+LLM rubric (skills, budget, time, channel) -> fit_score, reasons and "what is missing".
+combined = evidence_score x fit_score; output top 3-5.
+
+Shortlist: by default the M3 top-12 by evidence all go to the rubric (fit_evidence_top);
+embedding similarity to the profile is recorded but never filters, because on real data
+the strongest pain (free-tier paywall, 185 authors) was dropped by the pre-filter.
+
+Team prompt: the LLM proposes the leanest MVP for the founder's stack and channels
+(web app / PWA / Telegram bot before native mobile), estimates build hours, and scores
+skills, budget, time, channel 0-4. fit_score = sum / 16. Checks in code:
+  * cited_from_profile must appear in the profile, else that score -> 0;
+  * available hours = hours_per_week x 8 is computed in code; if the estimate exceeds it,
+    the time score is capped at 2 ("moderate gap");
+  * native_mobile without a stated native-API reason is flagged.
+
+Anti-flattery guardrail: a dimension scored above 0 must cite text that really appears
+in the founder profile; otherwise it is reset to 0 and the reset is recorded."""
+from __future__ import annotations
+
+from .config import Settings
+from .db import Database
+from .embed import Embedder, cosine_sim
+from collections import Counter
+
+from .llm import LLM, StructureError
+from .m1_profile import load_profile
+from .m2_extract import accepted_items
+from .m3_score import load_scores
+from .prompts import M4_SYSTEM
+from .schemas import FitAssessment
+from .textutil import quote_ok
+
+DIMS = ("skills", "budget", "time", "channel")
+MAX_SCORE = 4
+
+
+def pain_context(cluster: dict, items: dict[str, dict], n_quotes: int = 5) -> str:
+    """Who reports the pain and what they say: lets the rubric differ between pains."""
+    users = Counter(items[e["item_id"]]["extraction"]["target_user"].strip().lower()
+                    for e in cluster["evidence"] if e["item_id"] in items
+                    and items[e["item_id"]]["extraction"]["target_user"].strip())
+    platforms = Counter(e["platform"] for e in cluster["evidence"])
+    quotes = "\n".join(f'- "{e["quote"][:200]}"' for e in cluster["evidence"][:n_quotes])
+    return (f"Reported by (target_user as extracted, count): "
+            f"{', '.join(f'{u} ({n})' for u, n in users.most_common(5)) or 'unknown'}\n"
+            f"Platforms: {', '.join(f'{p} ({n})' for p, n in platforms.most_common())}\n"
+            f"Representative quotes:\n{quotes}")
+
+
+BUILD_WEEKS = 8
+TIME_CAP_WHEN_OVER = 2
+
+
+def available_hours(profile: dict) -> float | None:
+    h = profile.get("hours_per_week")
+    return None if h is None else float(h) * BUILD_WEEKS
+
+
+def cited_ok(profile_block: str, cited: str) -> bool:
+    """A citation is accepted if it appears in the profile block as a whole, or if it joins
+    several facts with ';' or ',' and every part appears in the block."""
+    cited = (cited or "").strip()
+    if not cited:
+        return False
+    if quote_ok(profile_block, cited):
+        return True
+    for sep in (";", ","):
+        parts = [x.strip() for x in cited.split(sep) if x.strip()]
+        if len(parts) > 1 and all(quote_ok(profile_block, x) for x in parts):
+            return True
+    return False
+
+
+def profile_block(profile_txt: str, avail: float | None) -> str:
+    """Profile as shown to the LLM, including the build time computed in code."""
+    return (f"{profile_txt}\nAvailable build time: {'unknown' if avail is None else f'{avail:g} hours'} "
+            f"(hours_per_week * {BUILD_WEEKS} weeks)")
+
+
+def assess(llm: LLM, profile_txt: str, cluster: dict, context: str = "",
+           avail: float | None = None) -> dict:
+    block = profile_block(profile_txt, avail)
+    user = (f"FOUNDER PROFILE (structured):\n{block}\n\n"
+            f"VALIDATED PAIN-POINT CLUSTER:\n{cluster['canonical_pain']}\n"
+            f"Evidence: {cluster['n_authors']} independent authors on {cluster['n_platforms']} platform(s).\n"
+            f"{context}")
+    a: FitAssessment = llm.json(FitAssessment, M4_SYSTEM, user, purpose="m4_fit")
+    dims, notes = {}, []
+    for d in DIMS:
+        part = getattr(a, d)
+        score = int(part.score)
+        if score > 0 and not cited_ok(block, part.cited_from_profile):
+            notes.append(f"{d}: {score} -> 0 (citation not found in profile)")
+            score = 0
+        dims[d] = {"score": score, "cited_from_profile": part.cited_from_profile,
+                   "reasoning": part.reasoning}
+    over = avail is not None and a.estimated_build_hours > avail
+    if over and dims["time"]["score"] > TIME_CAP_WHEN_OVER:
+        notes.append(f"time: {dims['time']['score']} -> {TIME_CAP_WHEN_OVER} "
+                     f"(estimate {a.estimated_build_hours} h > available {avail:g} h)")
+        dims["time"]["score"] = TIME_CAP_WHEN_OVER
+    mvp = a.mvp_proposal.model_dump()
+    if mvp["form_factor"] == "native_mobile" and not mvp["native_required_reason"].strip():
+        notes.append("mvp: native_mobile chosen without a native-API reason")
+    fit = sum(v["score"] for v in dims.values()) / (MAX_SCORE * len(DIMS))
+    return {"dimensions": dims, "fit_exact": fit, "fit_score": round(fit, 3), "missing": a.missing,
+            "mvp_proposal": mvp, "solution_concept": mvp["description"],
+            "estimated_build_hours": a.estimated_build_hours, "available_hours": avail,
+            "hours_gap": None if avail is None else round(a.estimated_build_hours - avail, 1),
+            "citation_resets": [n for n in notes if "citation" in n], "adjustments": notes}
+
+
+def select_shortlist(cands: list[dict], evidence_top: int, llm_top: int) -> list[dict]:
+    """Clusters sent to the LLM rubric. cands are in evidence-rank order and carry
+    profile_similarity. With evidence_top > 0 the top clusters by evidence are taken as
+    they are, so a strong pain is never dropped for being far from the profile in
+    embedding space. With evidence_top = 0 the workflow's embedding pre-filter is used."""
+    if evidence_top > 0:
+        return sorted(cands, key=lambda c: c["rank"])[:evidence_top]
+    return sorted(cands, key=lambda c: (-c["profile_similarity"], c["rank"]))[:llm_top]
+
+
+def run_fit(llm: LLM, embedder: Embedder, db: Database, s: Settings,
+            only_qualified: bool = False) -> list[dict]:
+    profile, profile_vec = load_profile(db)
+    ptxt = profile["profile_text"]
+    items = {it["item_id"]: it for it in accepted_items(db)}
+    scores = load_scores(db)
+    if only_qualified:
+        scores = [x for x in scores if "low_evidence" not in x["flags"]]
+    cands = scores[:max(s.fit_top_n, s.fit_evidence_top)]
+    if not cands:
+        raise SystemExit("No scored clusters to match. Run score first.")
+    # Similarity to the M1 profile vector is computed for every candidate and recorded.
+    # The TF-IDF fallback is fitted per call, so there the profile is re-embedded too.
+    pains = [c["canonical_pain"] for c in cands]
+    if s.embed_backend == "tfidf":
+        emb = embedder.embed([ptxt] + pains)
+        sims = cosine_sim(emb[0], emb[1:])[0]
+    else:
+        sims = cosine_sim(profile_vec, embedder.embed(pains))[0]
+    for c, sim in zip(cands, sims):
+        c["profile_similarity"] = round(float(sim), 4)
+    shortlist = select_shortlist(cands, s.fit_evidence_top, s.fit_llm_top)
+
+    results = []
+    for c in shortlist:
+        base = {"cluster_id": c["cluster_id"], "canonical_pain": c["canonical_pain"],
+                "evidence_score": c["evidence_score"], "evidence_rank": c["rank"],
+                "profile_similarity": c["profile_similarity"], "flags": c["flags"],
+                "missing_profile_fields": profile.get("missing", [])}
+        try:
+            fit = assess(llm, ptxt, c, pain_context(c, items), available_hours(profile))
+        except StructureError as e:
+            results.append({**base, "status": "structure_error", "error": str(e)[:300],
+                            "fit_score": 0.0, "combined": 0.0})
+            continue
+        exact = fit.pop("fit_exact")
+        results.append({**base, **fit, "status": "ok",
+                        "combined": round(c["evidence_score"] * exact, 2)})
+    results.sort(key=lambda r: (-r["combined"], r["cluster_id"]))
+    db.execute("DELETE FROM fit_results")
+    for rank, r in enumerate(results, 1):
+        r["rank"] = rank
+        r["selected"] = rank <= s.fit_output and r["status"] == "ok"
+        db.put_json("fit_results", "cluster_id", r["cluster_id"], r)
+    return results
+
+
+def load_fits(db: Database, selected_only: bool = False) -> list[dict]:
+    rows = sorted(db.all_json("fit_results"), key=lambda r: r["rank"])
+    return [r for r in rows if r.get("selected")] if selected_only else rows

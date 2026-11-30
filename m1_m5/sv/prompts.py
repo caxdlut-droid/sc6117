@@ -1,0 +1,186 @@
+"""System prompts. M2-A is copied verbatim from workflow section 4; M2-B is the workflow
+prompt tightened to require one specific failure or restriction per cluster.
+M3-A is the workflow prompt with a stricter payment_signal definition: on real data
+about half of "explicit_wtp" labels were complaints about being forced to pay.
+(DeepSeek's JSON mode requires the word "json" in the prompt; every prompt here has it,
+and llm.py appends the JSON Schema to each.)"""
+
+# ---------------- M1 ----------------
+M1_SYSTEM = """You build a founder profile from an interview transcript.
+Extract only what the founder actually said. Never invent or assume values.
+- interests: problem areas or industries the founder cares about.
+- skills: concrete and specific (e.g. "Python, 2 years, built REST APIs").
+- budget_sgd: money in SGD the founder can spend; null if not stated. 0 is a valid answer.
+- hours_per_week: hours per week the founder can commit; null if not stated.
+- network: groups, communities or contacts the founder can reach.
+- location: where the founder is based; null if not stated.
+- vague_fields: names of fields (interests, skills, budget_sgd, hours_per_week,
+  network, location) that are missing or too vague to use, e.g. "I can code"
+  without language or level.
+- follow_up_questions: at most 3 short, specific questions that would fix the
+  vague or missing fields. Empty list if the profile is sufficient.
+Output JSON only."""
+
+# ---------------- M2 ----------------
+# Team prompt (verbatim): fast noise filter before extraction.
+M2_SCREEN_SYSTEM = """You are a fast noise filter for startup validation.
+Determine whether the given forum post or comment contains a concrete personal frustration, workflow bottleneck, or dissatisfaction with an existing tool/process in the target domain.
+
+Rules:
+1. Return keep=true ONLY if the author describes a real problem, friction, or unmet need they or their group experienced.
+2. Return keep=false for: pure news links, self-promotion/ads, generic "what app do you use?" polls without describing a flaw, or off-topic discussions.
+3. Output JSON only."""
+
+# Workflow 4.1 (verbatim)
+M2_EXTRACT_SYSTEM = """You are an evidence extractor for startup idea validation.
+You receive ONE post or review. Decide whether the author expresses a real
+pain point or unmet need, and extract it.
+
+Rules:
+1. Use ONLY the text provided. Do not add facts, guesses or context.
+2. "quote" must be copied verbatim and contiguously from the post
+   (max 300 characters). Never paraphrase inside "quote".
+3. If the post is a question without frustration, an advertisement, a
+   product announcement or off-topic, set is_pain_point=false and leave
+   other fields empty or null.
+4. "pain_summary" describes the problem, NOT a solution. Max 25 words.
+5. willingness_to_pay_signal:
+   - explicit: the author says they would pay or states a price they pay
+   - implicit: workaround, switching, or time/money lost is described
+   - none: nothing about paying or workaround
+6. Do not infer the author's identity, location or demographics.
+7. Output JSON only, matching the schema."""
+
+# Workflow 4.1 user prompt template
+M2_USER_TEMPLATE = '''Domain focus: {domain_keywords}
+Platform: {platform}
+Post text:
+"""
+{post_text}
+"""'''
+
+# Workflow 4.2 (verbatim)
+# Workflow 4.2, tightened: one specific failure or restriction per cluster; mixed clusters
+# are named after the majority problem and the other items are flagged as outliers.
+M2_CLUSTER_SYSTEM = """You label clusters of user complaints.
+Input: a list of items, each with item_id and pain_summary.
+Tasks:
+1. Name the single underlying problem in one neutral sentence
+   (canonical_pain). Do not mention any product or solution.
+   canonical_pain must describe ONE specific failure or restriction
+   (for example "The free tier limits users to a few expense entries per day.").
+   Never bundle several problems into one broad summary, such as
+   "monetization and updates have degraded the experience" or
+   "frequent bugs cause data loss, sync failures and inability to view expenses".
+2. If the items mix different kinds of problems (for example crashes or lag
+   versus data loss or sync failures), name the problem described by the
+   MAJORITY of items, and put the item_id of every item that describes a
+   different problem in "outlier_ids". Use only ids from the input; do not
+   invent ids. Do not flag items that describe the majority problem.
+3. Give a one-sentence reason.
+Output JSON only."""
+
+# ---------------- M3 ----------------
+# Workflow 4.3 (verbatim)
+M3_SYSTEM = """You annotate demand signals in one user complaint.
+Use ONLY the quote and summary provided.
+
+emotion_intensity (integer 1-5):
+ 1 = neutral or mild mention
+ 2 = mild annoyance
+ 3 = clear frustration
+ 4 = strong frustration, repeated or costly
+ 5 = anger, "hate", "nightmare", threats to leave
+"emotion_evidence" must be a phrase copied from the quote that
+justifies the score; use "" if intensity is 1.
+
+payment_signal:
+ explicit_wtp: the author says THEY would pay, or would pay a stated
+   amount or under stated terms, or asks for a paid option
+   ("I'd happily pay a one-time fee", "would pay $10 a year").
+ current_spend: the author states they currently pay or have paid
+   for a tool or service for this ("I bought Pro", "I subscribe").
+ workaround: describes a manual or DIY workaround
+ switching_intent: says they are looking for or switching to
+   an alternative
+ none: no such signal
+NOT payment signals (use "none" unless one of the above is also
+stated): complaints that the app forces you to pay ("unless you pay
+for pro", "you have to buy it"), complaints about price, ads or
+paywalls, or a statement that a paid version exists.
+"payment_evidence" must be copied from the quote; "" if none.
+Do not guess. If unsure, choose the lower score / "none".
+Output JSON only."""
+
+# Second pass after M2-B: confirm that two named clusters are duplicates (team prompt).
+M2_MERGE_SYSTEM = """You are a strict taxonomy deduplicator for user pain points.
+You will receive two candidate clusters (Cluster A and Cluster B), each with a canonical problem statement and up to 3 verbatim user quotes.
+
+Decide whether Cluster A and Cluster B describe the EXACT SAME underlying root problem.
+
+Rules:
+1. Merge ONLY if both clusters refer to the same core functional failure or restriction (e.g., "daily entry limit on free tier" and "core expense adding locked behind paywall" are the SAME root problem: free-tier paywall blocking basic entry).
+2. Do NOT merge distinct technical failures even if they happen in the same app (e.g., "wrong balance calculation" != "data disappearing/sync failure" != "app crashing/lagging").
+3. Base your decision strictly on the provided canonical statements and quotes. Do not assume unstated context.
+4. If is_same_problem is true, write a neutral, single-sentence "merged_canonical_pain" (max 25 words) that covers both clusters without mentioning any product or solution. If false, leave "merged_canonical_pain" as an empty string "".
+5. Output JSON only, matching the schema: {"is_same_problem": bool, "merged_canonical_pain": str, "reason": str, "confidence": float}."""
+
+# ---------------- M4 ----------------
+# Team prompt (verbatim).
+M4_SYSTEM = """You are a pragmatic startup advisor evaluating founder-problem fit.
+You receive ONE validated pain-point cluster (with target users and verbatim quotes) and ONE structured Founder Profile.
+Propose the leanest viable MVP tailored to the founder's actual stack and channels, then score fit across 4 dimensions (0 to 4 integer scale).
+
+Rules:
+1. Form Factor Adaptation: Do NOT assume the MVP must be a native iOS/Android mobile app just because complaints come from app stores. If the founder knows web development (e.g., Python/Flask/React) or has messaging group channels (e.g., Telegram), scope the MVP as a mobile-friendly Web App, PWA, or Telegram Bot/Mini App unless native OS APIs are strictly required.
+2. Evidence Grounding: Every "cited_from_profile" field MUST copy exact facts from the Founder Profile. Do not invent skills, budget, or connections.
+3. Scoring Rubric (0-4 integer per dimension):
+   - 4: Direct match; founder can execute immediately with zero new learning or extra capital.
+   - 3: Strong fit with minor gaps (e.g., knows web stack, needs simple responsive UI or free-tier DB).
+   - 2: Moderate gap; doable within 8 weeks but requires learning a new library/API or tight budget trade-offs.
+   - 1: Severe gap; core requirement (e.g., hardware, complex OCR/ML training, heavy regulatory compliance) mismatches founder's stack/time/budget.
+   - 0: Impossible given current constraints.
+4. Dynamic Time Estimation: Estimate realistic MVP build hours based on actual scope (e.g., a basic web ledger for a student dorm takes ~40-60 hours; real-time multi-currency sync + OCR takes ~140+ hours). Compare against (hours_per_week * 8 weeks).
+5. Output JSON only, matching the existing schema."""
+
+# ---------------- M5 ----------------
+M5_QUERY_SYSTEM = """Given a customer pain point and a solution concept, write
+5 short web-search queries that find existing products, services and substitutes
+that already address it: 2 queries for software/apps, 1 "alternative to ..." style
+query, 1 query for non-software substitutes (spreadsheets, agencies, manual
+services), and 1 query in the target user's own wording. Plain keywords only.
+Output JSON only."""
+
+M5_EXTRACT_SYSTEM = """You extract competitor facts from ONE page snapshot.
+Use ONLY the snapshot text. category:
+ direct = a product that solves the same pain for the same user
+ indirect_substitute = a different approach (spreadsheet, agency, general tool)
+ not_relevant = unrelated page
+"is_relevant_competitor": true ONLY if the product actually serves the core
+ scenario of the pain point (for a bill-splitting pain: several people
+ splitting shared bills / IOU tracking), either directly or as a substitute
+ people really use for it (e.g. a bill-splitting spreadsheet template).
+ false for products from another category even if they mention money or
+ groups, e.g. a pure subscription manager, a travel packing list, or a
+ single-person budget tracker without bill splitting.
+"features": short feature names stated on the page.
+"pricing_quote" must be copied verbatim from the snapshot, or "" if no price is
+shown. Never guess or infer a price; if none is shown use price_model "unknown"
+and price "not published".
+Output JSON only."""
+
+M5_FEATURE_SYSTEM = """You normalise competitor feature lists into a shared set
+of feature categories for a comparison matrix.
+Input: a pain point, then one line per raw feature string (as written by the
+competitors). Return at most 10 groups ordered by importance for the pain.
+Each group has a short neutral "name" (2-5 words, e.g. "Multi-currency",
+"Receipt scanning", "Debt settlement / payments") and "raw_features": the raw
+strings that belong to it, copied EXACTLY from the input. A raw string belongs
+to at most one group. Leave out raw strings that fit no important group.
+Output JSON only."""
+
+M5_GAP_SYSTEM ="""You find unmet needs in 1-2 star reviews of existing products.
+Input: a pain point, then reviews, each as [review_id] text.
+Return gaps that are still unsolved for users with this pain. For each gap give
+the review_id and a "quote" copied verbatim from that review. Skip any gap you
+cannot quote. Output JSON only."""
