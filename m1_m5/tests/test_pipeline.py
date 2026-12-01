@@ -21,6 +21,8 @@ from sv.m2_extract import run_extraction
 from sv.m3_score import run_annotation, run_scoring
 from sv.m4_fit import run_fit
 from sv.m5_competitors import run_competitors
+from sv.m1_idea import idea_check
+from sv.pipeline import report_json, set_idea, validate
 from sv.report import build_report, traceability
 
 EXPENSE = [
@@ -47,6 +49,9 @@ def posts():
     out.append(RawPost("hn_ad", "hackernews", "https://example.org/ad",
                        "Announcing our new budgeting app launch with great features for everyone today!",
                        "2026-09-01T00:00:00+00:00", "sha256:ad", None, "budget"))
+    # exact copy of e0 posted elsewhere: must be counted once
+    out.append(RawPost("zz_copy", "hackernews", "https://example.org/copy", EXPENSE[0],
+                       "2026-09-01T00:00:00+00:00", "sha256:copier", None, "split bills"))
     out.append(RawPost("hn_fab", "hackernews", "https://example.org/fab",
                        "My bank app keeps logging me out and it is getting on my nerves every single day.",
                        "2026-09-01T00:00:00+00:00", "sha256:fab", None, "bank"))
@@ -79,6 +84,16 @@ class FakeDeepSeek:
                     "budget_sgd": 800 if full else None, "hours_per_week": 12 if full else None,
                     "network": ["NTU hall residents"] if full else [], "location": "Singapore",
                     "vague_fields": [], "follow_up_questions": []}
+        if system.startswith("You record a founder's startup idea"):
+            return {"target_customer": "flatmates sharing a flat", "problem": None,
+                    "solution": "a web app that splits shared bills",
+                    "follow_up_questions": ["What exactly goes wrong today?"]}
+        if system.startswith("You check which validated pain-point clusters"):
+            rows = re.findall(r"^\[(C\d+)\] (.*)$", user.split("CLUSTERS\n", 1)[1], re.M)
+            return {"matches": [{"cluster_id": cid, "reason": "r",
+                                 "relation": "same_problem" if "expense" in pain.lower() else "unrelated"}
+                                for cid, pain in rows] + [{"cluster_id": "C999", "relation": "same_problem",
+                                                            "reason": "invented id"}]}
         if system.startswith("You are a fast noise filter"):
             return {"keep": "Announcing" not in user}
         if system.startswith("You are an evidence extractor"):
@@ -207,9 +222,17 @@ class PipelineTest(unittest.TestCase):
         self.assertEqual(prof["follow_up_rounds"], 1)
 
         # M2
-        self.assertEqual(save_posts(self.db, posts()), 9)
+        # M1 idea: free text fills only what was said; a later edit makes version 2
+        v1 = set_idea(self.db, self.llm, text="I want to build a bill splitter for flatmates.")
+        self.assertEqual((v1["version"], v1["problem"], v1["missing"]), (1, None, ["problem"]))
+        self.assertEqual(v1["questions"], ["What exactly goes wrong today?"])
+        v2 = set_idea(self.db, problem="Tracking and splitting shared household expenses among flatmates is tedious")
+        self.assertEqual((v2["version"], v2["target_customer"], v2["missing"]), (2, "flatmates sharing a flat", []))
+        self.assertEqual(set_idea(self.db, problem=v2["problem"])["version"], 2)   # no change, no new version
+
+        self.assertEqual(save_posts(self.db, posts()), 10)
         stats = run_extraction(self.llm, self.db, self.s, "shared living")
-        self.assertEqual(stats, {"accepted": 7, "screened_out": 1, "quote_not_in_source": 1})
+        self.assertEqual(stats, {"accepted": 7, "screened_out": 1, "quote_not_in_source": 1, "duplicate": 1})
         # --redo reprocesses everything; all calls come from the cache
         calls = self.client.calls
         self.assertEqual(run_extraction(self.llm, self.db, self.s, "shared living", redo=True), stats)
@@ -231,6 +254,17 @@ class PipelineTest(unittest.TestCase):
         self.assertEqual(top["n_authors"], 5)
         self.assertNotIn("low_evidence", top["flags"])
         self.assertTrue(0 <= top["evidence_score"] <= 100)
+        self.assertEqual((top["total_authors"], top["author_share"]), (7, round(5 / 7, 4)))
+        self.assertEqual(sum(top["payment_breakdown"].values()), 5)
+        self.assertEqual(top["evidence"][0]["post_date"], "2026-09-01")
+
+        rough = idea_check(self.emb, self.db, self.s)          # no LLM: similarity rule
+        self.assertEqual(rough["method"], "embedding")
+        chk = idea_check(self.emb, self.db, self.s, self.llm)
+        self.assertEqual((chk["idea_version"], chk["method"]), (2, "llm"))
+        self.assertNotIn("C999", chk["matched_cluster_ids"])  # invented id ignored
+        self.assertIn(top["cluster_id"], chk["matched_cluster_ids"])
+        self.assertEqual(chk["verdict"], "supported")
 
         # M4
         fits = run_fit(self.llm, self.emb, self.db, self.s)
@@ -239,6 +273,7 @@ class PipelineTest(unittest.TestCase):
         self.assertEqual(f["dimensions"]["time"]["score"], 2)      # 120 h estimate > 96 h available -> capped
         self.assertEqual((f["estimated_build_hours"], f["available_hours"], f["hours_gap"]), (120, 96.0, 24.0))
         self.assertEqual(f["mvp_proposal"]["form_factor"], "pwa")
+        self.assertTrue(f["matches_idea"])
         self.assertEqual(f["solution_concept"], "A mobile-friendly web app that splits shared bills")
         self.assertEqual(len(f["adjustments"]), 2)
         self.assertEqual(f["fit_score"], round(9 / 16, 3))
@@ -275,12 +310,31 @@ class PipelineTest(unittest.TestCase):
         self.assertIn("estimated 120 h vs available 96 h", md)
         self.assertIn("Filtered out as not serving this pain's core scenario: SubShare", md)
         self.assertIn("https://example.org/e", md)
+        self.assertIn("Evidence check: `supported`", md)
+        self.assertIn("(matches your idea)", md)
+        self.assertIn("5 of 7 authors in the sample", md)
+        self.assertIn("2026-09-01", md)
+        self.assertIn("**Counter-evidence and gaps**", md)
+        self.assertIn("1 direct competitor(s) already serve this pain: SplitPal", md)
+        self.assertIn("Duplicate posts skipped (same text): 1", md)
+        rj = report_json(self.db)
+        self.assertEqual(rj["idea"]["version"], 2)
+        self.assertTrue(rj["pains"][0]["counter_evidence"])
+        json.dumps(rj)   # JSON-ready for the API
 
         # Re-running costs nothing: every call is cached
         calls = self.client.calls
         run_annotation(self.llm, self.db, self.s)
         run_fit(self.llm, self.emb, self.db, self.s)
         self.assertEqual(self.client.calls, calls)
+
+
+    def test_validate_reports_failed_stage(self):
+        # no accepted items -> cluster stage fails, the run stops and says why
+        out = validate(self.llm, self.emb, self.db, self.s, stages=("extract", "cluster", "score"))
+        self.assertFalse(out["ok"])
+        self.assertEqual([x["stage"] for x in out["stages"]], ["extract", "cluster"])
+        self.assertIn("No accepted pain items", out["stages"][1]["error"])
 
 
 if __name__ == "__main__":

@@ -6,7 +6,10 @@ import json
 from collections import Counter
 from pathlib import Path
 
+from datetime import datetime, timezone
+
 from .db import Database
+from .m1_idea import latest_idea
 from .m1_profile import load_profile
 from .m4_fit import load_fits
 from .m5_competitors import load_scan
@@ -34,15 +37,103 @@ def traceability(db: Database) -> dict:
         "m5_prices_unverified": sum(c.get("pricing_quote") == "" and c.get("price", "").startswith("unknown (")
                                     for c in comps),
         "m5_prices_not_published": sum(c.get("price") == "not published" for c in comps),
+        "duplicates_skipped": status.get("duplicate", 0),
+        "collection_failures": collection_failures(db),
         "structure_errors": status.get("structure_error", 0)
                             + sum(a.get("status") == "structure_error" for a in ann)
                             + sum(f.get("status") == "structure_error" for f in fits),
     }
 
 
+def collection_failures(db: Database) -> list[dict]:
+    """Source calls that failed in the latest collect run(s): a coverage gap, not silence."""
+    return db.query("SELECT run_at, source, target, error FROM collect_log WHERE error != '' ORDER BY id")
+
+
+VERDICT_TEXT = {
+    "supported": "Collected evidence covers this problem (at least one cluster stating it has no low_evidence flag).",
+    "weak_evidence": "Matching clusters exist, but all are flagged low_evidence: treat the problem as unproven.",
+    "no_matching_evidence": "No cluster in this sample matches the problem. This is a coverage gap of the sample, "
+                            "not proof that nobody has the problem: collect with queries closer to the idea.",
+    "no_problem_stated": "The idea has no problem statement yet, so it could not be checked.",
+    "no_scores": "Run `score` first.",
+}
+
+
+def counter_evidence(f: dict, sc: dict, scan: dict | None) -> list[str]:
+    """Reasons to doubt the pain or the fit, all derived from stored numbers (plan: the report
+    lists counter-evidence and evidence gaps)."""
+    out = []
+    flags = set(f.get("flags", []))
+    if "low_evidence" in flags:
+        out.append(f"Low evidence: {sc.get('n_authors')} author(s) on {sc.get('n_platforms')} platform(s) "
+                   "(needs >= 5 authors on >= 2 platforms).")
+    if "single_platform" in flags:
+        out.append("All evidence comes from one platform; it may reflect that platform's audience only.")
+    if "stale" in flags:
+        out.append("Most evidence is older than 2 years.")
+    pb = sc.get("payment_breakdown") or {}
+    n = sum(pb.values())
+    if n:
+        direct = pb.get("already_paying", 0) + pb.get("stated_wtp", 0)
+        if direct == 0:
+            out.append(f"No author says they pay or would pay ({pb.get('indirect', 0)} indirect signal(s) only).")
+        elif pb.get("none", 0) / n >= 0.5:
+            out.append(f"{pb['none']} of {n} authors give no payment signal at all.")
+    stab = sc.get("top_k_stability")
+    if stab is not None and stab < 1:
+        out.append(f"Rank is sensitive to the score weights: in the top-5 for only {stab:.0%} of weight variants.")
+    if f.get("hours_gap") is not None and f["hours_gap"] > 0:
+        out.append(f"Estimated build time exceeds available time by {f['hours_gap']:g} h.")
+    for d, v in (f.get("dimensions") or {}).items():
+        if v["score"] <= 1:
+            out.append(f"Weak founder fit on {d} ({v['score']}/4).")
+    if scan:
+        if scan["n_direct"]:
+            names = [r["name"] for r in scan["matrix"]["rows"] if r["category"] == "direct"]
+            out.append(f"{scan['n_direct']} direct competitor(s) already serve this pain: {', '.join(names)}.")
+        if scan["coverage"] == "insufficient_coverage":
+            out.append("Competitor search coverage was insufficient (too few queries or sources); "
+                       "competitors may be missing.")
+        if "web" not in scan.get("sources", []):
+            out.append("No web search results were read; only app stores were checked for competitors.")
+    else:
+        out.append("No competitor scan for this pain yet.")
+    return out
+
+
+def _date(e: dict) -> str:
+    return e.get("post_date") or "date unknown"
+
+
 def build_report(db: Database, path: str = "outputs/report.md") -> str:
     t = traceability(db)
-    L = ["# Startup Validator report (M1-M5)", ""]
+    idea = latest_idea(db)
+    L = ["# Startup Validator report (M1-M5)", "",
+         f"Generated {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')}"
+         + (f" for idea version {idea['version']}." if idea else "; no idea recorded."), ""]
+    L += ["## Idea (M1)", ""]
+    if idea:
+        for k in ("target_customer", "problem", "solution"):
+            L.append(f"- {k.replace('_', ' ').capitalize()}: {idea.get(k) or 'unknown'}")
+        chk = db.get_json("meta", "key", "idea_check") or {}
+        if chk.get("idea_version") == idea["version"]:
+            L += ["", f"**Evidence check: `{chk['verdict']}`.** {VERDICT_TEXT.get(chk['verdict'], '')}"]
+            L += ["", f"{len(chk.get('matched_cluster_ids', []))} cluster(s) state the idea's problem, "
+                      f"{chk.get('matched_authors', 0)} independent author(s) in total "
+                      f"(judged by {chk.get('method', 'embedding')} among {chk.get('candidates', '?')} candidates)."]
+            if chk.get("nearest"):
+                L += ["", "| cluster | relation | evidence score (rank) | authors | flags | pain | why |",
+                      "|---|---|---|---|---|---|---|"]
+                for m in chk["nearest"]:
+                    L.append(f"| {m['cluster_id']} | {m.get('relation', '-')} | {m['evidence_score']} (#{m['evidence_rank']}) | "
+                             f"{m['n_authors']} | {', '.join(m['flags']) or '-'} | {_cell(m['canonical_pain'])} | "
+                             f"{_cell(m.get('reason', ''))} |")
+        else:
+            L += ["", "_Evidence check not run for this idea version (run `idea-check` after `score`)._"]
+    else:
+        L.append("_No idea recorded. Run `python run.py idea --text \"...\"`._")
+    L.append("")
     try:
         prof, _ = load_profile(db)
         L += ["## Founder profile (M1)", "", "```", prof["profile_text"], "```",
@@ -57,7 +148,12 @@ def build_report(db: Database, path: str = "outputs/report.md") -> str:
           f"- M3 annotations downgraded (evidence phrase not in quote): {t['m3_downgraded_annotations']}",
           f"- M4 fit scores reset (no citation in profile): {t['m4_citation_resets']}",
           f"- M5 prices not verifiable: {t['m5_prices_unverified']}; not published: {t['m5_prices_not_published']}",
+          f"- Duplicate posts skipped (same text): {t['duplicates_skipped']}",
           f"- Outputs that failed the schema twice (manual review): {t['structure_errors']}", ""]
+    if t["collection_failures"]:
+        L += ["**Collection gaps** (these sources failed, so the sample does not cover them):", ""]
+        L += [f"- {x['source']} `{_cell(x['target'])}`: {_cell(x['error'])}" for x in t["collection_failures"]]
+        L.append("")
 
     sens = db.get_json("meta", "key", "m3_sensitivity")
     if sens and sens.get("mean_jaccard") is not None:
@@ -67,11 +163,18 @@ def build_report(db: Database, path: str = "outputs/report.md") -> str:
 
     for f in load_fits(db, selected_only=True):
         sc = db.get_json("scores", "cluster_id", f["cluster_id"]) or {}
-        L += [f"## #{f['rank']} {f['canonical_pain']}", "",
+        idea_tag = " (matches your idea)" if f.get("matches_idea") else ""
+        pb = sc.get("payment_breakdown") or {}
+        share = (f"{sc['n_authors']} of {sc['total_authors']} authors in the sample ({sc['author_share']:.1%})"
+                 if sc.get("total_authors") else f"{sc.get('n_authors')} authors")
+        L += [f"## #{f['rank']} {f['canonical_pain']}{idea_tag}", "",
               f"- Combined **{f['combined']}** = evidence **{f['evidence_score']}** x fit **{f['fit_score']}** "
               f"(evidence rank {f['evidence_rank']}, top-5 stability {sc.get('top_k_stability', 0):.0%})",
-              f"- Authors {sc.get('n_authors')} / items {sc.get('n_items')} / platforms {sc.get('n_platforms')}; "
+              f"- Frequency: {share}; items {sc.get('n_items')}; platforms {sc.get('n_platforms')}; "
               f"flags: {', '.join(f['flags']) or 'none'}",
+              (f"- Payment evidence (authors): already paying {pb.get('already_paying', 0)}, "
+               f"say they would pay {pb.get('stated_wtp', 0)}, indirect (workaround / switching) "
+               f"{pb.get('indirect', 0)}, no payment evidence {pb.get('none', 0)}") if pb else "- Payment evidence: n/a",
               "- Scores: " + ", ".join(f"{k} {v:.2f}" for k, v in sc.get("scores", {}).items()),
               "", "**Founder fit (M4)**", ""]
         mvp = f.get("mvp_proposal") or {}
@@ -90,7 +193,7 @@ def build_report(db: Database, path: str = "outputs/report.md") -> str:
             L.append(f"- adjusted: {r}")
         L += ["", "**Evidence (M2/M3)**", ""]
         for e in sc.get("evidence", [])[:8]:
-            L.append(f"- [{e['item_id']}] \"{_cell(e['quote'])}\" ({e['platform']}, emotion {e['emotion_intensity']}/5, "
+            L.append(f"- [{e['item_id']}] \"{_cell(e['quote'])}\" ({e['platform']}, {_date(e)}, emotion {e['emotion_intensity']}/5, "
                      f"payment: {e['payment_signal']}) [source]({e['source_url']})")
         scan, comps = load_scan(db, f["cluster_id"])
         if scan:
@@ -117,6 +220,10 @@ def build_report(db: Database, path: str = "outputs/report.md") -> str:
                 L.append(f"- {g['gap']} ({g['competitor']}): \"{_cell(g['quote'])}\" [source]({g['source_url']})")
             if scan["coverage"] == "none_found_after_adequate_search":
                 L.append("- Note: no competitor found after the search; this is not proof of an open market.")
+            L += ["", f"Searched: {', '.join(scan['queries'])} ({', '.join(scan['sources']) or 'no source'}). "
+                      "Gaps are complaints about competitors, still to be validated with target users."]
+        L += ["", "**Counter-evidence and gaps**", ""]
+        L += [f"- {x}" for x in counter_evidence(f, sc, scan)] or ["- none derived from the stored data"]
         L.append("")
     Path(path).parent.mkdir(parents=True, exist_ok=True)
     Path(path).write_text("\n".join(L), encoding="utf-8")

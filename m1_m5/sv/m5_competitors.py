@@ -352,7 +352,10 @@ def competitor_matrix(comps: list[dict], groups: list[dict] | None = None, max_f
 
 
 def run_competitors(llm: LLM, db: Database, s: Settings, top: int = 3) -> list[dict]:
-    ideas = [f for f in load_fits(db, selected_only=True)][:top]
+    # The best-ranked cluster that states the founder's own idea first, then the best combined.
+    fits = load_fits(db, selected_only=True)
+    first = [f for f in fits if f.get("matches_idea")][:1]
+    ideas = (first + [f for f in fits if f not in first])[:top]
     if not ideas:
         raise SystemExit("No fit results. Run match first.")
     # Start from a clean slate: cluster ids change between clustering runs, so scans of

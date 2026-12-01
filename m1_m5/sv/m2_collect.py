@@ -43,6 +43,20 @@ class RawPost:
     query: str = ""
 
 
+FAILURES: list[dict] = []   # filled by collectors; written to collect_log by record_run()
+
+
+def _fail(source: str, target: str, err) -> None:
+    log.warning("%s %s failed: %s", source, target, err)
+    FAILURES.append({"source": source, "target": target, "error": str(err)[:300]})
+
+
+def record_run(db: Database, source: str, target: str, n_posts: int, error: str = "") -> None:
+    """One row per source call, so the report can show which sources failed (coverage gap)."""
+    db.execute("INSERT INTO collect_log(run_at, source, target, n_posts, error) VALUES (?,?,?,?,?)",
+               (datetime.now(timezone.utc).isoformat(), source, target, n_posts, error[:300]))
+
+
 def _html_to_text(raw: str) -> str:
     return BeautifulSoup(raw or "", "html.parser").get_text(" ", strip=True)
 
@@ -51,11 +65,16 @@ def _html_to_text(raw: str) -> str:
 def collect_hn(s: Settings, queries: list[str], per_query: int = 50) -> list[RawPost]:
     out = []
     for q in queries:
-        r = requests.get("https://hn.algolia.com/api/v1/search",
-                         params={"query": q, "tags": "(story,comment)", "hitsPerPage": per_query},
-                         timeout=HTTP_TIMEOUT)
-        r.raise_for_status()
-        for h in r.json().get("hits", []):
+        try:
+            r = requests.get("https://hn.algolia.com/api/v1/search",
+                             params={"query": q, "tags": "(story,comment)", "hitsPerPage": per_query},
+                             timeout=HTTP_TIMEOUT)
+            r.raise_for_status()
+            hits = r.json().get("hits", [])
+        except Exception as e:  # noqa: BLE001
+            _fail("hackernews", q, e)
+            continue
+        for h in hits:
             text = _html_to_text(h.get("comment_text") or h.get("story_text") or h.get("title") or "")
             if len(text) < MIN_CHARS:
                 continue
@@ -89,7 +108,7 @@ def collect_reddit(s: Settings, queries: list[str], subreddits: list[str],
                         hash_author(str(p.author) if p.author else None, s.author_salt),
                         None, f"r/{sub}: {q}"))
             except Exception as e:  # private / banned subreddit, rate limit ...
-                log.warning("reddit r/%s %r failed: %s", sub, q, e)
+                _fail("reddit", f"r/{sub}: {q}", e)
     return out
 
 
@@ -104,7 +123,7 @@ def collect_play(s: Settings, app_ids: list[str], per_score: int = 100,
                 res, _ = reviews(app_id, lang="en", country=country, sort=Sort.NEWEST,
                                  count=per_score, filter_score_with=sc)
             except Exception as e:
-                log.warning("play %s score %s failed: %s", app_id, sc, e)
+                _fail("googleplay", f"{app_id} ({sc} star)", e)
                 continue
             for r in res:
                 text = (r.get("content") or "").strip()
@@ -132,7 +151,7 @@ def collect_apple(s: Settings, app_ids: list[str], country: str = "sg", pages: i
                 r.raise_for_status()
                 entries = r.json().get("feed", {}).get("entry", [])
             except Exception as e:
-                log.warning("apple %s page %s failed: %s", app_id, page, e)
+                _fail("appstore", f"{app_id} page {page}", e)
                 break
             if isinstance(entries, dict):
                 entries = [entries]
@@ -185,7 +204,7 @@ def collect_producthunt(s: Settings, topics: list[str], posts_per_topic: int = 1
             if payload.get("errors"):
                 raise RuntimeError(payload["errors"])
         except Exception as e:
-            log.warning("producthunt topic %r failed: %s", topic, e)
+            _fail("producthunt", topic, e)
             continue
         for pe in payload["data"]["posts"]["edges"]:
             post = pe["node"]

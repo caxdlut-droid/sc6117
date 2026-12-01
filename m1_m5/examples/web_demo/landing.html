@@ -1,0 +1,35 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>HallLedger</title>
+<style>
+:root{--bg:#fbfaf7;--fg:#1d1d1f;--muted:#5f6368;--accent:#3d5afe;--card:#fff;--line:#e5e3dc;--warn:#b26a00}
+@media (prefers-color-scheme:dark){:root{--bg:#15161a;--fg:#ececec;--muted:#a0a4ab;--accent:#8c9eff;
+--card:#1e2026;--line:#2e3138;--warn:#ffb74d}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);
+font:16px/1.55 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+a{color:var(--accent)}.tag{font-size:12px;border:1px solid var(--line);border-radius:999px;padding:1px 8px;
+color:var(--muted);white-space:nowrap}.assume{color:var(--warn);border-color:var(--warn)}
+
+.wrap{max-width:920px;margin:0 auto;padding:40px 16px}h1{font-size:clamp(28px,5vw,44px);line-height:1.15;margin:.2em 0}
+.sub{color:var(--muted);font-size:19px}.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+section{margin:36px 0}ul.pts li{margin:10px 0}.src{font-size:13px;color:var(--muted)}
+form{display:grid;gap:10px;max-width:480px}input,textarea,button{font:inherit;padding:10px;border-radius:8px;
+border:1px solid var(--line);background:var(--card);color:var(--fg)}button{background:var(--accent);color:#fff;border:0;cursor:pointer}
+.price{font-size:22px;font-weight:600}</style></head><body><div class="wrap">
+<p class="tag">HallLedger</p>
+<h1>Split hall expenses without daily limits</h1><p class="sub">A free Telegram Mini App for NTU hall groups to track shared rent, utilities and groceries, and see who owes whom.</p>
+<section><h2>The problem</h2><ul class="pts"><li>Free expense splitters now cap how many entries you can add per day, making them unusable for shared living costs. <details class="src"><summary>Sources (2)</summary><ul><li>Core functionality is restricted behind a paid subscription or free-tier limit, making the app unusable without paying. (185 authors) <span class="tag">C001</span></li><li>The free tier limits users to a small number of expense entries per day. (2 authors) <span class="tag">C046</span></li></ul></details></li><li>Users say the free tier runs out of splits almost immediately, forcing payment for basic functionality. <details class="src"><summary>Sources (1)</summary><ul><li>Free tier runs out of splits almost immediately, forcing payment for basic expense-splitting functionality. (1 authors) <span class="tag">C198</span></li></ul></details></li><li>One reviewer noted: &quot;limits of 3-4 a day is a disaster. I wouldn&#x27;t even mind paying if it had better OCR capabilities for receipts.&quot; <details class="src"><summary>Sources (1)</summary><ul><li>"limits of 3-4 a day is a disaster. I wouldn&#x27;t even mind paying if it had better OCR capabilities for receipts." <a href="https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile&amp;reviewId=cbbf29eb-ee54-4701-bfe8-4b82dd65c9ea" target="_blank" rel="noopener">source</a> <span class="tag">googleplay</span></li></ul></details></li><li>Another said: &quot;but now with the daily limit it’s basically unusable. i’d pay if it was a one-time fee, but asking me to subscribe on an app that’s supposed to help me keep track of a portion of my expenses is just dumb irony.&quot; <details class="src"><summary>Sources (1)</summary><ul><li>"but now with the daily limit it’s basically unusable. i’d pay if it was a one-time fee, but asking me to subscribe on an app that’s supposed to help me keep track of a portion of my expenses is just dumb irony." <a href="https://apps.apple.com/sg/app/id458023433?see-all=reviews" target="_blank" rel="noopener">source</a> <span class="tag">appstore</span></li></ul></details></li></ul></section>
+<section><h2>Our approach</h2><p>HallLedger is a free Telegram Mini App ledger for hall groups. Create a group, add members, log expenses with equal or custom splits, and see a clear balance of who owes whom. No daily entry limit and no paywall.</p><div class="grid"><div class="card"><h3>Group expense logging</h3><p>Create a group for your hall unit and add expenses with payer, amount, and split among members.</p></div><div class="card"><h3>Clear balance summary</h3><p>See a plain-language summary of who owes whom, with each balance expandable to the expenses that make it up.</p></div><div class="card"><h3>No daily limits</h3><p>Add as many expenses as you need each day. Core features are free and not restricted.</p></div></div></section>
+<section><h2>Pricing</h2><p class="price">Free during first test. No paywall for core features.</p>
+<p><span class="tag assume">proposed price - assumption, not yet validated</span></p></section>
+<section id="signup"><h2>Sign up</h2>
+<form id="f"><input name="email" type="email" required placeholder="you@example.com">
+<label>Why would you use HallLedger for your hall expenses?<textarea name="reason" rows="3"></textarea></label>
+<label><input type="checkbox" name="would_use" checked> I would use this</label>
+<button>Sign up</button><p id="msg" class="sub"></p></form></section></div>
+<script>
+document.getElementById('f').addEventListener('submit',async e=>{e.preventDefault();const fd=new FormData(e.target);
+const r=await fetch('/api/generations/gen_11271795b913/signups',{method:'POST',headers:{'Content-Type':'application/json'},
+body:JSON.stringify({email:fd.get('email'),reason:fd.get('reason')||'',would_use:!!fd.get('would_use')})});
+document.getElementById('msg').textContent=r.ok?'Thanks - you are on the list.':'Could not save, please try again.';});
+</script></body></html>

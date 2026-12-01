@@ -36,6 +36,7 @@ class ItemSignal:
     payment_signal: str
     source_url: str
     quote: str
+    post_date: str | None = None
 
 
 def _strength(it: ItemSignal) -> tuple[float, int]:
@@ -76,6 +77,22 @@ def payment_score(items: list[ItemSignal]) -> float:
     direct = sum(PAY_WEIGHTS[i.payment_signal] for i in items if i.payment_signal in DIRECT_PAY)
     indirect = sum(PAY_WEIGHTS[i.payment_signal] for i in items if i.payment_signal in INDIRECT_PAY)
     return min(1.0, (direct + min(INDIRECT_CAP, indirect)) / 3.0)
+
+
+def payment_breakdown(items: list[ItemSignal]) -> dict[str, int]:
+    """Plan M3: already paying, stated willingness to pay, indirect signals and no payment
+    evidence are shown separately (counts of independent authors)."""
+    c = {"already_paying": 0, "stated_wtp": 0, "indirect": 0, "none": 0}
+    for i in items:
+        if i.payment_signal == "current_spend":
+            c["already_paying"] += 1
+        elif i.payment_signal == "explicit_wtp":
+            c["stated_wtp"] += 1
+        elif i.payment_signal in INDIRECT_PAY:
+            c["indirect"] += 1
+        else:
+            c["none"] += 1
+    return c
 
 
 def weighted_total(scores: dict[str, float], weights: dict[str, float]) -> float:
@@ -120,7 +137,9 @@ def score_cluster(cluster_id: str, canonical_pain: str, items: list[ItemSignal],
         "evidence_score": round(weighted_total(scores, weights), 2),
         "weights": weights,
         "flags": flags,
+        "payment_breakdown": payment_breakdown(uniq),
         "evidence": [{"item_id": i.item_id, "source_url": i.source_url, "quote": i.quote,
+                      "post_date": (i.post_date or "")[:10] or None,
                       "emotion_intensity": i.emotion_intensity,
                       "payment_signal": i.payment_signal, "platform": i.platform}
                      for i in ordered],

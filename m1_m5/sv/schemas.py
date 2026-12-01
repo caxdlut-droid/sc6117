@@ -46,6 +46,24 @@ class ProfileExtraction(Strict):
     follow_up_questions: list[str]
 
 
+class IdeaExtraction(Strict):
+    """The founder's own idea, as stated. null = not said (kept as unknown)."""
+    target_customer: str | None
+    problem: str | None
+    solution: str | None
+    follow_up_questions: list[str]
+
+
+class IdeaClusterMatch(Strict):
+    cluster_id: str
+    relation: Literal["same_problem", "related", "unrelated"]
+    reason: Str(200)
+
+
+class IdeaMatch(Strict):
+    matches: list[IdeaClusterMatch]
+
+
 # ---------------- M2 Pain-point miner ----------------
 class PainScreen(Strict):
     keep: bool
@@ -147,3 +165,63 @@ class GapItem(Strict):
 
 class GapAnalysis(Strict):
     gaps: list[GapItem]
+
+
+# ---------------- M11 Kill / Pivot advice ----------------
+class EvidencePoint(Strict):
+    text: Str(300)
+    evidence_ids: list[str]          # item ids from the report; checked in code
+
+
+class AdviceOut(Strict):
+    verdict: Literal["continue", "pivot", "drop", "insufficient_evidence"]
+    rationale: Str(600)
+    supporting: list[EvidencePoint]
+    counter_evidence: list[EvidencePoint]
+    pivot_suggestion: Str(300)       # "" unless verdict is pivot
+    next_steps: list[Str(200)]
+
+
+# ---------------- M9 Landing page ----------------
+class Feature(Strict):
+    title: Str(60)
+    description: Str(200)
+
+
+class Pricing(Strict):
+    text: Str(120)                   # proposed price; always shown as an assumption
+    is_assumption: bool
+
+
+class LandingContent(Strict):
+    product_name: Str(60)
+    headline: Str(120)
+    subheadline: Str(240)
+    problem_points: list[EvidencePoint]
+    solution: Str(400)
+    features: list[Feature]
+    pricing: Pricing
+    cta_text: Str(40)
+    signup_question: Str(160)
+
+
+# ---------------- M10 Pitch deck ----------------
+SlideKey = Literal["problem", "solution", "customer", "competition", "founder_fit", "next_steps"]
+
+
+class Bullet(Strict):
+    text: Str(240)
+    evidence_ids: list[str]
+    is_assumption: bool
+
+
+class Slide(Strict):
+    key: SlideKey
+    title: Str(100)
+    bullets: list[Bullet]
+    speaker_note: Str(400)
+
+
+class PitchContent(Strict):
+    title: Str(100)
+    slides: list[Slide]

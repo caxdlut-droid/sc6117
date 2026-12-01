@@ -90,12 +90,18 @@ def run_scoring(db: Database, s: Settings) -> list[dict]:
             it, a = items[iid], ann[iid]
             sigs.append(ItemSignal(iid, it["author_id_hash"], it["platform"], age_months(it["post_date"]),
                                    a["emotion_intensity"], a["payment_signal"], it["source_url"],
-                                   it["extraction"]["quote"]))
+                                   it["extraction"]["quote"], it.get("post_date")))
         if sigs:
             scored.append(score_cluster(c["cluster_id"], c["canonical_pain"], sigs, s.weights,
                                         min_authors=s.min_authors, min_platforms=s.min_platforms,
                                         half_life=s.half_life_months, freq_cap=s.freq_cap,
                                         stale_months=s.stale_months))
+    # Denominator for frequency (plan M3: "frequency within the sample has an explicit
+    # denominator"): independent authors among all annotated accepted items.
+    total_authors = len({(items[i]["author_id_hash"] or f"item:{i}") for i in ann if i in items})
+    for r in scored:
+        r["total_authors"] = total_authors
+        r["author_share"] = round(r["n_authors"] / total_authors, 4) if total_authors else None
     sens = sensitivity({r["cluster_id"]: r["scores"] for r in scored}, s.weights,
                        s.sensitivity_delta, s.top_k)
     for r in scored:

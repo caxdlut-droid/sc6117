@@ -57,6 +57,8 @@ class Settings:
     max_followup_rounds: int = 3           # workflow: follow up 2-3 rounds
     max_questions_per_round: int = 3
 
+    idea_match_min: float = 0.6            # cosine similarity for "this cluster is the idea's problem"
+
     # ---- M2 ----
     cluster_method: str = "agglomerative"  # agglomerative (hierarchical) | hdbscan
     min_cluster_size: int = 2              # hdbscan only
@@ -72,7 +74,7 @@ class Settings:
     min_authors: int = 5
     min_platforms: int = 2
     half_life_months: float = 12.0
-    freq_cap: int = 30
+    freq_cap: int = 100                    # workflow default 30 saturates at 30 authors
     stale_months: float = 24.0
     sensitivity_delta: float = 0.1         # workflow: each weight +/- 0.1
     top_k: int = 5
@@ -90,6 +92,13 @@ class Settings:
     max_web_pages: int = 8
     max_store_apps: int = 4
     fetch_delay: float = 1.0               # seconds between page requests
+
+    # ---- Web API (plan section 3: limit input size and retries) ----
+    max_input_chars: int = 4000
+    max_messages_per_session: int = 40
+    max_validations_per_session: int = 10
+    max_generations_per_asset: int = 5
+    m11_enabled: bool = True               # M11 advice is an experiment; can be switched off
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -110,5 +119,8 @@ class Settings:
             reddit_user_agent=_s("REDDIT_USER_AGENT", "startup-validator/0.1"),
             producthunt_token=_s("PRODUCTHUNT_TOKEN", ""),
             cluster_method=_s("SV_CLUSTER_METHOD", "agglomerative"),
+            m11_enabled=_s("SV_M11_ENABLED", "1").lower() not in {"0", "false", "no", "off"},
             agglo_distance=_f("SV_AGGLO_DISTANCE", 0.25),
+            freq_cap=_i("SV_FREQ_CAP", 100),
+            idea_match_min=_f("SV_IDEA_MATCH_MIN", 0.6),
         )
