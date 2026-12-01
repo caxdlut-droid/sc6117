@@ -51,7 +51,7 @@ def collection_failures(db: Database) -> list[dict]:
 
 
 VERDICT_TEXT = {
-    "supported": "Collected evidence covers this problem (at least one matching cluster without low_evidence).",
+    "supported": "Collected evidence covers this problem (at least one cluster stating it has no low_evidence flag).",
     "weak_evidence": "Matching clusters exist, but all are flagged low_evidence: treat the problem as unproven.",
     "no_matching_evidence": "No cluster in this sample matches the problem. This is a coverage gap of the sample, "
                             "not proof that nobody has the problem: collect with queries closer to the idea.",
@@ -119,13 +119,16 @@ def build_report(db: Database, path: str = "outputs/report.md") -> str:
         chk = db.get_json("meta", "key", "idea_check") or {}
         if chk.get("idea_version") == idea["version"]:
             L += ["", f"**Evidence check: `{chk['verdict']}`.** {VERDICT_TEXT.get(chk['verdict'], '')}"]
+            L += ["", f"{len(chk.get('matched_cluster_ids', []))} cluster(s) state the idea's problem, "
+                      f"{chk.get('matched_authors', 0)} independent author(s) in total "
+                      f"(judged by {chk.get('method', 'embedding')} among {chk.get('candidates', '?')} candidates)."]
             if chk.get("nearest"):
-                L += ["", f"Nearest pain clusters (match if similarity >= {chk['threshold']}):", "",
-                      "| cluster | similarity | evidence score (rank) | authors | flags | pain |",
-                      "|---|---|---|---|---|---|"]
+                L += ["", "| cluster | relation | evidence score (rank) | authors | flags | pain | why |",
+                      "|---|---|---|---|---|---|---|"]
                 for m in chk["nearest"]:
-                    L.append(f"| {m['cluster_id']} | {m['similarity']:.2f} | {m['evidence_score']} (#{m['evidence_rank']}) | "
-                             f"{m['n_authors']} | {', '.join(m['flags']) or '-'} | {_cell(m['canonical_pain'])} |")
+                    L.append(f"| {m['cluster_id']} | {m.get('relation', '-')} | {m['evidence_score']} (#{m['evidence_rank']}) | "
+                             f"{m['n_authors']} | {', '.join(m['flags']) or '-'} | {_cell(m['canonical_pain'])} | "
+                             f"{_cell(m.get('reason', ''))} |")
         else:
             L += ["", "_Evidence check not run for this idea version (run `idea-check` after `score`)._"]
     else:

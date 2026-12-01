@@ -126,7 +126,7 @@ def main() -> None:
                           problem=args.problem, solution=args.solution))
     elif args.cmd == "idea-check":
         from sv.m1_idea import idea_check
-        show(idea_check(emb, db, s))
+        show(idea_check(emb, db, s, llm))
     elif args.cmd == "validate":
         from sv.pipeline import validate
         show(validate(llm, emb, db, s, args.domain, args.top))

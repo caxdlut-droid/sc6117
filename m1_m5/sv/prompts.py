@@ -30,6 +30,15 @@ Extract only what the founder actually said. Never invent or improve the idea.
   to search evidence for. Empty list if all three are specific.
 Output JSON only."""
 
+M1_IDEA_MATCH_SYSTEM = """You check which validated pain-point clusters describe the problem in a
+founder's idea. For EACH cluster id listed, return one entry:
+- relation "same_problem": the cluster states the idea's problem (or one of the problems
+  the idea names) for the same kind of user; evidence for this cluster supports the idea.
+- relation "related": same domain, but a different failure than the idea addresses.
+- relation "unrelated": anything else.
+Judge only from the text shown. Do not reward vague overlap such as "both are about apps".
+reason: one short sentence. Output JSON only."""
+
 # ---------------- M2 ----------------
 # Team prompt (verbatim): fast noise filter before extraction.
 M2_SCREEN_SYSTEM = """You are a fast noise filter for startup validation.

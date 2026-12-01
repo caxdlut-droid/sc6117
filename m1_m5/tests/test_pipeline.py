@@ -88,6 +88,12 @@ class FakeDeepSeek:
             return {"target_customer": "flatmates sharing a flat", "problem": None,
                     "solution": "a web app that splits shared bills",
                     "follow_up_questions": ["What exactly goes wrong today?"]}
+        if system.startswith("You check which validated pain-point clusters"):
+            rows = re.findall(r"^\[(C\d+)\] (.*)$", user.split("CLUSTERS\n", 1)[1], re.M)
+            return {"matches": [{"cluster_id": cid, "reason": "r",
+                                 "relation": "same_problem" if "expense" in pain.lower() else "unrelated"}
+                                for cid, pain in rows] + [{"cluster_id": "C999", "relation": "same_problem",
+                                                            "reason": "invented id"}]}
         if system.startswith("You are a fast noise filter"):
             return {"keep": "Announcing" not in user}
         if system.startswith("You are an evidence extractor"):
@@ -252,8 +258,11 @@ class PipelineTest(unittest.TestCase):
         self.assertEqual(sum(top["payment_breakdown"].values()), 5)
         self.assertEqual(top["evidence"][0]["post_date"], "2026-09-01")
 
-        chk = idea_check(self.emb, self.db, self.s)
-        self.assertEqual(chk["idea_version"], 2)
+        rough = idea_check(self.emb, self.db, self.s)          # no LLM: similarity rule
+        self.assertEqual(rough["method"], "embedding")
+        chk = idea_check(self.emb, self.db, self.s, self.llm)
+        self.assertEqual((chk["idea_version"], chk["method"]), (2, "llm"))
+        self.assertNotIn("C999", chk["matched_cluster_ids"])  # invented id ignored
         self.assertIn(top["cluster_id"], chk["matched_cluster_ids"])
         self.assertEqual(chk["verdict"], "supported")
 

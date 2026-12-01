@@ -5,9 +5,11 @@ problem, solution). Every change creates a new IdeaVersion; earlier versions are
 so a report always says which idea version it checked. Fields the user did not give
 stay null ("unknown"), never filled in by the model.
 
-idea_check() compares the idea's problem statement with the M3 clusters (embedding
-similarity) so the report can say whether the collected evidence supports THIS idea,
-only weakly supports it, or does not cover it at all."""
+idea_check() finds the M3 clusters that state the idea's problem, so the report can say
+whether the collected evidence supports THIS idea, only weakly supports it, or does not
+cover it at all. Candidates = clusters most similar to the problem (embeddings) plus the
+strongest clusters by evidence; an LLM judges each candidate as same_problem / related /
+unrelated (invented ids are ignored); code decides the verdict from the flags."""
 from __future__ import annotations
 
 import json
@@ -17,8 +19,9 @@ from .config import Settings
 from .db import Database
 from .embed import Embedder, cosine_sim
 from .llm import LLM
-from .prompts import M1_IDEA_SYSTEM
-from .schemas import IdeaExtraction
+from .llm import StructureError
+from .prompts import M1_IDEA_MATCH_SYSTEM, M1_IDEA_SYSTEM
+from .schemas import IdeaExtraction, IdeaMatch
 
 IDEA_FIELDS = ("target_customer", "problem", "solution")
 
@@ -60,42 +63,65 @@ def idea_query_text(idea: dict) -> str:
     return " ".join(p for p in parts if p).strip()
 
 
-def idea_check(embedder: Embedder, db: Database, s: Settings, top: int = 5) -> dict:
-    """Which scored clusters match the idea's problem, and what that says about support.
-
-    verdict:
-      supported           a matching cluster has no low_evidence flag
-      weak_evidence       matches exist but all are flagged low_evidence
-      no_matching_evidence nothing above the similarity threshold (the sample does not
-                          cover this problem; not proof that nobody has it)
-      no_idea / no_problem_stated / no_scores  nothing to check yet"""
+def idea_check(embedder: Embedder, db: Database, s: Settings, llm: LLM | None = None,
+               n_similar: int = 15, n_top: int = 10, show: int = 8) -> dict:
+    """verdict:
+      supported            a same_problem cluster has no low_evidence flag
+      weak_evidence        same_problem clusters exist but all are low_evidence
+      no_matching_evidence none judged same_problem (a gap in this sample, not proof that
+                           nobody has the problem)
+      no_idea / no_problem_stated / no_scores   nothing to check yet
+    Without an LLM, similarity >= idea_match_min is used as the match rule (rougher)."""
     idea = latest_idea(db)
     if not idea:
         return {"verdict": "no_idea"}
-    q = idea_query_text(idea)
     if not idea.get("problem"):
         return {"verdict": "no_problem_stated", "idea_version": idea["version"]}
     from .m3_score import load_scores
     scores = load_scores(db)
     if not scores:
         return {"verdict": "no_scores", "idea_version": idea["version"]}
-    pains = [c["canonical_pain"] for c in scores]
-    emb = embedder.embed([q] + pains)
-    sims = cosine_sim(emb[0], emb[1:])[0]
-    ranked = sorted(zip(scores, sims), key=lambda t: -float(t[1]))
-    matches = [{"cluster_id": c["cluster_id"], "canonical_pain": c["canonical_pain"],
-                "similarity": round(float(sim), 4), "evidence_score": c["evidence_score"],
-                "evidence_rank": c["rank"], "n_authors": c["n_authors"], "flags": c["flags"]}
-               for c, sim in ranked[:top]]
-    hits = [m for m in matches if m["similarity"] >= s.idea_match_min]
+    q = idea_query_text(idea)
+    emb = embedder.embed([q] + [c["canonical_pain"] for c in scores])
+    sims = {c["cluster_id"]: float(x) for c, x in zip(scores, cosine_sim(emb[0], emb[1:])[0])}
+    by_sim = sorted(scores, key=lambda c: -sims[c["cluster_id"]])[:n_similar]
+    cands = list({c["cluster_id"]: c for c in by_sim + scores[:n_top]}.values())
+
+    judged, method = {}, "embedding"
+    if llm is not None:
+        listing = "\n".join(f"[{c['cluster_id']}] {c['canonical_pain']}" for c in cands)
+        user = (f"IDEA\nTarget customer: {idea.get('target_customer') or 'unknown'}\n"
+                f"Problem: {idea['problem']}\nSolution: {idea.get('solution') or 'unknown'}\n\n"
+                f"CLUSTERS\n{listing}")
+        try:
+            out = llm.json(IdeaMatch, M1_IDEA_MATCH_SYSTEM, user, purpose="m1_idea_match")
+            ids = {c["cluster_id"] for c in cands}
+            judged = {m.cluster_id: (m.relation, m.reason) for m in out.matches if m.cluster_id in ids}
+            method = "llm"
+        except StructureError:
+            judged = {}
+    if method == "embedding":
+        judged = {c["cluster_id"]: ("same_problem" if sims[c["cluster_id"]] >= s.idea_match_min else "unrelated",
+                                    f"similarity {sims[c['cluster_id']]:.2f}") for c in cands}
+
+    rows = [{"cluster_id": c["cluster_id"], "canonical_pain": c["canonical_pain"],
+             "relation": judged.get(c["cluster_id"], ("unrelated", "not judged"))[0],
+             "reason": judged.get(c["cluster_id"], ("", ""))[1],
+             "similarity": round(sims[c["cluster_id"]], 4), "evidence_score": c["evidence_score"],
+             "evidence_rank": c["rank"], "n_authors": c["n_authors"], "flags": c["flags"]}
+            for c in cands]
+    hits = sorted((r for r in rows if r["relation"] == "same_problem"), key=lambda r: r["evidence_rank"])
+    related = sorted((r for r in rows if r["relation"] == "related"), key=lambda r: r["evidence_rank"])
     if not hits:
         verdict = "no_matching_evidence"
-    elif any("low_evidence" not in m["flags"] for m in hits):
+    elif any("low_evidence" not in r["flags"] for r in hits):
         verdict = "supported"
     else:
         verdict = "weak_evidence"
-    out = {"verdict": verdict, "idea_version": idea["version"], "query": q,
-           "threshold": s.idea_match_min, "matched_cluster_ids": [m["cluster_id"] for m in hits],
-           "nearest": matches}
+    out = {"verdict": verdict, "idea_version": idea["version"], "query": q, "method": method,
+           "threshold": s.idea_match_min, "candidates": len(cands),
+           "matched_cluster_ids": [r["cluster_id"] for r in hits],
+           "matched_authors": sum(r["n_authors"] for r in hits),
+           "nearest": (hits + related)[:show]}
     db.put_json("meta", "key", "idea_check", out)
     return out

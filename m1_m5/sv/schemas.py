@@ -54,6 +54,16 @@ class IdeaExtraction(Strict):
     follow_up_questions: list[str]
 
 
+class IdeaClusterMatch(Strict):
+    cluster_id: str
+    relation: Literal["same_problem", "related", "unrelated"]
+    reason: Str(200)
+
+
+class IdeaMatch(Strict):
+    matches: list[IdeaClusterMatch]
+
+
 # ---------------- M2 Pain-point miner ----------------
 class PainScreen(Strict):
     keep: bool

@@ -71,7 +71,7 @@ def validate(llm: LLM, emb: Embedder, db: Database, s: Settings, domain: str = "
         "extract": lambda: run_extraction(llm, db, s, domain),
         "cluster": lambda: run_clustering(llm, emb, db, s),
         "score": lambda: {**run_annotation(llm, db, s), "clusters_scored": len(run_scoring(db, s))},
-        "idea_check": lambda: {k: v for k, v in idea_check(emb, db, s).items() if k != "nearest"},
+        "idea_check": lambda: {k: v for k, v in idea_check(emb, db, s, llm).items() if k != "nearest"},
         "match": lambda: {"assessed": len(run_fit(llm, emb, db, s))},
         "compete": lambda: {"scanned": [x["cluster_id"] for x in run_competitors(llm, db, s, top)]},
         "report": lambda: {"path": build_report(db)},

@@ -180,7 +180,8 @@ def run_fit(llm: LLM, embedder: Embedder, db: Database, s: Settings,
     db.execute("DELETE FROM fit_results")
     for rank, r in enumerate(results, 1):
         r["rank"] = rank
-        r["selected"] = (rank <= s.fit_output or r.get("matches_idea", False)) and r["status"] == "ok"
+        strong_idea_match = r.get("matches_idea", False) and "low_evidence" not in r["flags"]
+        r["selected"] = (rank <= s.fit_output or strong_idea_match) and r["status"] == "ok"
         db.put_json("fit_results", "cluster_id", r["cluster_id"], r)
     return results
 
