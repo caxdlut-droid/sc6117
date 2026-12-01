@@ -22,8 +22,14 @@ The first run that needs embeddings downloads the BGE model (`BAAI/bge-small-en-
 from Hugging Face. If you cannot download it, set `SV_EMBED_BACKEND=tfidf`.
 
 ## Run
+From the repository root, `uv run --project m1_m5 python main.py <command>` does the same as
+`uv run python run.py <command>` inside `m1_m5/`.
+
 ```bash
 uv run python run.py profile                                   # M1 interview (2–3 follow-up rounds)
+uv run python run.py profile --set budget_sgd=300 "skills=Python, 2 years; React"   # edit (lists use ';')
+uv run python run.py idea --text "NTU hall students ... I want to build ..."         # M1 idea, new version per change
+uv run python run.py idea --problem "..."                       # change one field -> next version
 uv run python run.py collect --queries "split bills" "shared expenses" \
     --hn --subreddits singapore personalfinance --play com.example.app --apple 123456789
 uv run python run.py import --file data/g2_sample.csv --platform g2      # manual samples (optional)
@@ -33,11 +39,23 @@ uv run python run.py cluster                                    # M2-B
 uv run python run.py score                                      # M3-A + M3-B + sensitivity
 uv run python run.py match                                      # M4 (top 3–5 marked *)
 uv run python run.py compete --top 3                            # M5
-uv run python run.py report                                     # outputs/report.md
+uv run python run.py report --json                              # outputs/report.md (+ report.json)
+uv run python run.py validate --domain "shared living expenses"  # extract -> ... -> report in one go
 uv run python run.py stats                                      # funnel, unsupported counts, token usage
 ```
 Everything (LLM answers, embeddings, page snapshots) is cached in `data/sv.db`, so re-runs and demos are free
 and reproducible. Delete the DB to start over.
+
+## Backend use
+`sv/pipeline.py` holds JSON-ready functions for the API: `profile_step`, `edit_profile`, `set_idea`,
+`validate` (runs the stages in order and reports which one failed and why) and `report_json`.
+
+## What the report contains
+Idea (version, customer, problem, solution) and its **evidence check** (`supported`, `weak_evidence`,
+`no_matching_evidence`), founder profile, funnel with duplicates and **collection gaps**, and per selected
+pain: frequency with its denominator (authors in the sample), payment evidence split into already paying /
+would pay / indirect / none, fit, competitors with the search scope, evidence with dates, and
+**counter-evidence and gaps** derived from the stored numbers.
 
 ## DeepSeek specifics
 * DeepSeek uses the OpenAI-compatible API (`base_url=https://api.deepseek.com`, model `deepseek-chat`).
