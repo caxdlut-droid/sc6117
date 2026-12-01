@@ -212,3 +212,68 @@ class UploadApiTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+# ---------------------------------------------------------------- question language
+from sv.i18n import IDEA_PROMPT, QUESTIONS_ZH, detect_lang  # noqa: E402
+
+PLAN_ZH = """宿舍分账 商业计划书
+我关注个人理财和留学生的生活开销。
+我熟悉 Python，做过两个 Flask 网站。
+目标客户：在新加坡合租的中国留学生。
+痛点：每个月对账很麻烦，经常有人忘记转账。
+"""
+
+
+class FakeDeepSeekZh(FakeDeepSeekDoc):
+    def __init__(self):
+        super().__init__()
+        self.zh_notes = 0
+
+    def route(self, system, user):
+        if "Write follow_up_questions in Simplified Chinese." in user:
+            self.zh_notes += 1
+        if system.startswith("You read a founder's business plan") and "宿舍分账" in user:
+            e = {"value": None, "quote": ""}
+            return {"interests": {"values": ["个人理财"], "quote": "我关注个人理财"},
+                    "skills": {"values": ["Python", "Flask"], "quote": "我熟悉 Python，做过两个 Flask 网站"},
+                    "budget_sgd": dict(e), "hours_per_week": dict(e), "network": {"values": [], "quote": ""},
+                    "location": dict(e),
+                    "target_customer": {"value": "在新加坡合租的中国留学生", "quote": "在新加坡合租的中国留学生"},
+                    "problem": {"value": "每月对账麻烦", "quote": "每个月对账很麻烦"}, "solution": dict(e)}
+        if system.startswith("You build a founder profile") and "300 新元" in user:
+            return {"interests": ["个人理财"], "skills": ["Python, 做过两个 Flask 网站"], "budget_sgd": 300,
+                    "hours_per_week": 8, "network": ["留学生微信群"], "location": "新加坡",
+                    "vague_fields": [], "follow_up_questions": []}
+        return super().route(system, user)
+
+
+class LanguageTests(unittest.TestCase):
+    def test_detect_lang(self):
+        self.assertEqual(detect_lang("熟悉 Python，做过两个 Flask 网站，会一点 React。"), "zh")
+        self.assertEqual(detect_lang("About 12 hours per week"), "en")
+        self.assertIsNone(detect_lang("300"))                      # no letters: keep the previous language
+
+    def test_questions_follow_the_plan_and_the_chat_language(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            s = Settings(db_path=str(Path(tmp) / "sv.db"), embed_backend="tfidf")
+            fake = FakeDeepSeekZh()
+            c = TestClient(create_app(s, fake))
+            sid = c.post("/api/sessions").json()["session_id"]
+            out = c.post(f"/api/sessions/{sid}/documents",
+                         files={"file": ("计划书.txt", PLAN_ZH.encode())}).json()
+            self.assertEqual(out["questions"], [QUESTIONS_ZH["budget_sgd"], QUESTIONS_ZH["hours_per_week"],
+                                                QUESTIONS_ZH["network"]])
+            self.assertEqual(c.get(f"/api/sessions/{sid}").json()["lang"], "zh")
+            r = c.post(f"/api/sessions/{sid}/messages",
+                       json={"text": "预算 300 新元，每周 8 小时，我在两个留学生微信群里，人在新加坡。"}).json()
+            self.assertEqual((r["stage"], r["questions"]), ("idea", [IDEA_PROMPT["zh"]]))
+            self.assertGreaterEqual(fake.zh_notes, 1)               # the model is asked for Chinese follow-ups
+            # a number-only answer keeps Chinese
+            c.post(f"/api/sessions/{sid}/messages", json={"text": "300", "about": "idea"})
+            self.assertEqual(c.get(f"/api/sessions/{sid}").json()["lang"], "zh")
+            # an English session gets English questions
+            sid2 = c.post("/api/sessions").json()["session_id"]
+            r = c.post(f"/api/sessions/{sid2}/messages",
+                       json={"text": "About 12 hours per week, S$800 budget, I live in NTU hall."}).json()
+            self.assertTrue(all(not re.search(r"[一-鿿]", q) for q in r["questions"]))

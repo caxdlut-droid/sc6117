@@ -41,6 +41,7 @@ from sv.config import Settings
 from sv.db import Database
 from sv.embed import Embedder
 from sv.llm import LLM, StructureError
+from sv.i18n import IDEA_PROMPT, IDEA_QUESTIONS, detect_lang
 from sv.m1_idea import IDEA_FIELDS, extract_idea
 from sv.m1_profile import FIELDS as PROFILE_FIELDS
 from sv.m1_document import DocumentError, extract_from_document, read_document
@@ -49,11 +50,6 @@ from sv.sessions import WORKSPACE_LOCK, Store
 
 log = logging.getLogger("sv.api")
 HERE = Path(__file__).resolve().parent
-IDEA_PROMPT = ("Now describe your idea: who is the target customer, what problem do they have, "
-               "and what would you build to solve it?")
-IDEA_QUESTIONS = {"target_customer": "Who exactly is the target customer?",
-                  "problem": "What problem do they have today, and how do they deal with it now?",
-                  "solution": "What would you build or offer to solve it?"}
 EVIDENCE_STAGES = ("extract", "cluster")          # shared and slow: only on request or first run
 IDEA_STAGES = ("score", "idea_check", "match", "compete", "report")   # score is cheap (cached) and keeps
                                                                     # the score fields in step with the code
@@ -154,30 +150,31 @@ def create_app(settings: Settings | None = None, llm_client=None) -> FastAPI:
         if len(ses["transcript"]) >= 2 * s.max_messages_per_session:
             raise HTTPException(429, "message limit for this session reached")
         about = body.about if body.about != "auto" else ("idea" if ses["stage"] != "profile" else "profile")
-        q = " / ".join(ses["pending"]) or (OPENING if about == "profile" else IDEA_PROMPT)
+        lang = ses["lang"] = detect_lang(body.text) or ses.get("lang", "en")   # questions follow the user
+        q = " / ".join(ses["pending"]) or (OPENING if about == "profile" else IDEA_PROMPT[lang])
         if about == "profile":
             ses["transcript"] += [f"Q: {q}", f"A: {body.text}"]
             res = llm_call(pipeline.profile_step, llm, [x for x in ses["transcript"] if not x.startswith("EDIT")],
-                           s.max_questions_per_round)
+                           s.max_questions_per_round, lang)
             prof = dict(res["profile"])
             for f, v in (ses.get("doc_profile") or {}).items():   # keep document facts the
                 if prof.get(f) in (None, "", []):                  # re-extraction left empty
                     prof[f] = v
             if ses.get("doc_profile"):        # gaps and questions follow the merged profile
                 res["missing"] = missing_fields(prof)
-                res["questions"] = next_questions(prof, s.max_questions_per_round)
+                res["questions"] = next_questions(prof, s.max_questions_per_round, lang)
             res["profile"] = prof
             ses["profile"], ses["profile_missing"] = prof, res["missing"]
             ses["profile_rounds"] = ses.get("profile_rounds", 0) + 1
             done = not res["questions"] or ses["profile_rounds"] > s.max_followup_rounds
-            ses["pending"] = [IDEA_PROMPT] if done and ses["stage"] == "profile" else (
+            ses["pending"] = [IDEA_PROMPT[lang]] if done and ses["stage"] == "profile" else (
                 [] if done else res["questions"])
             if done and ses["stage"] == "profile":
                 ses["stage"] = "idea"
             out = {"updated": "profile", "profile": res["profile"], "missing": res["missing"]}
         else:
             ses.setdefault("idea_log", []).extend([f"Q: {q}", f"A: {body.text}"])
-            ext = llm_call(extract_idea, llm, "\n".join(ses["idea_log"]))
+            ext = llm_call(extract_idea, llm, "\n".join(ses["idea_log"]), lang)
             prev = store.current_idea(ses) or {f: None for f in IDEA_FIELDS}
             fields = {f: (ext.get(f) or prev.get(f)) for f in IDEA_FIELDS}
             if not ses["idea_versions"] or any(fields[f] != prev.get(f) for f in IDEA_FIELDS):
@@ -205,6 +202,7 @@ def create_app(settings: Settings | None = None, llm_client=None) -> FastAPI:
             code = 415 if "unsupported" in str(e) else 413 if "larger" in str(e) else 422
             raise HTTPException(code, str(e)) from e
         res = llm_call(extract_from_document, llm, file.filename or "document", text)
+        lang = ses["lang"] = detect_lang(text) or ses.get("lang", "en")      # questions follow the plan
         name = file.filename or "document"
         # profile: document values override, provenance kept in the transcript
         p = dict(ses.get("profile") or {f: None for f in PROFILE_FIELDS})
@@ -213,7 +211,7 @@ def create_app(settings: Settings | None = None, llm_client=None) -> FastAPI:
                 ses["transcript"] += [f"Q: {PROFILE_QUESTIONS[f['field']]}",
                                       f"A (from document {name}): {f['quote']}"]
             else:
-                ses.setdefault("idea_log", []).extend([f"Q: {IDEA_QUESTIONS[f['field']]}",
+                ses.setdefault("idea_log", []).extend([f"Q: {IDEA_QUESTIONS['en'][f['field']]}",
                                                        f"A (from document {name}): {f['quote']}"])
         p.update(res["profile"])
         ses["doc_profile"] = {**(ses.get("doc_profile") or {}), **res["profile"]}
@@ -228,9 +226,9 @@ def create_app(settings: Settings | None = None, llm_client=None) -> FastAPI:
         idea = store.current_idea(ses)
         idea_missing = idea["missing"] if idea else list(IDEA_FIELDS)
         if ses["profile_missing"]:
-            ses["stage"], ses["pending"] = "profile", next_questions(p, s.max_questions_per_round)
+            ses["stage"], ses["pending"] = "profile", next_questions(p, s.max_questions_per_round, lang)
         elif idea_missing:
-            ses["stage"], ses["pending"] = "idea", [IDEA_QUESTIONS[f] for f in idea_missing][:s.max_questions_per_round]
+            ses["stage"], ses["pending"] = "idea", [IDEA_QUESTIONS[lang][f] for f in idea_missing][:s.max_questions_per_round]
         else:
             ses["stage"], ses["pending"] = "ready", []
         ses.setdefault("documents", []).append(

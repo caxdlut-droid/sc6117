@@ -20,9 +20,9 @@ from .llm import LLM
 log = logging.getLogger(__name__)
 
 
-def profile_step(llm: LLM, transcript: list[str], limit: int = 3) -> dict:
+def profile_step(llm: LLM, transcript: list[str], limit: int = 3, lang: str = "en") -> dict:
     from .m1_profile import interview_step, missing_fields
-    p, qs = interview_step(llm, transcript, limit)
+    p, qs = interview_step(llm, transcript, limit, lang)
     return {"profile": p, "missing": missing_fields(p), "questions": qs}
 
 
