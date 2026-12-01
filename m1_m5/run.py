@@ -41,6 +41,8 @@ def build_parser() -> argparse.ArgumentParser:
     d.add_argument("--problem", default="")
     d.add_argument("--solution", default="")
     d.add_argument("--list", action="store_true", help="show all idea versions")
+    dc = sub.add_parser("document", help="M1: read a business plan (PDF/DOCX/TXT/MD) into profile and idea")
+    dc.add_argument("--file", required=True)
     sub.add_parser("idea-check", help="M1/M3: does the collected evidence cover the idea's problem?")
 
     c = sub.add_parser("collect", help="M2: pull raw posts from public sources")
@@ -124,6 +126,11 @@ def main() -> None:
         else:
             show(set_idea(db, llm, text=args.text, target_customer=args.customer,
                           problem=args.problem, solution=args.solution))
+    elif args.cmd == "document":
+        from pathlib import Path
+        from sv.pipeline import apply_document
+        f = Path(args.file)
+        show(apply_document(llm, emb, db, f.name, f.read_bytes()))
     elif args.cmd == "idea-check":
         from sv.m1_idea import idea_check
         show(idea_check(emb, db, s, llm))

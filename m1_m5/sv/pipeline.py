@@ -118,3 +118,23 @@ def report_json(db: Database) -> dict:
             "usage": db.query("SELECT purpose, COUNT(*) calls, SUM(cache_hit) cache_hits, "
                               "SUM(prompt_tokens) prompt_tokens, SUM(completion_tokens) completion_tokens "
                               "FROM llm_usage GROUP BY purpose ORDER BY purpose")}
+
+
+def apply_document(llm: LLM, emb: Embedder, db: Database, filename: str, data: bytes) -> dict:
+    """CLI / single-workspace use of a business plan: read it, keep only fields with a
+    verified quote, merge them into the saved profile and create a new idea version."""
+    from .m1_document import extract_from_document, read_document
+    from .m1_profile import FIELDS, load_profile, missing_fields, save_profile
+    res = extract_from_document(llm, filename, read_document(filename, data))
+    try:
+        prof, _ = load_profile(db)
+    except SystemExit:
+        prof = {}
+    p = {f: prof.get(f) for f in FIELDS}
+    p.update(res["profile"])
+    transcript = list(prof.get("transcript") or [])
+    transcript += [f"A (from document {filename}): {f['quote']}" for f in res["found"] if f["field"] in FIELDS]
+    saved = save_profile(db, emb, p, transcript, prof.get("follow_up_rounds", 0))
+    idea = set_idea(db, None, note=f"from document {filename}", **res["idea"]) if res["idea"] else None
+    return {**{k: res[k] for k in ("filename", "chars", "truncated", "found", "dropped")},
+            "profile_missing": missing_fields(saved), "idea": idea}

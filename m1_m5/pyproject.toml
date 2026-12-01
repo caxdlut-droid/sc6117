@@ -19,6 +19,9 @@ dependencies = [
     "ddgs>=9.0",                # web search for M5
     "fastapi>=0.115",           # web API + same-origin page (plan section 3)
     "uvicorn>=0.30",
+    "python-multipart>=0.0.9",  # file uploads (business plan documents)
+    "pypdf>=4.0",               # read PDF business plans
+    "python-docx>=1.1",         # read Word business plans
 ]
 
 [dependency-groups]

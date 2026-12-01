@@ -7,6 +7,7 @@ Endpoints (plan's interface list, plus what the three layers need):
   POST /api/sessions                         start a session (returns the first question)
   GET  /api/sessions/{id}                    session state: profile, idea versions, reports
   POST /api/sessions/{id}/messages           answer -> profile or idea updated, next questions
+  POST /api/sessions/{id}/documents          upload a business plan (PDF / DOCX / TXT / MD)
   PATCH /api/sessions/{id}/profile           edit profile fields directly
   POST /api/sessions/{id}/validate           start validation of the current idea version (task)
   GET  /api/tasks/{id}                       task status, per-stage results, report id
@@ -30,7 +31,7 @@ from typing import Literal
 
 from concurrent.futures import ThreadPoolExecutor
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse
 from pydantic import BaseModel, Field
 
@@ -42,13 +43,17 @@ from sv.embed import Embedder
 from sv.llm import LLM, StructureError
 from sv.m1_idea import IDEA_FIELDS, extract_idea
 from sv.m1_profile import FIELDS as PROFILE_FIELDS
-from sv.m1_profile import OPENING, missing_fields
+from sv.m1_document import DocumentError, extract_from_document, read_document
+from sv.m1_profile import OPENING, QUESTIONS as PROFILE_QUESTIONS, missing_fields, next_questions
 from sv.sessions import WORKSPACE_LOCK, Store
 
 log = logging.getLogger("sv.api")
 HERE = Path(__file__).resolve().parent
 IDEA_PROMPT = ("Now describe your idea: who is the target customer, what problem do they have, "
                "and what would you build to solve it?")
+IDEA_QUESTIONS = {"target_customer": "Who exactly is the target customer?",
+                  "problem": "What problem do they have today, and how do they deal with it now?",
+                  "solution": "What would you build or offer to solve it?"}
 EVIDENCE_STAGES = ("extract", "cluster")          # shared and slow: only on request or first run
 IDEA_STAGES = ("score", "idea_check", "match", "compete", "report")   # score is cheap (cached) and keeps
                                                                     # the score fields in step with the code
@@ -154,7 +159,15 @@ def create_app(settings: Settings | None = None, llm_client=None) -> FastAPI:
             ses["transcript"] += [f"Q: {q}", f"A: {body.text}"]
             res = llm_call(pipeline.profile_step, llm, [x for x in ses["transcript"] if not x.startswith("EDIT")],
                            s.max_questions_per_round)
-            ses["profile"], ses["profile_missing"] = res["profile"], res["missing"]
+            prof = dict(res["profile"])
+            for f, v in (ses.get("doc_profile") or {}).items():   # keep document facts the
+                if prof.get(f) in (None, "", []):                  # re-extraction left empty
+                    prof[f] = v
+            if ses.get("doc_profile"):        # gaps and questions follow the merged profile
+                res["missing"] = missing_fields(prof)
+                res["questions"] = next_questions(prof, s.max_questions_per_round)
+            res["profile"] = prof
+            ses["profile"], ses["profile_missing"] = prof, res["missing"]
             ses["profile_rounds"] = ses.get("profile_rounds", 0) + 1
             done = not res["questions"] or ses["profile_rounds"] > s.max_followup_rounds
             ses["pending"] = [IDEA_PROMPT] if done and ses["stage"] == "profile" else (
@@ -178,6 +191,56 @@ def create_app(settings: Settings | None = None, llm_client=None) -> FastAPI:
             out = {"updated": "idea", "idea": idea}
         store.save_session(ses)
         return {**out, "questions": ses["pending"], "stage": ses["stage"]}
+
+    @app.post("/api/sessions/{sid}/documents")
+    async def upload_document(sid: str, file: UploadFile = File(...)):
+        """Business plan as input. Every field taken from it has a verified quote; the rest
+        is asked in the conversation. Document facts go into the transcripts, so later
+        answers in the chat build on them instead of replacing them."""
+        ses = need(store.get_session(sid), "session")
+        data = await file.read()
+        try:
+            text = read_document(file.filename or "", data)
+        except DocumentError as e:
+            code = 415 if "unsupported" in str(e) else 413 if "larger" in str(e) else 422
+            raise HTTPException(code, str(e)) from e
+        res = llm_call(extract_from_document, llm, file.filename or "document", text)
+        name = file.filename or "document"
+        # profile: document values override, provenance kept in the transcript
+        p = dict(ses.get("profile") or {f: None for f in PROFILE_FIELDS})
+        for f in res["found"]:
+            if f["field"] in PROFILE_FIELDS:
+                ses["transcript"] += [f"Q: {PROFILE_QUESTIONS[f['field']]}",
+                                      f"A (from document {name}): {f['quote']}"]
+            else:
+                ses.setdefault("idea_log", []).extend([f"Q: {IDEA_QUESTIONS[f['field']]}",
+                                                       f"A (from document {name}): {f['quote']}"])
+        p.update(res["profile"])
+        ses["doc_profile"] = {**(ses.get("doc_profile") or {}), **res["profile"]}
+        ses["profile"], ses["profile_missing"] = p, missing_fields(p)
+        # idea: a new version when the document changes anything
+        prev = store.current_idea(ses) or {f: None for f in IDEA_FIELDS}
+        fields = {f: res["idea"].get(f) or prev.get(f) for f in IDEA_FIELDS}
+        if res["idea"] and (not ses["idea_versions"] or any(fields[f] != prev.get(f) for f in IDEA_FIELDS)):
+            ses["idea_versions"].append({**fields, "version": len(ses["idea_versions"]) + 1,
+                                         "missing": [f for f in IDEA_FIELDS if not fields[f]],
+                                         "note": f"from document {name}"})
+        idea = store.current_idea(ses)
+        idea_missing = idea["missing"] if idea else list(IDEA_FIELDS)
+        if ses["profile_missing"]:
+            ses["stage"], ses["pending"] = "profile", next_questions(p, s.max_questions_per_round)
+        elif idea_missing:
+            ses["stage"], ses["pending"] = "idea", [IDEA_QUESTIONS[f] for f in idea_missing][:s.max_questions_per_round]
+        else:
+            ses["stage"], ses["pending"] = "ready", []
+        ses.setdefault("documents", []).append(
+            {"filename": name, "chars": res["chars"], "truncated": res["truncated"],
+             "fields_found": [f["field"] for f in res["found"]], "fields_dropped": [f["field"] for f in res["dropped"]]})
+        store.save_session(ses)
+        return {"document": {k: res[k] for k in ("filename", "chars", "truncated")},
+                "found": res["found"], "dropped": res["dropped"], "profile": p,
+                "profile_missing": ses["profile_missing"], "idea": idea,
+                "questions": ses["pending"], "stage": ses["stage"]}
 
     @app.patch("/api/sessions/{sid}/profile")
     def edit_profile(sid: str, body: ProfileEdit):

@@ -225,3 +225,31 @@ class Slide(Strict):
 class PitchContent(Strict):
     title: Str(100)
     slides: list[Slide]
+
+
+# ---------------- M1 document input (business plan) ----------------
+class DocText(Strict):
+    value: str | None                # null = the document does not say
+    quote: Str(300)                  # verbatim sentence from the document; checked in code
+
+
+class DocList(Strict):
+    values: list[str]
+    quote: Str(300)
+
+
+class DocNumber(Strict):
+    value: float | None
+    quote: Str(300)
+
+
+class DocumentExtraction(Strict):
+    interests: DocList
+    skills: DocList
+    budget_sgd: DocNumber
+    hours_per_week: DocNumber
+    network: DocList
+    location: DocText
+    target_customer: DocText
+    problem: DocText
+    solution: DocText

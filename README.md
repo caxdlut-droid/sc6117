@@ -9,7 +9,7 @@
 
 | 层 | 模块 | 状态 | 代码 |
 |---|---|---|---|
-| 第一层：对话验证 | M1 创始人画像与想法（追问、版本、修改） | ✅ | `sv/m1_profile.py`、`sv/m1_idea.py` |
+| 第一层：对话验证 | M1 创始人画像与想法：对话输入（追问、版本、修改），或上传创业计划书（PDF / Word / TXT / MD，每项附原文出处） | ✅ | `sv/m1_profile.py`、`sv/m1_idea.py`、`sv/m1_document.py` |
 | | M2 痛点挖掘（HN、Reddit、Google Play、App Store、Product Hunt、文件导入；噪声过滤、抽取、引文校验、聚类、合并） | ✅ | `sv/m2_*.py` |
 | | M3 证据评分（频率、情绪、时效、付费；权重敏感性分析） | ✅ | `sv/m3_score.py`、`sv/scoring.py` |
 | | M4 创始人匹配（最精简 MVP、工时估算、0–4 分） | ✅ | `sv/m4_fit.py` |
@@ -19,7 +19,7 @@
 | 第三层：生成成果 | M9 客户落地页（编辑预览、报名入口） | ✅ | `sv/deliverables.py` |
 | | M10 浏览器路演页（6 页，翻页、全屏、查看出处） | ✅ | `sv/deliverables.py` |
 | 接口与前端 | FastAPI 接口（规划第 3 节全部接口）和同源网页 | ✅ | `app.py`、`static/index.html` |
-| 测试 | 57 个离线测试，不需要 key 或网络 | ✅ | `tests/` |
+| 测试 | 62 个离线测试，不需要 key 或网络 | ✅ | `tests/` |
 
 核心原则：**LLM 只做抽取、归类和总结，不凭空生成事实。**
 - 每条痛点都带来源链接和经代码校验的原文引文。
@@ -42,7 +42,7 @@ cp .env.example .env      # 在 .env 里填入 DEEPSEEK_API_KEY
 uv run uvicorn app:create_app --factory --port 8000
 ```
 
-打开 http://localhost:8000 ，按三层流程使用。接口文档在 http://localhost:8000/docs 。
+打开 http://localhost:8000 ，按三层流程使用。第一步可以对话回答，也可以直接上传创业计划书（PDF、Word、TXT、Markdown），缺的信息会再追问。接口文档在 http://localhost:8000/docs 。
 
 只跑测试（不需要 key）：
 
