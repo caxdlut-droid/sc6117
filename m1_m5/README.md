@@ -64,6 +64,7 @@ confirm, or stop → generate the M9 landing page and M10 pitch deck, preview th
 |---|---|
 | `POST /api/sessions`, `GET /api/sessions/{id}` | start a session; session state (profile, idea versions, reports) |
 | `POST /api/sessions/{id}/messages` | an answer → profile or idea updated, next follow-up questions |
+| `POST /api/sessions/{id}/documents` | upload a business plan (PDF / DOCX / TXT / MD, ≤ 5 MB) → profile and idea fields, each with a verified quote; missing fields become follow-up questions |
 | `PATCH /api/sessions/{id}/profile` | edit profile fields (unknown fields rejected) |
 | `POST /api/sessions/{id}/validate`, `GET /api/tasks/{id}` | validate the current idea version on a worker thread; poll status and stages |
 | `GET /api/reports/{id}`, `GET /api/reports/{id}/export` | immutable report snapshot (JSON / Markdown download) |
@@ -75,6 +76,12 @@ confirm, or stop → generate the M9 landing page and M10 pitch deck, preview th
 | `GET /api/usage` | LLM calls and tokens by purpose |
 
 How it works:
+- **Business plan input** (`sv/m1_document.py`): text is read in code (PDF text layer, Word paragraphs
+  and tables, text / Markdown in any common encoding); the LLM fills profile and idea fields and must
+  quote the document for each one; a field whose quote is not in the document is dropped and reported.
+  Document facts are kept when later chat answers re-extract the profile. Scanned PDFs (no text layer),
+  password-protected PDFs and other formats are refused with the reason. CLI:
+  `uv run python run.py document --file plan.pdf`.
 - Sessions keep their own profile, transcripts and idea versions. A validation copies them into the
   workspace under one lock and saves the report as a snapshot with its idea version, so later runs never
   change an earlier report. The evidence base (posts, clusters) is shared; validation re-runs M3 scoring

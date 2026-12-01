@@ -1,0 +1,32 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>
+endobj
+4 0 obj
+<< /Length 930 >>
+stream
+BT /F1 10 Tf 40 800 Td 14 TL (HallSplit - Business Plan \(December 2026\)) ' (1. Team) ' (Lead founder: final-year NTU Computer Science student. I have 2 years of Python and have built three Flask web apps; I know basic React.) ' (I can spend about 10 hours per week on this during the semester.) ' (2. Market and customers) ' (Our target customers are NTU hall residents who share rent, utilities and groceries with flatmates.) ' (Through my hall's Telegram groups I can reach roughly 300 residents, and I am a member of the NTU Fintech Club.) ' (3. Problem) ' (Flatmates argue about who owes whom; popular apps now cap free entries per day, so groups fall back to spreadsheets.) ' (4. Solution) ' (A Telegram Mini App ledger for hall groups with no daily entry limit and a transparent who-owes-whom breakdown.) ' (5. Finances) ' (We have set aside S$500 of personal savings for hosting and a first pilot over three months.) ' ET
+endstream
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000241 00000 n 
+0000001222 00000 n 
+trailer
+<< /Size 6 /Root 1 0 R >>
+startxref
+1292
+%%EOF

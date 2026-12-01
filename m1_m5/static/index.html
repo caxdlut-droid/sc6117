@@ -53,6 +53,9 @@ pre{white-space:pre-wrap;word-break:break-word;font-size:13px}
     <textarea id="text" rows="3" placeholder="Type your answer…"></textarea>
     <div class="row"><button class="primary" id="send">Send</button>
       <button id="newSession">New session</button></div>
+    <div class="row"><label class="muted" for="docFile">Or start from a business plan:</label>
+      <input type="file" id="docFile" accept=".pdf,.docx,.txt,.md" style="max-width:100%">
+      <button id="upload">Upload</button></div>
   </section>
 
   <section class="card">
@@ -154,6 +157,24 @@ $('send').onclick = async () => {
     await refresh();
   } catch (e) { say('Error: ' + e.message, 'q'); }
   busy($('send'), false);
+};
+$('upload').onclick = async () => {
+  const f = $('docFile').files[0]; if (!f) { alert('Choose a PDF, Word, text or Markdown file first.'); return; }
+  say('📄 ' + f.name, 'a'); busy($('upload'), true);
+  const fd = new FormData(); fd.append('file', f);
+  try {
+    const r = await fetch(`/api/sessions/${SID}/documents`, {method: 'POST', body: fd});
+    const d = await r.json(); if (!r.ok) throw new Error(d.detail || r.statusText);
+    const label = x => Array.isArray(x.value) ? x.value.join(', ') : x.value;
+    let m = `Read ${d.document.filename} (${d.document.chars} characters${d.document.truncated ? ', only the first part was used' : ''}).\n`;
+    m += d.found.length ? 'Found:\n' + d.found.map(x => `• ${x.field}: ${label(x)}\n   "${x.quote}"`).join('\n') : 'No profile or idea details could be found.';
+    if (d.dropped.length) m += '\nNot used (the quote is not in the document): ' + d.dropped.map(x => x.field).join(', ');
+    say(m, 'q');
+    d.questions.forEach(q => say(q, 'q'));
+    if (!d.questions.length && d.stage === 'ready') say('Profile and idea recorded from the document. You can validate the idea now.', 'q');
+    $('docFile').value = ''; await refresh();
+  } catch (e) { say('Could not use the file: ' + e.message, 'q'); }
+  busy($('upload'), false);
 };
 $('text').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) $('send').click(); });
 $('newSession').onclick = () => { REPORT = CONF = null; $('reportCard').classList.add('hidden'); $('genCard').classList.add('hidden'); start(); };

@@ -259,3 +259,22 @@ Citations: cite a user quote by its item id (the [item_id] tag) and a pain-level
 (author counts, scores, fit, hours, competitors, prices) by its cluster id (e.g. C001).
 Use only ids that appear in the report.
 Output JSON only."""
+
+# ---------------- M1 document input ----------------
+M1_DOCUMENT_SYSTEM = """You read a founder's business plan (or similar document) and
+fill a founder profile and the founder's idea. Use ONLY what the document states;
+never invent or assume. For every field give the value AND a "quote": one short
+passage copied verbatim from the document that states it. If the document does not
+state a field, use null (or an empty list) and quote "".
+Fields:
+- interests: problem areas or industries the founder cares about.
+- skills: concrete skills of the founder or founding team (e.g. "Python, 2 years").
+- budget_sgd: money available for this venture, converted to SGD only if the
+  document gives the amount in SGD; otherwise null.
+- hours_per_week: hours per week the founder can commit; null if not stated.
+- network: groups, communities, partners or channels the founder can reach.
+- location: where the founder or venture is based.
+- target_customer: who the customer is.
+- problem: the customer's problem, as the document describes it.
+- solution: what the founder plans to build or offer.
+Output JSON only."""
