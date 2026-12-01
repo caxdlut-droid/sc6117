@@ -26,8 +26,10 @@ from .schemas import IdeaExtraction, IdeaMatch
 IDEA_FIELDS = ("target_customer", "problem", "solution")
 
 
-def extract_idea(llm: LLM, text: str) -> dict:
-    out = llm.json(IdeaExtraction, M1_IDEA_SYSTEM, "Founder wrote:\n" + text, purpose="m1_idea")
+def extract_idea(llm: LLM, text: str, lang: str = "en") -> dict:
+    from .i18n import LLM_NOTE
+    out = llm.json(IdeaExtraction, M1_IDEA_SYSTEM, "Founder wrote:\n" + text + LLM_NOTE.get(lang, ""),
+                   purpose="m1_idea")
     return out.model_dump()
 
 

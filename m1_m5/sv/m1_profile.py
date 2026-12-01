@@ -64,9 +64,12 @@ def missing_fields(p: dict) -> list[str]:
     return [f for f in FIELDS if f in miss]
 
 
-def next_questions(p: dict, limit: int = 3) -> list[str]:
-    """Rule-based questions for missing fields first, then the LLM's own follow-ups."""
-    qs = [QUESTIONS[f] for f in missing_fields(p)]
+def next_questions(p: dict, limit: int = 3, lang: str = "en") -> list[str]:
+    """Rule-based questions for missing fields first, then the LLM's own follow-ups.
+    lang 'zh' uses the Chinese templates (sv/i18n.py)."""
+    from .i18n import QUESTIONS_ZH
+    templates = QUESTIONS_ZH if lang == "zh" else QUESTIONS
+    qs = [templates[f] for f in missing_fields(p)]
     if qs:
         qs += [q for q in p.get("follow_up_questions") or [] if q.strip()]
     return list(dict.fromkeys(qs))[:limit]
@@ -86,16 +89,17 @@ def profile_text(p: dict) -> str:
                       f"Location: {fmt(p.get('location'))}"])
 
 
-def extract_profile(llm: LLM, transcript: list[str]) -> dict:
-    out = llm.json(ProfileExtraction, M1_SYSTEM, "Transcript:\n" + "\n".join(transcript),
+def extract_profile(llm: LLM, transcript: list[str], lang: str = "en") -> dict:
+    from .i18n import LLM_NOTE
+    out = llm.json(ProfileExtraction, M1_SYSTEM, "Transcript:\n" + "\n".join(transcript) + LLM_NOTE.get(lang, ""),
                    purpose="m1_profile")
     return out.model_dump()
 
 
-def interview_step(llm: LLM, transcript: list[str], limit: int = 3) -> tuple[dict, list[str]]:
+def interview_step(llm: LLM, transcript: list[str], limit: int = 3, lang: str = "en") -> tuple[dict, list[str]]:
     """One stateless step, convenient for a web API: transcript in -> (profile, questions)."""
-    p = extract_profile(llm, transcript)
-    return p, next_questions(p, limit)
+    p = extract_profile(llm, transcript, lang)
+    return p, next_questions(p, limit, lang)
 
 
 def save_profile(db: Database, embedder: Embedder, p: dict, transcript: list[str], rounds: int) -> dict:
