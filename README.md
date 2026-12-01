@@ -1,0 +1,92 @@
+# SC6117 Group 03 · Startup Validator
+
+帮早期创始人用**真实用户反馈**验证创业想法：先收集公开评论和帖子并做证据评分，再评估创始人是否适合做、扫描竞品，给出继续、转向或放弃的建议，最后生成客户落地页和路演网页。
+
+> 规划和分工见 [`Startup_Validator_Project_Plan.md`](Startup_Validator_Project_Plan.md)。
+> 代码都在 [`m1_m5/`](m1_m5/) 目录里，技术细节见 [`m1_m5/README.md`](m1_m5/README.md)。
+
+## 完成情况
+
+| 层 | 模块 | 状态 | 代码 |
+|---|---|---|---|
+| 第一层：对话验证 | M1 创始人画像与想法（追问、版本、修改） | ✅ | `sv/m1_profile.py`、`sv/m1_idea.py` |
+| | M2 痛点挖掘（HN、Reddit、Google Play、App Store、Product Hunt、文件导入；噪声过滤、抽取、引文校验、聚类、合并） | ✅ | `sv/m2_*.py` |
+| | M3 证据评分（频率、情绪、时效、付费；权重敏感性分析） | ✅ | `sv/m3_score.py`、`sv/scoring.py` |
+| | M4 创始人匹配（最精简 MVP、工时估算、0–4 分） | ✅ | `sv/m4_fit.py` |
+| | M5 竞品扫描（价格须为页面原文、功能矩阵、空白点、相关性过滤） | ✅ | `sv/m5_competitors.py` |
+| 第二层：用户决策 | 报告快照与 Markdown 下载、返回修改、确认想法、停在这里 | ✅ | `app.py`、`sv/sessions.py` |
+| | M11 Kill / Pivot 建议（试验功能，可关闭） | ✅ | `sv/deliverables.py` |
+| 第三层：生成成果 | M9 客户落地页（编辑预览、报名入口） | ✅ | `sv/deliverables.py` |
+| | M10 浏览器路演页（6 页，翻页、全屏、查看出处） | ✅ | `sv/deliverables.py` |
+| 接口与前端 | FastAPI 接口（规划第 3 节全部接口）和同源网页 | ✅ | `app.py`、`static/index.html` |
+| 测试 | 57 个离线测试，不需要 key 或网络 | ✅ | `tests/` |
+
+核心原则：**LLM 只做抽取、归类和总结，不凭空生成事实。**
+- 每条痛点都带来源链接和经代码校验的原文引文。
+- 竞品价格必须是页面原文。
+- 生成的页面里，每条事实都引用证据；价格和没有出处的数字标为"假设"。
+
+## 快速开始
+
+需要安装 Python 3.12 和 [uv](https://docs.astral.sh/uv/)。
+
+```bash
+cd m1_m5
+uv sync
+cp .env.example .env      # 在 .env 里填入 DEEPSEEK_API_KEY
+```
+
+运行网页应用：
+
+```bash
+uv run uvicorn app:create_app --factory --port 8000
+```
+
+打开 http://localhost:8000 ，按三层流程使用。接口文档在 http://localhost:8000/docs 。
+
+只跑测试（不需要 key）：
+
+```bash
+uv run python -m unittest discover -s tests -v
+```
+
+命令行逐步运行（采集 → 抽取 → 聚类 → 评分 → 匹配 → 竞品 → 报告）：见 [`m1_m5/README.md`](m1_m5/README.md) 的 "Run" 一节，或者在仓库根目录运行 `uv run --project m1_m5 python main.py --help`。
+
+第一次运行会下载本地向量模型 BGE（约 70 MB）。所有 LLM 调用都缓存在 `m1_m5/data/sv.db`，重跑不再花钱。
+
+## 示例结果（真实数据）
+
+984 条公开帖子和评论：Hacker News，以及 Splitwise、Tricount、Settle Up 的应用商店评论。模型为 DeepSeek `deepseek-chat`。**创始人画像是演示数据。**
+
+| 文件 | 内容 |
+|---|---|
+| [`m1_m5/examples/web_demo/report.md`](m1_m5/examples/web_demo/report.md) | 通过网页应用生成的完整验证报告 |
+| [`m1_m5/examples/web_demo/landing.html`](m1_m5/examples/web_demo/landing.html) | M9 落地页（下载后用浏览器打开） |
+| [`m1_m5/examples/web_demo/pitch.html`](m1_m5/examples/web_demo/pitch.html) | M10 路演页（方向键翻页，按 f 全屏） |
+| [`m1_m5/examples/web_demo/generated.json`](m1_m5/examples/web_demo/generated.json) | M11 建议和 M9 / M10 的结构化内容 |
+| [`m1_m5/examples/report_ntu_shared_bills_2026-12-01.md`](m1_m5/examples/report_ntu_shared_bills_2026-12-01.md) | 命令行一键验证的报告（1,177 条数据） |
+| [`m1_m5/examples/report_bill_splitting_demo.md`](m1_m5/examples/report_bill_splitting_demo.md) | 早期版本（只有 M1–M5）的报告 |
+
+结论摘要：
+- 最强的痛点是"核心功能被付费订阅或免费版额度限制"，185 位独立作者，覆盖 3 个平台。
+- M11 给出"证据不足"：143 位作者没有付费信号，而方案是一个没有收入模式的免费应用。
+
+## 给队友：交接说明
+
+- **前端（A、B 席）：** `static/index.html` 是一个能用的完整流程，可以作为参考，或直接替换成 Vue。接口清单见 `m1_m5/README.md` 的 "Web app and API" 一节。
+- **后端（C 席）：** 接口在 `app.py`，会话、报告快照、确认记录和生成版本在 `sv/sessions.py`，后端可调用的函数在 `sv/pipeline.py`。
+- **数据（D 席）：** 采集入口是 `run.py collect` 和 `run.py import`（可导入人工整理的 G2 / Trustpilot 样本，或 Amazon、Yelp 数据集）。
+- **评估（E、F 席）：**
+  - `run.py stats` 输出漏斗和 token 用量。
+  - `run.py eval-m2` 计算 P/R/F1，`run.py eval-m3` 计算 Spearman/Kendall 相关性。
+  - 合并判断的审计记录在数据库的 `merge_log` 表里。
+  - 落地页的报名统计见 `GET /api/generations/{id}/signups`。
+
+## 已知限制
+
+- 演示用的创始人画像是编的，正式提交前请换成组员的真实画像，重跑 M4 和 M5。
+- 证据库由所有会话共享，验证按顺序排队执行；会话数据存在 SQLite 中，部署时需要持久化磁盘。
+- 还没有实际部署（Render 步骤见 `m1_m5/README.md`）。前端没有用规划建议的 Vue。
+- M4 匹配分对提示词措辞敏感（约 ±0.06），合并置信度目前不能区分合并与否，只记录、不用于过滤。
+- 云端沙箱里网页搜索不可用，竞品只查了应用商店；本地可以正常使用网页搜索。
+- 请不要把 `.env`（API key）提交到仓库，它已在 `.gitignore` 中。
