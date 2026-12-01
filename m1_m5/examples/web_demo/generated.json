@@ -1,0 +1,392 @@
+{
+  "advice": {
+    "report_id": "rep_38a710ce2681",
+    "verdict": "insufficient_evidence",
+    "rationale": "The pain is real and large (C001: 185 authors, 3 platforms), but the report shows almost no willingness to pay: 143 of 185 authors give no payment signal, and the founder's plan is a free app with no revenue model. The founder can plausibly build it (fit 0.938, 70h vs 80h available, 4/4 skills/budget/channel), but the channel is ~300 students and three direct free competitors already exist. The report cannot yet tell whether NTU hall students specifically will adopt a Telegram Mini App over Splitwise/Splid/tricount, so the decision hinges on cheap demand tests rather than more review mining.",
+    "supporting": [
+      {
+        "text": "Large, multi-platform pain: core functionality paywalled, 185 authors across 3 platforms.",
+        "evidence_ids": [
+          "C001"
+        ]
+      },
+      {
+        "text": "Users explicitly resent the paywall and daily caps, e.g. 'limits of 3-4 a day is a disaster'.",
+        "evidence_ids": [
+          "play_cbbf29eb-ee54-4701-bfe8-4b82dd65c9ea",
+          "C001"
+        ]
+      },
+      {
+        "text": "Founder fit is strong: skills 4/4, budget 4/4, channel 4/4, 70h build vs 80h available.",
+        "evidence_ids": [
+          "C001"
+        ]
+      },
+      {
+        "text": "Balance confusion is a genuine secondary pain worth designing for.",
+        "evidence_ids": [
+          "C024",
+          "play_5d484abf-b765-4dd3-bceb-708cfc91c1fb"
+        ]
+      }
+    ],
+    "counter_evidence": [
+      {
+        "text": "No payment signal from the vast majority: 143 of 185 authors in the top cluster.",
+        "evidence_ids": [
+          "C001"
+        ]
+      },
+      {
+        "text": "Three direct free competitors already serve this pain (Splitwise, Splid, tricount).",
+        "evidence_ids": [
+          "C001"
+        ]
+      },
+      {
+        "text": "The balance-confusion cluster has zero payment signal and is rank-sensitive (top-5 in 0% of weight variants).",
+        "evidence_ids": [
+          "C024"
+        ]
+      },
+      {
+        "text": "Competitor scan was app-store only; no web search results were read, so the market picture is incomplete.",
+        "evidence_ids": [
+          "C001"
+        ]
+      }
+    ],
+    "pivot_suggestion": "",
+    "next_steps": [
+      "Post a one-question poll in the ~300-student NTU hall Telegram groups: 'Do you currently use Splitwise/Splid/tricount for hall expenses, and what stops you?' — measure stated switching intent.",
+      "Build a clickable Telegram Mini App prototype (no backend) and get 10 hall groups to log one real week of expenses; measure weekly active groups.",
+      "Ask 10 hall-group users directly whether they would pay anything (and how much) for no daily limit — a zero-payment result should kill the free-only model.",
+      "Check whether any hall group already uses a shared spreadsheet or chat-based ledger, to size the real switching cost against free incumbents."
+    ],
+    "rule_gate": {
+      "continue_allowed": true,
+      "idea_check": "supported",
+      "reasons": [
+        "C024: no author pays or says they would pay"
+      ]
+    },
+    "adjustments": []
+  },
+  "landing": {
+    "product_name": "HallLedger",
+    "headline": "Split hall expenses without daily limits",
+    "subheadline": "A free Telegram Mini App for NTU hall groups to track shared rent, utilities and groceries, and see who owes whom.",
+    "problem_points": [
+      {
+        "text": "Free expense splitters now cap how many entries you can add per day, making them unusable for shared living costs.",
+        "evidence_ids": [
+          "C001",
+          "C046"
+        ],
+        "unverified": false
+      },
+      {
+        "text": "Users say the free tier runs out of splits almost immediately, forcing payment for basic functionality.",
+        "evidence_ids": [
+          "C198"
+        ],
+        "unverified": false
+      },
+      {
+        "text": "One reviewer noted: \"limits of 3-4 a day is a disaster. I wouldn't even mind paying if it had better OCR capabilities for receipts.\"",
+        "evidence_ids": [
+          "play_cbbf29eb-ee54-4701-bfe8-4b82dd65c9ea"
+        ],
+        "unverified": false
+      },
+      {
+        "text": "Another said: \"but now with the daily limit it’s basically unusable. i’d pay if it was a one-time fee, but asking me to subscribe on an app that’s supposed to help me keep track of a portion of my expenses is just dumb irony.\"",
+        "evidence_ids": [
+          "apple_10899505696"
+        ],
+        "unverified": false
+      }
+    ],
+    "solution": "HallLedger is a free Telegram Mini App ledger for hall groups. Create a group, add members, log expenses with equal or custom splits, and see a clear balance of who owes whom. No daily entry limit and no paywall.",
+    "features": [
+      {
+        "title": "Group expense logging",
+        "description": "Create a group for your hall unit and add expenses with payer, amount, and split among members."
+      },
+      {
+        "title": "Clear balance summary",
+        "description": "See a plain-language summary of who owes whom, with each balance expandable to the expenses that make it up."
+      },
+      {
+        "title": "No daily limits",
+        "description": "Add as many expenses as you need each day. Core features are free and not restricted."
+      }
+    ],
+    "pricing": {
+      "text": "Free during first test. No paywall for core features.",
+      "is_assumption": true
+    },
+    "cta_text": "Sign up",
+    "signup_question": "Why would you use HallLedger for your hall expenses?",
+    "checks": []
+  },
+  "pitch": {
+    "title": "HallSplit — Free Telegram ledger for NTU hall groups",
+    "slides": [
+      {
+        "key": "problem",
+        "title": "Hall groups fight over who owes whom — and free tiers now cap entries",
+        "bullets": [
+          {
+            "text": "185 authors across 3 platforms complain that core splitting is locked behind a paywall or free-tier limit (evidence score 78.05, rank 1).",
+            "evidence_ids": [
+              "C001"
+            ],
+            "is_assumption": false
+          },
+          {
+            "text": "\"limits of 3-4 a day is a disaster. I wouldn't even mind paying if it had better OCR capabilities for receipts.\"",
+            "evidence_ids": [
+              "play_cbbf29eb-ee54-4701-bfe8-4b82dd65c9ea"
+            ],
+            "is_assumption": false
+          },
+          {
+            "text": "\"but now with the daily limit it's basically unusable. i'd pay if it was a one-time fee...\"",
+            "evidence_ids": [
+              "apple_10899505696"
+            ],
+            "is_assumption": false
+          },
+          {
+            "text": "25 authors on 2 platforms report wrong balances and splits, forcing manual recounting.",
+            "evidence_ids": [
+              "C004"
+            ],
+            "is_assumption": false
+          },
+          {
+            "text": "\"After calculating manually, I found the total that this app displayed is wrong!\"",
+            "evidence_ids": [
+              "apple_13811882071"
+            ],
+            "is_assumption": false
+          }
+        ],
+        "speaker_note": "Hall students share rent, utilities and groceries, and the argument is always who owes whom. The biggest pain cluster — 185 authors — is that the tools they use paywall basic expense entry. And a second cluster shows balances are often wrong, so people stop trusting the app entirely."
+      },
+      {
+        "key": "solution",
+        "title": "A free Telegram Mini App ledger with no daily limit",
+        "bullets": [
+          {
+            "text": "Create a group, add members, log expenses with equal or custom splits, and see who owes whom — no paywall, no entry cap.",
+            "evidence_ids": [
+              "C001"
+            ],
+            "is_assumption": false
+          },
+          {
+            "text": "Runs inside Telegram, so hall groups open it from the chat they already use — zero install friction.",
+            "evidence_ids": [
+              "C001"
+            ],
+            "is_assumption": false
+          },
+          {
+            "text": "Every balance is expandable to the expenses behind it, so nobody has to trust an opaque number.",
+            "evidence_ids": [
+              "C024"
+            ],
+            "is_assumption": false
+          },
+          {
+            "text": "\"it would be nice that the suggested balance has the detail of the expenses that conform it\" — that is our core design rule.",
+            "evidence_ids": [
+              "play_5d484abf-b765-4dd3-bceb-708cfc91c1fb"
+            ],
+            "is_assumption": false
+          },
+          {
+            "text": "MVP scope: React frontend + Flask API + SQLite, estimated 70 build hours against 80 available.",
+            "evidence_ids": [
+              "C001"
+            ],
+            "is_assumption": true
+          }
+        ],
+        "speaker_note": "We are not rebuilding Splitwise feature-for-feature. We are shipping the one thing users keep asking for: unlimited free expense entry, inside the chat where hall groups already coordinate. Transparency of balances is the trust feature that competitors keep getting wrong."
+      },
+      {
+        "key": "customer",
+        "title": "NTU hall students who share rent, utilities and groceries",
+        "bullets": [
+          {
+            "text": "Beachhead: NTU hall students splitting rent, utilities and groceries — reachable through hall Telegram groups (~300 students).",
+            "evidence_ids": [
+              "C001"
+            ],
+            "is_assumption": true
+          },
+          {
+            "text": "1 author describes monthly utility collection from roommates as a nightmare, especially when people owe for months.",
+            "evidence_ids": [
+              "C158"
+            ],
+            "is_assumption": false
+          },
+          {
+            "text": "5 authors on 2 platforms say tracking who paid what, and how suggested balances are derived, is confusing.",
+            "evidence_ids": [
+              "C024"
+            ],
+            "is_assumption": false
+          },
+          {
+            "text": "\"awkward to finally settle up and understand who owes what\"",
+            "evidence_ids": [
+              "play_593b46b2-a442-48a9-bbea-1c5d0a43fed5"
+            ],
+            "is_assumption": false
+          },
+          {
+            "text": "Caveat: 143 of 185 authors in the top cluster show no payment signal — we win on free adoption, not subscriptions.",
+            "evidence_ids": [
+              "C001"
+            ],
+            "is_assumption": false
+          }
+        ],
+        "speaker_note": "Our first users are the people I can reach this week: NTU hall groups on Telegram. They split recurring bills every month, so the pain repeats and the habit sticks. We are deliberately not monetising early — the evidence says this audience resists paywalls."
+      },
+      {
+        "key": "competition",
+        "title": "Splitwise, Splid and tricount — and what users hate about them",
+        "bullets": [
+          {
+            "text": "Splitwise (free, in-app purchases $1.48–$119.99), Splid (free, $4.49 in-app) and tricount (0 SGD) all serve this pain directly.",
+            "evidence_ids": [
+              "C001"
+            ],
+            "is_assumption": false
+          },
+          {
+            "text": "Complaint: \"YOU CANNOT PAYWALL BASIC FUNCTIONALITY SUCH AS ADDING EXPENSES!!\"",
+            "evidence_ids": [
+              "C009"
+            ],
+            "is_assumption": false
+          },
+          {
+            "text": "Complaint: \"your jump from free to pro version is very steep... have multiple pricing tier, like lite, basic, eve\"",
+            "evidence_ids": [
+              "C009"
+            ],
+            "is_assumption": false
+          },
+          {
+            "text": "Complaint: \"Now can't even add a single expense without an unskiplable 10s Pro ad.\"",
+            "evidence_ids": [
+              "C009"
+            ],
+            "is_assumption": false
+          },
+          {
+            "text": "Complaint: \"tricounts keep disappearing. app is unusable now.\"",
+            "evidence_ids": [
+              "play_561255ef-6e11-4ee9-a021-fb9a1775f09e"
+            ],
+            "is_assumption": false
+          }
+        ],
+        "speaker_note": "Three incumbents already own this space, so we are not claiming a blue ocean. But their reviews are a roadmap of resentment: paywalled basics, steep upgrades, forced ads and vanishing data. We take the opposite position on every one of those."
+      },
+      {
+        "key": "founder_fit",
+        "title": "Built by someone who lives the problem",
+        "bullets": [
+          {
+            "text": "Fit scores on the top pain: skills 4/4, budget 4/4, time 3/4, channel 4/4 (fit 0.938).",
+            "evidence_ids": [
+              "C001"
+            ],
+            "is_assumption": false
+          },
+          {
+            "text": "Estimated 70 build hours vs 80 available at 10 hrs/week; budget SGD 500 covers hosting and tooling.",
+            "evidence_ids": [
+              "C001"
+            ],
+            "is_assumption": false
+          },
+          {
+            "text": "Python (2 years) and Flask web apps plus basic React map directly onto the Flask API + React Mini App stack.",
+            "evidence_ids": [
+              "C001"
+            ],
+            "is_assumption": false
+          },
+          {
+            "text": "Gaps: Telegram Bot API / Mini App SDK familiarity, Telegram-to-app auth mapping, and settlement-algorithm design and testing.",
+            "evidence_ids": [
+              "C001"
+            ],
+            "is_assumption": false
+          },
+          {
+            "text": "Distribution gap: no user base beyond the ~300-student hall network and the NTU Fintech Club.",
+            "evidence_ids": [
+              "C004"
+            ],
+            "is_assumption": false
+          }
+        ],
+        "speaker_note": "I am a Python and Flask developer with two years of shipping web apps, and I live in the exact hall groups we are targeting. The honest gaps are Telegram Mini App SDK experience and the settlement algorithm — both are small, bounded learning curves I have budgeted time for."
+      },
+      {
+        "key": "next_steps",
+        "title": "Cheapest tests before writing the full app",
+        "bullets": [
+          {
+            "text": "Post a one-question poll in the ~300-student hall Telegram groups: how often do you argue about shared bills?",
+            "evidence_ids": [
+              "C001"
+            ],
+            "is_assumption": true
+          },
+          {
+            "text": "Ship a clickable Telegram Mini App prototype with fake data to 10 hall groups and watch whether they log a second expense.",
+            "evidence_ids": [
+              "C001"
+            ],
+            "is_assumption": true
+          },
+          {
+            "text": "Run a 5-person usability test on the expandable balance breakdown to validate the transparency UX.",
+            "evidence_ids": [
+              "C024"
+            ],
+            "is_assumption": true
+          },
+          {
+            "text": "Timebox a 1-week spike on Telegram Bot API auth and the settlement algorithm to close the two named skill gaps.",
+            "evidence_ids": [
+              "C001"
+            ],
+            "is_assumption": true
+          },
+          {
+            "text": "Success gate: 30% of invited hall groups log 5+ expenses in week one before we build the full ledger.",
+            "evidence_ids": [
+              "C001"
+            ],
+            "is_assumption": true
+          }
+        ],
+        "speaker_note": "Before spending the 70 build hours, we run the cheapest tests: a poll in the hall groups, a fake-data prototype, and a one-week technical spike on the two gaps. The gate is simple — if a third of invited groups log five or more expenses in week one, we build the rest."
+      }
+    ],
+    "checks": []
+  }
+}

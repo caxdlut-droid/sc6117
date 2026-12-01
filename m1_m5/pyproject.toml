@@ -1,7 +1,7 @@
 [project]
 name = "startup-validator-m1-m5"
 version = "0.1.0"
-description = "Startup Validator compulsory modules M1-M5 (DeepSeek API, Python 3.12)"
+description = "Startup Validator: M1-M5 validation, M11 advice, M9 landing page, M10 pitch, web API (DeepSeek, Python 3.12)"
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
 dependencies = [
@@ -17,9 +17,12 @@ dependencies = [
     "praw>=7.7",                # Reddit official API
     "google-play-scraper>=1.2", # Play Store reviews (M2) and listings (M5)
     "ddgs>=9.0",                # web search for M5
+    "fastapi>=0.115",           # web API + same-origin page (plan section 3)
+    "uvicorn>=0.30",
 ]
 
 [dependency-groups]
+dev = ["httpx>=0.27"]                       # FastAPI TestClient in the tests
 trends = ["pytrends>=4.9", "pandas>=2.0"]   # optional Google Trends check (M3 auxiliary data)
 
 [tool.uv]
