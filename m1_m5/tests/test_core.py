@@ -95,7 +95,9 @@ class ScoringTests(unittest.TestCase):
         self.assertAlmostEqual(r["evidence_score"], round(expected, 2), places=1)
         self.assertEqual(r["flags"], [])
         self.assertEqual(set(r), {"cluster_id", "canonical_pain", "n_items", "n_authors", "n_platforms",
-                                  "scores", "evidence_score", "weights", "flags", "evidence"})
+                                  "scores", "evidence_score", "weights", "flags", "payment_breakdown",
+                                  "evidence"})
+        self.assertEqual(r["payment_breakdown"], {"already_paying": 0, "stated_wtp": 5, "indirect": 0, "none": 0})
 
     def test_flags(self):
         weak = score_cluster("C", "p", [sig(1, "a", age=40), sig(2, "b", age=40)])
@@ -409,6 +411,8 @@ class CitationTests(unittest.TestCase):
 
     def test_whole_and_joined_citations(self):
         self.assertTrue(cited_ok(self.BLOCK, "Python, 2 years, built Flask web apps"))
+        self.assertFalse(cited_ok(self.BLOCK, "10"))            # bare number proves nothing
+        self.assertFalse(cited_ok(self.BLOCK, "Python, 10"))    # every joined part must be meaningful
         self.assertTrue(cited_ok(self.BLOCK, "Available build time: 80 hours (hours_per_week * 8 weeks)"))
         self.assertTrue(cited_ok(self.BLOCK, "Hours per week: 10.0; Available build time: 80 hours"))
         self.assertTrue(cited_ok(self.BLOCK, "Hours per week: 10.0, Available build time: 80 hours"))
@@ -492,3 +496,45 @@ class DateTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ExtrasTests(unittest.TestCase):
+    """Idea versions, profile edits, duplicate filter, collection log."""
+
+    def setUp(self):
+        from sv.db import Database
+        self.db = Database(":memory:")
+
+    def test_idea_versions(self):
+        from sv.m1_idea import latest_idea, list_ideas, save_idea
+        a = save_idea(self.db, {"problem": "rent splitting is tedious", "solution": ""})
+        self.assertEqual((a["version"], a["solution"], a["missing"]), (1, None, ["target_customer", "solution"]))
+        b = save_idea(self.db, {"solution": "Telegram bot"})
+        self.assertEqual((b["version"], b["problem"]), (2, "rent splitting is tedious"))
+        self.assertEqual(save_idea(self.db, {"solution": "Telegram bot"})["version"], 2)
+        self.assertEqual(latest_idea(self.db)["version"], 2)
+        self.assertEqual(len(list_ideas(self.db)), 2)
+
+    def test_profile_parse_value(self):
+        from sv.m1_profile import parse_value
+        self.assertEqual(parse_value("budget_sgd", "300"), 300.0)
+        self.assertEqual(parse_value("skills", "Python, 2 years; React"), ["Python, 2 years", "React"])
+        self.assertIsNone(parse_value("location", "unknown"))
+        self.assertEqual(parse_value("network", ""), [])
+
+    def test_duplicate_ids(self):
+        from sv.m2_collect import RawPost, save_posts
+        from sv.m2_extract import duplicate_ids
+        t = "Splitting bills with flatmates is a pain every single month for us."
+        save_posts(self.db, [RawPost("a1", "hn", "u1", t, None, ""),
+                             RawPost("b2", "hn", "u2", "  " + t.upper() + " ", None, ""),
+                             RawPost("c3", "hn", "u3", t + " Different.", None, "")])
+        self.assertEqual(duplicate_ids(self.db), {"b2": "a1"})
+
+    def test_collect_log_in_traceability(self):
+        from sv.m2_collect import record_run
+        from sv.report import traceability
+        record_run(self.db, "reddit", "r/singapore", 0, "credentials missing")
+        record_run(self.db, "hackernews", "split bills", 40, "")
+        fails = traceability(self.db)["collection_failures"]
+        self.assertEqual([(f["source"], f["error"]) for f in fails], [("reddit", "credentials missing")])

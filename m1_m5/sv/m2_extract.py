@@ -6,6 +6,8 @@ Status of each raw post after this step:
   quote_not_in_source  quote is not a substring of the post -> dropped (hard rule)
   structure_error      model output failed the schema twice -> for manual review
   error                API failure (re-run `extract` to retry)
+  duplicate            same text (after normalisation) as an earlier post, e.g. a
+                       cross-post or a review copied to both stores -> not counted twice
   accepted             kept for clustering
 """
 from __future__ import annotations
@@ -20,7 +22,7 @@ from .db import Database
 from .llm import LLM, StructureError
 from .prompts import M2_EXTRACT_SYSTEM, M2_SCREEN_SYSTEM, M2_USER_TEMPLATE
 from .schemas import PainExtraction, PainScreen
-from .textutil import quote_ok
+from .textutil import norm, quote_ok, sha256_tag
 
 log = logging.getLogger(__name__)
 
@@ -79,15 +81,33 @@ def run_extraction(llm: LLM, db: Database, s: Settings, domain: str = "",
     sql = (f"SELECT * FROM raw_posts WHERE item_id NOT IN (SELECT item_id FROM pain_items WHERE {skip}) "
            "ORDER BY item_id")
     todo = db.query(sql + (f" LIMIT {int(limit)}" if limit else ""))
-    log.info("extracting %d posts", len(todo))
+    dups = duplicate_ids(db)
+    results = [{"item_id": p["item_id"], "status": "duplicate", "is_pain_point": 0, "quote_verified": 0,
+                "record": None, "error": f"same text as {dups[p['item_id']]}"}
+               for p in todo if p["item_id"] in dups]
+    todo = [p for p in todo if p["item_id"] not in dups]
+    log.info("extracting %d posts (%d duplicates skipped)", len(todo), len(results))
     with ThreadPoolExecutor(max_workers=s.workers) as ex:
-        results = list(ex.map(lambda p: process_post(llm, s, p, domain), todo))
+        results += list(ex.map(lambda p: process_post(llm, s, p, domain), todo))
     for r in results:
         db.execute("INSERT OR REPLACE INTO pain_items(item_id, status, is_pain_point, quote_verified, "
                    "record, error) VALUES (?,?,?,?,?,?)",
                    (r["item_id"], r["status"], r["is_pain_point"], r["quote_verified"],
                     r["record"], r["error"]))
     return dict(Counter(r["status"] for r in results))
+
+
+def duplicate_ids(db: Database) -> dict[str, str]:
+    """item_id -> item_id of the first post (by id) with the same normalised text."""
+    first: dict[str, str] = {}
+    dups: dict[str, str] = {}
+    for r in db.query("SELECT item_id, post_text FROM raw_posts ORDER BY item_id"):
+        h = sha256_tag(norm(r["post_text"] or ""))
+        if h in first:
+            dups[r["item_id"]] = first[h]
+        else:
+            first[h] = r["item_id"]
+    return dups
 
 
 def accepted_items(db: Database) -> list[dict]:

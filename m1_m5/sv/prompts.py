@@ -21,6 +21,15 @@ Extract only what the founder actually said. Never invent or assume values.
   vague or missing fields. Empty list if the profile is sufficient.
 Output JSON only."""
 
+M1_IDEA_SYSTEM = """You record a founder's startup idea from what they wrote.
+Extract only what the founder actually said. Never invent or improve the idea.
+- target_customer: who has the problem (e.g. "NTU hall students sharing utility bills"); null if not stated.
+- problem: the problem the founder believes these customers have; null if not stated.
+- solution: what the founder plans to build; null if not stated.
+- follow_up_questions: at most 3 short questions for fields that are null or too vague
+  to search evidence for. Empty list if all three are specific.
+Output JSON only."""
+
 # ---------------- M2 ----------------
 # Team prompt (verbatim): fast noise filter before extraction.
 M2_SCREEN_SYSTEM = """You are a fast noise filter for startup validation.

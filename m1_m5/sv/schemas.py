@@ -46,6 +46,14 @@ class ProfileExtraction(Strict):
     follow_up_questions: list[str]
 
 
+class IdeaExtraction(Strict):
+    """The founder's own idea, as stated. null = not said (kept as unknown)."""
+    target_customer: str | None
+    problem: str | None
+    solution: str | None
+    follow_up_questions: list[str]
+
+
 # ---------------- M2 Pain-point miner ----------------
 class PainScreen(Strict):
     keep: bool

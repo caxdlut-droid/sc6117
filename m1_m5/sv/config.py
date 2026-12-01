@@ -57,6 +57,8 @@ class Settings:
     max_followup_rounds: int = 3           # workflow: follow up 2-3 rounds
     max_questions_per_round: int = 3
 
+    idea_match_min: float = 0.6            # cosine similarity for "this cluster is the idea's problem"
+
     # ---- M2 ----
     cluster_method: str = "agglomerative"  # agglomerative (hierarchical) | hdbscan
     min_cluster_size: int = 2              # hdbscan only
@@ -72,7 +74,7 @@ class Settings:
     min_authors: int = 5
     min_platforms: int = 2
     half_life_months: float = 12.0
-    freq_cap: int = 30
+    freq_cap: int = 100                    # workflow default 30 saturates at 30 authors
     stale_months: float = 24.0
     sensitivity_delta: float = 0.1         # workflow: each weight +/- 0.1
     top_k: int = 5
@@ -111,4 +113,6 @@ class Settings:
             producthunt_token=_s("PRODUCTHUNT_TOKEN", ""),
             cluster_method=_s("SV_CLUSTER_METHOD", "agglomerative"),
             agglo_distance=_f("SV_AGGLO_DISTANCE", 0.25),
+            freq_cap=_i("SV_FREQ_CAP", 100),
+            idea_match_min=_f("SV_IDEA_MATCH_MIN", 0.6),
         )

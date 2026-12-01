@@ -1,6 +1,7 @@
 """Command-line entry point for M1-M5 (DeepSeek).
 
-  uv run python run.py profile
+  uv run python run.py profile                       # M1 interview; --set budget_sgd=300 edits it
+  uv run python run.py idea --text "NTU hall students ... I want to build ..."
   uv run python run.py collect --domain "student budgeting" --queries "budgeting app" "split bills" \
         --hn --subreddits personalfinance singapore --play com.example.app --apple 123456789
   uv run python run.py import --file data/g2_sample.csv            # manual / offline samples
@@ -29,6 +30,18 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("profile", help="M1: founder interview with follow-up questions")
     p.add_argument("--text", help="first answer (skip the opening prompt)")
+    p.add_argument("--set", nargs="+", metavar="FIELD=VALUE",
+                   help="edit the saved profile, e.g. budget_sgd=300 skills='Python, 2 years; React' "
+                        "(lists use ';'; 'unknown' clears a field)")
+    p.add_argument("--show", action="store_true", help="print the saved profile")
+
+    d = sub.add_parser("idea", help="M1: record or change the founder's idea (new version each change)")
+    d.add_argument("--text", default="", help="free text; the LLM extracts only what is said")
+    d.add_argument("--customer", default="", help="target customer")
+    d.add_argument("--problem", default="")
+    d.add_argument("--solution", default="")
+    d.add_argument("--list", action="store_true", help="show all idea versions")
+    sub.add_parser("idea-check", help="M1/M3: does the collected evidence cover the idea's problem?")
 
     c = sub.add_parser("collect", help="M2: pull raw posts from public sources")
     c.add_argument("--queries", nargs="+", default=[], help="domain keywords / search queries")
@@ -61,7 +74,12 @@ def build_parser() -> argparse.ArgumentParser:
     k = sub.add_parser("compete", help="M5: competitor scan for the selected ideas")
     k.add_argument("--top", type=int, default=3)
 
-    sub.add_parser("report", help="write outputs/report.md")
+    a = sub.add_parser("validate", help="run extract -> cluster -> score -> idea-check -> match -> compete -> report")
+    a.add_argument("--domain", default="")
+    a.add_argument("--top", type=int, default=3)
+
+    r = sub.add_parser("report", help="write outputs/report.md")
+    r.add_argument("--json", action="store_true", help="also write outputs/report.json")
     sub.add_parser("stats", help="funnel, traceability and token usage")
 
     t = sub.add_parser("trend", help="M3 auxiliary: Google Trends for a short keyword (optional group)")
@@ -85,21 +103,59 @@ def main() -> None:
     show = lambda x: print(json.dumps(x, indent=2, ensure_ascii=False))  # noqa: E731
 
     if args.cmd == "profile":
-        from sv.m1_profile import run_interview
-        show(run_interview(llm, emb, db, s, first_answer=args.text))
+        from sv.m1_profile import FIELDS, load_profile, parse_value, run_interview, update_profile
+        if args.show:
+            show({k: v for k, v in load_profile(db)[0].items() if k != "transcript"})
+        elif args.set:
+            changes = {}
+            for kv in args.set:
+                k, _, v = kv.partition("=")
+                if k not in FIELDS:
+                    raise SystemExit(f"unknown field {k!r}; valid: {', '.join(FIELDS)}")
+                changes[k] = parse_value(k, v)
+            show({k: v for k, v in update_profile(db, emb, changes).items() if k != "transcript"})
+        else:
+            show(run_interview(llm, emb, db, s, first_answer=args.text))
+    elif args.cmd == "idea":
+        from sv.m1_idea import list_ideas
+        from sv.pipeline import set_idea
+        if args.list:
+            show(list_ideas(db))
+        else:
+            show(set_idea(db, llm, text=args.text, target_customer=args.customer,
+                          problem=args.problem, solution=args.solution))
+    elif args.cmd == "idea-check":
+        from sv.m1_idea import idea_check
+        show(idea_check(emb, db, s))
+    elif args.cmd == "validate":
+        from sv.pipeline import validate
+        show(validate(llm, emb, db, s, args.domain, args.top))
     elif args.cmd == "collect":
         from sv import m2_collect as col
-        posts = []
+        jobs = []
         if args.hn:
-            posts += col.collect_hn(s, args.queries, args.per_query)
+            jobs.append(("hackernews", ", ".join(args.queries), lambda: col.collect_hn(s, args.queries, args.per_query)))
         if args.subreddits:
-            posts += col.collect_reddit(s, args.queries, args.subreddits, args.per_query)
+            jobs.append(("reddit", ", ".join(args.subreddits),
+                         lambda: col.collect_reddit(s, args.queries, args.subreddits, args.per_query)))
         if args.play:
-            posts += col.collect_play(s, args.play)
+            jobs.append(("googleplay", ", ".join(args.play), lambda: col.collect_play(s, args.play)))
         if args.apple:
-            posts += col.collect_apple(s, args.apple)
+            jobs.append(("appstore", ", ".join(args.apple), lambda: col.collect_apple(s, args.apple)))
         if args.producthunt:
-            posts += col.collect_producthunt(s, args.producthunt)
+            jobs.append(("producthunt", ", ".join(args.producthunt),
+                         lambda: col.collect_producthunt(s, args.producthunt)))
+        posts = []
+        for source, target, job in jobs:
+            col.FAILURES.clear()
+            try:
+                got = job()
+                err = "; ".join(f"{f['target']}: {f['error']}" for f in col.FAILURES)
+            except Exception as e:  # noqa: BLE001  (missing credentials, network ...)
+                got, err = [], str(e)
+            col.record_run(db, source, target, len(got), err)
+            print(f"{source}: {len(got)} posts" + (f"  [failed: {err[:200]}]" if err else ""))
+            posts += got
         print(f"fetched {len(posts)}, new rows: {col.save_posts(db, posts)}")
     elif args.cmd == "import":
         from sv import m2_collect as col
@@ -132,6 +188,12 @@ def main() -> None:
     elif args.cmd == "report":
         from sv.report import build_report
         print("wrote", build_report(db))
+        if args.json:
+            from pathlib import Path
+            from sv.pipeline import report_json
+            Path("outputs/report.json").write_text(json.dumps(report_json(db), indent=2, ensure_ascii=False),
+                                                   encoding="utf-8")
+            print("wrote outputs/report.json")
     elif args.cmd == "stats":
         from sv.report import traceability
         show(traceability(db))

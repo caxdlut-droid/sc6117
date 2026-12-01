@@ -58,17 +58,25 @@ def available_hours(profile: dict) -> float | None:
     return None if h is None else float(h) * BUILD_WEEKS
 
 
+def _meaningful(x: str) -> bool:
+    """A fragment like '10' or 'a' matches almost any profile, so it cannot prove anything:
+    a citation (or each part of a joined citation) needs >= 4 characters and a letter."""
+    x = x.strip()
+    return len(x) >= 4 and any(ch.isalpha() for ch in x)
+
+
 def cited_ok(profile_block: str, cited: str) -> bool:
     """A citation is accepted if it appears in the profile block as a whole, or if it joins
-    several facts with ';' or ',' and every part appears in the block."""
+    several facts with ';' or ',' and every part appears in the block. Each piece must be
+    meaningful (see _meaningful), so bare numbers or single words do not pass."""
     cited = (cited or "").strip()
     if not cited:
         return False
-    if quote_ok(profile_block, cited):
+    if _meaningful(cited) and quote_ok(profile_block, cited):
         return True
     for sep in (";", ","):
         parts = [x.strip() for x in cited.split(sep) if x.strip()]
-        if len(parts) > 1 and all(quote_ok(profile_block, x) for x in parts):
+        if len(parts) > 1 and all(_meaningful(x) and quote_ok(profile_block, x) for x in parts):
             return True
     return False
 
@@ -144,12 +152,20 @@ def run_fit(llm: LLM, embedder: Embedder, db: Database, s: Settings,
     for c, sim in zip(cands, sims):
         c["profile_similarity"] = round(float(sim), 4)
     shortlist = select_shortlist(cands, s.fit_evidence_top, s.fit_llm_top)
+    # Clusters matching the founder's own idea are always assessed, even outside the top-N.
+    idea = db.get_json("meta", "key", "idea_check") or {}
+    have = {c["cluster_id"] for c in shortlist}
+    for c in scores:
+        if c["cluster_id"] in idea.get("matched_cluster_ids", []) and c["cluster_id"] not in have:
+            c.setdefault("profile_similarity", None)
+            shortlist.append(c)
 
     results = []
     for c in shortlist:
         base = {"cluster_id": c["cluster_id"], "canonical_pain": c["canonical_pain"],
                 "evidence_score": c["evidence_score"], "evidence_rank": c["rank"],
-                "profile_similarity": c["profile_similarity"], "flags": c["flags"],
+                "profile_similarity": c.get("profile_similarity"), "flags": c["flags"],
+                "matches_idea": c["cluster_id"] in idea.get("matched_cluster_ids", []),
                 "missing_profile_fields": profile.get("missing", [])}
         try:
             fit = assess(llm, ptxt, c, pain_context(c, items), available_hours(profile))
@@ -164,7 +180,7 @@ def run_fit(llm: LLM, embedder: Embedder, db: Database, s: Settings,
     db.execute("DELETE FROM fit_results")
     for rank, r in enumerate(results, 1):
         r["rank"] = rank
-        r["selected"] = rank <= s.fit_output and r["status"] == "ok"
+        r["selected"] = (rank <= s.fit_output or r.get("matches_idea", False)) and r["status"] == "ok"
         db.put_json("fit_results", "cluster_id", r["cluster_id"], r)
     return results
 

@@ -129,6 +129,32 @@ def run_interview(llm: LLM, embedder: Embedder, db: Database, s: Settings,
     return data
 
 
+def parse_value(field: str, raw: str):
+    """CLI/API edit value -> stored type. '' or 'unknown' clears the field (kept as unknown)."""
+    raw = (raw or "").strip()
+    if raw.lower() in ("", "unknown", "none", "null"):
+        return [] if field in ("interests", "skills", "network") else None
+    if field in ("budget_sgd", "hours_per_week"):
+        return float(raw)
+    if field in ("interests", "skills", "network"):
+        return [x.strip() for x in raw.split(";") if x.strip()]
+    return raw
+
+
+def update_profile(db: Database, embedder: Embedder, changes: dict) -> dict:
+    """User edits (plan: 'the user can modify the profile'). Unknown field names are rejected;
+    the edit is recorded in the transcript so the profile stays auditable."""
+    data, _ = load_profile(db)
+    bad = [k for k in changes if k not in FIELDS]
+    if bad:
+        raise ValueError(f"unknown profile field(s): {', '.join(bad)}; valid: {', '.join(FIELDS)}")
+    p = {k: data.get(k) for k in FIELDS}
+    p.update(changes)
+    transcript = list(data.get("transcript") or [])
+    transcript += [f"EDIT: {k} = {json.dumps(v, ensure_ascii=False)}" for k, v in changes.items()]
+    return save_profile(db, embedder, p, transcript, data.get("follow_up_rounds", 0))
+
+
 def load_profile(db: Database) -> tuple[dict, np.ndarray]:
     rows = db.query("SELECT data, embedding FROM profile WHERE id=1")
     if not rows:
