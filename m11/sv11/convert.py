@@ -1,0 +1,120 @@
+"""Convert an M1-M5 report snapshot into the case format that the frozen M11 v3 prompt reads.
+
+Input: the report JSON (GET /api/reports/{id} -> "report", or md_report.parse for this trial).
+Output: {"case_id", "idea", "context", "evidence": [{id, type, source, date, text, original, url}]}.
+The url is for the UI only; the prompt renderer does not show it.
+
+Rules:
+  * Evidence ids are the report's own ids (cluster ids, item ids), so every id M11 cites can be
+    traced back to a quote and link in the report. Competitor, gap and caveat rows get derived ids
+    (M5-1, C001-G1, C001-N1).
+  * Evidence types use the vocabulary of the development cases, because rules.features() counts
+    them: Pain point, Willingness to pay, Alternative, Market response, Competitor gap. Report
+    caveats get their own type so they do not change the confidence gates.
+  * Nothing is summarised by an LLM; every text is built from numbers and quotes in the report.
+  * Pains that match the idea come first. Founder fit (M4) is left out on purpose: M11 judges
+    demand and the market from evidence, and the founder's fit is reported separately by M4."""
+from __future__ import annotations
+
+import re
+
+CONVERTER_VERSION = "1.1"
+
+PAY_TYPE = {"explicit_wtp": "Willingness to pay", "current_spend": "Willingness to pay",
+            "workaround": "Alternative", "switching_intent": "Market response"}
+EVIDENCE_BASE = "Startup Validator M2-M3 evidence base"
+PAY_MEANING = {"explicit_wtp": "says they would pay", "current_spend": "already pays for an existing product",
+               "workaround": "uses a workaround", "switching_intent": "says they are switching or looking for an alternative",
+               "none": "no payment signal"}
+
+
+def _competitor_key(name: str) -> str:
+    """'tricount: Split & Settle Bills' and 'tricount' are one product; so are 'Splid' and
+    'Splid – Split group bills'. Key on the name before a ':' or a dash, case-folded."""
+    return re.split(r"\s*[:–—-]\s+", name, maxsplit=1)[0].strip().casefold()
+
+
+_REDUNDANT_CAVEAT = ("direct competitor(s) already serve this pain", "give no payment signal at all")
+
+
+def _cut(text: str, n: int = 300) -> str:
+    text = " ".join((text or "").split())
+    return text if len(text) <= n else text[: n - 1].rstrip() + "…"
+
+
+def _cluster_text(cid: str, pain: str, sc: dict, flags: list[str]) -> str:
+    parts = [f"Cluster {cid}: {pain}"]
+    if sc.get("n_authors") is not None:
+        share = f" of {sc['n_sample']} authors in the sample" if sc.get("n_sample") else " authors"
+        parts.append(f"{sc['n_authors']}{share} describe it"
+                     + (f", on {sc['n_platforms']} platform(s)." if sc.get("n_platforms") else "."))
+    pb = sc.get("payment_breakdown")
+    if pb:
+        parts.append(f"Payment evidence among these authors: {pb.get('already_paying', 0)} already pay, "
+                     f"{pb.get('stated_wtp', 0)} say they would pay, {pb.get('indirect', 0)} show a workaround "
+                     f"or switching intent, {pb.get('none', 0)} give no payment signal.")
+    if flags:
+        parts.append(f"Report flags: {', '.join(flags)}.")
+    return " ".join(parts)
+
+
+def report_to_case(report: dict, case_id: str, *, max_pains: int = 4, quotes_per_pain: int = 4,
+                   gaps_per_pain: int = 2) -> dict:
+    idea = report.get("idea") or {}
+    ic = report.get("idea_check") or {}
+    matched = list(ic.get("matched_cluster_ids") or [])
+    pains = sorted(report.get("pains") or [],
+                   key=lambda p: (p["fit"]["cluster_id"] not in matched, p["fit"].get("evidence_rank") or 10**6))
+    pains = pains[:max_pains]
+    shown = {p["fit"]["cluster_id"] for p in pains}
+    ev: list[dict] = []
+
+    # matched clusters that are not among the selected pains: one summary row each
+    for r in ic.get("nearest") or []:
+        if r["relation"] == "same_problem" and r["cluster_id"] not in shown:
+            ev.append({"id": r["cluster_id"], "type": "Pain point", "source": EVIDENCE_BASE, "date": None,
+                       "text": _cluster_text(r["cluster_id"], r["canonical_pain"], {"n_authors": r["n_authors"]},
+                                             r.get("flags") or []) + " This cluster states the idea's problem."})
+
+    competitors: dict[str, dict] = {}
+    for p in pains:
+        f, sc, scan = p["fit"], p.get("score") or {}, p.get("competitor_scan") or {}
+        cid = f["cluster_id"]
+        relation = "states the idea's problem" if cid in matched else "is a related pain in the same market"
+        ev.append({"id": cid, "type": "Pain point", "source": EVIDENCE_BASE, "date": None,
+                   "text": _cluster_text(cid, f.get("canonical_pain", ""), sc, f.get("flags") or [])
+                   + f" This cluster {relation}."})
+        for e in (sc.get("evidence") or [])[:quotes_per_pain]:
+            sig = e.get("payment_signal") or "none"
+            ev.append({"id": e["item_id"], "type": PAY_TYPE.get(sig, "Pain point"), "source": e.get("platform") or "unknown",
+                       "date": e.get("post_date"),
+                       "text": f"A user post in cluster {cid}. Payment signal: {PAY_MEANING.get(sig, sig)}.",
+                       "original": _cut(e.get("quote", "")), "url": e.get("source_url") or None})
+        for r in (scan.get("matrix") or {}).get("rows") or []:
+            c = competitors.setdefault(_competitor_key(r["name"]), {"row": r, "pains": []})
+            if cid not in c["pains"]:
+                c["pains"].append(cid)
+        for k, g in enumerate((scan.get("gaps") or [])[:gaps_per_pain], 1):
+            ev.append({"id": f"{cid}-G{k}", "type": "Competitor gap", "source": f"{g.get('competitor', 'competitor')} review",
+                       "date": None, "text": f"Unmet need in a 1-2 star competitor review: {g['gap']}",
+                       "original": _cut(g.get("quote", "")), "url": g.get("source_url") or None})
+        # caveats that only restate the competitor rows or the payment counts in the summary are skipped
+        notes = [n for n in p.get("counter_evidence") or [] if not any(x in n for x in _REDUNDANT_CAVEAT)]
+        for k, note in enumerate(notes, 1):
+            ev.append({"id": f"{cid}-N{k}", "type": "Report caveat", "source": "Startup Validator report caveat",
+                       "date": None, "text": f"Counter-evidence computed by the report for {cid}: {note}"})
+
+    for n, c in enumerate(competitors.values(), 1):
+        r = c["row"]
+        ev.append({"id": f"M5-{n}", "type": "Alternative", "source": "M5 competitor scan", "date": None,
+                   "text": f"{r['name']} is a {r.get('category', 'listed')} competitor for {', '.join(c['pains'])}. "
+                           f"Listed price: {r.get('price') or 'not published'}.",
+                   "url": r.get("source_url") or None})
+
+    context = "; ".join(x for x in [
+        f"Target customer: {idea['target_customer']}" if idea.get("target_customer") else "",
+        f"Problem as stated by the founder: {idea['problem']}" if idea.get("problem") else "",
+        f"Evidence check by M1-M5: {ic['verdict']}" if ic.get("verdict") else ""] if x)
+    return {"case_id": case_id, "blind_id": case_id, "split": "m1_m5_trial", "group": "m1_m5_report",
+            "idea": idea.get("solution") or idea.get("problem") or "Idea not stated in the report",
+            "context": context, "evidence": ev}

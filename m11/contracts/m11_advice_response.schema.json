@@ -1,0 +1,438 @@
+{
+  "$defs": {
+    "Agreement": {
+      "additionalProperties": false,
+      "properties": {
+        "runs": {
+          "description": "valid runs that voted",
+          "title": "Runs",
+          "type": "integer"
+        },
+        "majority": {
+          "description": "runs that chose the returned verdict",
+          "title": "Majority",
+          "type": "integer"
+        },
+        "votes": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "title": "Votes",
+          "type": "object"
+        },
+        "has_majority": {
+          "title": "Has Majority",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "runs",
+        "majority",
+        "votes",
+        "has_majority"
+      ],
+      "title": "Agreement",
+      "type": "object"
+    },
+    "EvidenceItem": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "type": {
+          "title": "Type",
+          "type": "string"
+        },
+        "source": {
+          "title": "Source",
+          "type": "string"
+        },
+        "date": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Date"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "original": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Original"
+        },
+        "url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Url"
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "source",
+        "text"
+      ],
+      "title": "EvidenceItem",
+      "type": "object"
+    },
+    "Meta": {
+      "additionalProperties": false,
+      "properties": {
+        "prompt_version": {
+          "title": "Prompt Version",
+          "type": "string"
+        },
+        "converter_version": {
+          "title": "Converter Version",
+          "type": "string"
+        },
+        "model": {
+          "title": "Model",
+          "type": "string"
+        },
+        "temperature": {
+          "title": "Temperature",
+          "type": "number"
+        },
+        "runs_requested": {
+          "title": "Runs Requested",
+          "type": "integer"
+        },
+        "created_at": {
+          "title": "Created At",
+          "type": "string"
+        },
+        "prompt_tokens": {
+          "title": "Prompt Tokens",
+          "type": "integer"
+        },
+        "completion_tokens": {
+          "title": "Completion Tokens",
+          "type": "integer"
+        },
+        "features": {
+          "additionalProperties": true,
+          "title": "Features",
+          "type": "object"
+        }
+      },
+      "required": [
+        "prompt_version",
+        "converter_version",
+        "model",
+        "temperature",
+        "runs_requested",
+        "created_at",
+        "prompt_tokens",
+        "completion_tokens",
+        "features"
+      ],
+      "title": "Meta",
+      "type": "object"
+    },
+    "Point": {
+      "additionalProperties": false,
+      "properties": {
+        "claim": {
+          "title": "Claim",
+          "type": "string"
+        },
+        "evidence_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Evidence Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "claim",
+        "evidence_ids"
+      ],
+      "title": "Point",
+      "type": "object"
+    },
+    "RunOut": {
+      "additionalProperties": false,
+      "properties": {
+        "run": {
+          "title": "Run",
+          "type": "integer"
+        },
+        "verdict": {
+          "anyOf": [
+            {
+              "enum": [
+                "proceed",
+                "pivot",
+                "drop"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Verdict"
+        },
+        "raw_confidence": {
+          "anyOf": [
+            {
+              "enum": [
+                "low",
+                "medium",
+                "high"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Raw Confidence"
+        },
+        "confidence": {
+          "anyOf": [
+            {
+              "enum": [
+                "low",
+                "medium",
+                "high"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Confidence"
+        },
+        "valid": {
+          "title": "Valid",
+          "type": "boolean"
+        },
+        "retried": {
+          "title": "Retried",
+          "type": "boolean"
+        },
+        "errors": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Errors",
+          "type": "array"
+        },
+        "fabricated_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Fabricated Ids",
+          "type": "array"
+        },
+        "gate_notes": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Gate Notes",
+          "type": "array"
+        },
+        "prompt_tokens": {
+          "title": "Prompt Tokens",
+          "type": "integer"
+        },
+        "completion_tokens": {
+          "title": "Completion Tokens",
+          "type": "integer"
+        },
+        "cache_hit": {
+          "title": "Cache Hit",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "run",
+        "verdict",
+        "raw_confidence",
+        "confidence",
+        "valid",
+        "retried",
+        "errors",
+        "fabricated_ids",
+        "gate_notes",
+        "prompt_tokens",
+        "completion_tokens",
+        "cache_hit"
+      ],
+      "title": "RunOut",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "advice_id": {
+      "title": "Advice Id",
+      "type": "string"
+    },
+    "report_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Report Id"
+    },
+    "verdict": {
+      "enum": [
+        "proceed",
+        "pivot",
+        "drop"
+      ],
+      "title": "Verdict",
+      "type": "string"
+    },
+    "confidence": {
+      "enum": [
+        "low",
+        "medium",
+        "high"
+      ],
+      "title": "Confidence",
+      "type": "string"
+    },
+    "agreement": {
+      "$ref": "#/$defs/Agreement"
+    },
+    "reasons": {
+      "items": {
+        "$ref": "#/$defs/Point"
+      },
+      "title": "Reasons",
+      "type": "array"
+    },
+    "counter_evidence": {
+      "items": {
+        "$ref": "#/$defs/Point"
+      },
+      "title": "Counter Evidence",
+      "type": "array"
+    },
+    "pivot_target": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Pivot Target"
+    },
+    "pivot_evidence_ids": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Pivot Evidence Ids",
+      "type": "array"
+    },
+    "key_gaps": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Key Gaps",
+      "type": "array"
+    },
+    "next_steps": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Next Steps",
+      "type": "array"
+    },
+    "gate_notes": {
+      "description": "confidence gates (G1-G3) applied to the returned run",
+      "items": {
+        "type": "string"
+      },
+      "title": "Gate Notes",
+      "type": "array"
+    },
+    "service_notes": {
+      "description": "service rules applied after the vote, e.g. confidence capped by disagreement",
+      "items": {
+        "type": "string"
+      },
+      "title": "Service Notes",
+      "type": "array"
+    },
+    "idea": {
+      "title": "Idea",
+      "type": "string"
+    },
+    "evidence": {
+      "description": "the converted input; every cited id is one of these",
+      "items": {
+        "$ref": "#/$defs/EvidenceItem"
+      },
+      "title": "Evidence",
+      "type": "array"
+    },
+    "runs": {
+      "items": {
+        "$ref": "#/$defs/RunOut"
+      },
+      "title": "Runs",
+      "type": "array"
+    },
+    "meta": {
+      "$ref": "#/$defs/Meta"
+    }
+  },
+  "required": [
+    "advice_id",
+    "report_id",
+    "verdict",
+    "confidence",
+    "agreement",
+    "reasons",
+    "counter_evidence",
+    "pivot_target",
+    "pivot_evidence_ids",
+    "key_gaps",
+    "next_steps",
+    "gate_notes",
+    "service_notes",
+    "idea",
+    "evidence",
+    "runs",
+    "meta"
+  ],
+  "title": "AdviceOut",
+  "type": "object"
+}

@@ -1,0 +1,22 @@
+[project]
+name = "startup-validator-m11"
+version = "0.1.0"
+description = "Startup Validator M11: Kill / Pivot advice service (frozen prompt v3, gpt-4.1-mini, Python 3.12)"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "openai>=1.60",             # gpt-4.1-mini with strict JSON-schema output
+    "pydantic>=2.7",
+    "python-dotenv>=1.0",
+    "fastapi>=0.115",           # web API + standalone demo page
+    "uvicorn>=0.30",
+]
+
+[dependency-groups]
+dev = [
+    "httpx>=0.27",
+    "requests>=2.34.2",
+]           # FastAPI TestClient in the tests
+
+[tool.uv]
+package = false
