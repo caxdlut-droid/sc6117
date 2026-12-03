@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import re
 
-CONVERTER_VERSION = "1.1"
+CONVERTER_VERSION = "1.2"
 
 PAY_TYPE = {"explicit_wtp": "Willingness to pay", "current_spend": "Willingness to pay",
             "workaround": "Alternative", "switching_intent": "Market response"}
@@ -32,9 +32,6 @@ def _competitor_key(name: str) -> str:
     """'tricount: Split & Settle Bills' and 'tricount' are one product; so are 'Splid' and
     'Splid – Split group bills'. Key on the name before a ':' or a dash, case-folded."""
     return re.split(r"\s*[:–—-]\s+", name, maxsplit=1)[0].strip().casefold()
-
-
-_REDUNDANT_CAVEAT = ("direct competitor(s) already serve this pain", "give no payment signal at all")
 
 
 def _cut(text: str, n: int = 300) -> str:
@@ -58,8 +55,15 @@ def _cluster_text(cid: str, pain: str, sc: dict, flags: list[str]) -> str:
     return " ".join(parts)
 
 
+# caveats left out by converter 1.1; only used by the ablation (tools/ablation.py)
+REPEATED_CAVEATS = ("direct competitor(s) already serve this pain", "give no payment signal at all")
+
+
 def report_to_case(report: dict, case_id: str, *, max_pains: int = 4, quotes_per_pain: int = 4,
-                   gaps_per_pain: int = 2) -> dict:
+                   gaps_per_pain: int = 2, dedupe_competitors: bool = True,
+                   skip_repeated_caveats: bool = False) -> dict:
+    """The two flags exist only to reproduce earlier converter versions for the ablation:
+    1.0 = dedupe off, skip off; 1.1 = dedupe on, skip on; 1.2 (default) = dedupe on, skip off."""
     idea = report.get("idea") or {}
     ic = report.get("idea_check") or {}
     matched = list(ic.get("matched_cluster_ids") or [])
@@ -91,15 +95,19 @@ def report_to_case(report: dict, case_id: str, *, max_pains: int = 4, quotes_per
                        "text": f"A user post in cluster {cid}. Payment signal: {PAY_MEANING.get(sig, sig)}.",
                        "original": _cut(e.get("quote", "")), "url": e.get("source_url") or None})
         for r in (scan.get("matrix") or {}).get("rows") or []:
-            c = competitors.setdefault(_competitor_key(r["name"]), {"row": r, "pains": []})
-            if cid not in c["pains"]:
+            key = _competitor_key(r["name"]) if dedupe_competitors else r["name"]
+            c = competitors.setdefault(key, {"row": r, "pains": []})
+            if cid not in c["pains"] or not dedupe_competitors:
                 c["pains"].append(cid)
         for k, g in enumerate((scan.get("gaps") or [])[:gaps_per_pain], 1):
             ev.append({"id": f"{cid}-G{k}", "type": "Competitor gap", "source": f"{g.get('competitor', 'competitor')} review",
                        "date": None, "text": f"Unmet need in a 1-2 star competitor review: {g['gap']}",
                        "original": _cut(g.get("quote", "")), "url": g.get("source_url") or None})
-        # caveats that only restate the competitor rows or the payment counts in the summary are skipped
-        notes = [n for n in p.get("counter_evidence") or [] if not any(x in n for x in _REDUNDANT_CAVEAT)]
+        # every caveat M1-M5 computed is kept, including those that repeat the competitor or payment
+        # counts: removing them in converter 1.1 turned a stable drop into a stable proceed on both
+        # example reports (real run, 2026-12-02), so the explicit counter-evidence matters
+        notes = [n for n in p.get("counter_evidence") or []
+                 if not (skip_repeated_caveats and any(x in n for x in REPEATED_CAVEATS))]
         for k, note in enumerate(notes, 1):
             ev.append({"id": f"{cid}-N{k}", "type": "Report caveat", "source": "Startup Validator report caveat",
                        "date": None, "text": f"Counter-evidence computed by the report for {cid}: {note}"})
