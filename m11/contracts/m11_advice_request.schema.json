@@ -1,0 +1,35 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "report": {
+      "additionalProperties": true,
+      "description": "The M1-M5 report snapshot: the 'report' field of GET /api/reports/{id}",
+      "title": "Report",
+      "type": "object"
+    },
+    "report_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "M1-M5 report id, stored with the advice for tracing",
+      "title": "Report Id"
+    },
+    "refresh": {
+      "default": false,
+      "description": "Ignore a saved advice for the same report (LLM answers stay cached)",
+      "title": "Refresh",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "report"
+  ],
+  "title": "AdviceIn",
+  "type": "object"
+}

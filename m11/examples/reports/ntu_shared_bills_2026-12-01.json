@@ -1,0 +1,773 @@
+{
+ "idea": {
+  "target_customer": "Students in NTU halls who share rent, utilities and groceries",
+  "problem": "Splitting shared bills is tedious, and popular apps lock basic features like adding expenses behind a subscription",
+  "solution": "A free Telegram Mini App where a hall group logs shared expenses and sees who owes whom",
+  "version": 1
+ },
+ "idea_check": {
+  "verdict": "supported",
+  "matched_cluster_ids": [
+   "C001",
+   "C010",
+   "C054",
+   "C125"
+  ],
+  "nearest": [
+   {
+    "cluster_id": "C001",
+    "relation": "same_problem",
+    "evidence_score": 77.87,
+    "evidence_rank": 1,
+    "n_authors": 186,
+    "flags": [],
+    "canonical_pain": "The free tier caps the number of expense entries users can add, making basic tracking unusable."
+   },
+   {
+    "cluster_id": "C010",
+    "relation": "same_problem",
+    "evidence_score": 54.82,
+    "evidence_rank": 5,
+    "n_authors": 19,
+    "flags": [],
+    "canonical_pain": "Basic expense entry is gated by forced waits and excessive ads unless users pay for the pro version."
+   },
+   {
+    "cluster_id": "C054",
+    "relation": "same_problem",
+    "evidence_score": 50.33,
+    "evidence_rank": 10,
+    "n_authors": 2,
+    "flags": [
+     "low_evidence",
+     "single_platform"
+    ],
+    "canonical_pain": "The paywall requires every group member to pay before they can participate in splitting expenses."
+   },
+   {
+    "cluster_id": "C125",
+    "relation": "same_problem",
+    "evidence_score": 39.14,
+    "evidence_rank": 38,
+    "n_authors": 1,
+    "flags": [
+     "low_evidence",
+     "single_platform",
+     "no_payment_signal"
+    ],
+    "canonical_pain": "Previously free basic expense-splitting features are now paywalled, with delays and daily limits making the app unusable."
+   },
+   {
+    "cluster_id": "C004",
+    "relation": "related",
+    "evidence_score": 68.25,
+    "evidence_rank": 2,
+    "n_authors": 37,
+    "flags": [],
+    "canonical_pain": "The app miscalculates expense splits and settlement balances, showing incorrect amounts owed or attributing debts to the wrong people."
+   },
+   {
+    "cluster_id": "C008",
+    "relation": "related",
+    "evidence_score": 66.48,
+    "evidence_rank": 3,
+    "n_authors": 32,
+    "flags": [
+     "low_evidence",
+     "single_platform"
+    ],
+    "canonical_pain": "Users cannot export their expense data to Excel/PDF/CSV, whether because the feature is missing after payment or was removed."
+   },
+   {
+    "cluster_id": "C002",
+    "relation": "related",
+    "evidence_score": 62.31,
+    "evidence_rank": 4,
+    "n_authors": 70,
+    "flags": [
+     "low_evidence",
+     "single_platform"
+    ],
+    "canonical_pain": "Saved expense records fail to persist, disappearing or becoming inaccessible after being added."
+   },
+   {
+    "cluster_id": "C003",
+    "relation": "related",
+    "evidence_score": 54.32,
+    "evidence_rank": 6,
+    "n_authors": 21,
+    "flags": [
+     "stale"
+    ],
+    "canonical_pain": "The redesigned interface is more complicated and less intuitive than the previous version, making simple tasks harder to complete."
+   }
+  ]
+ },
+ "pains": [
+  {
+   "fit": {
+    "cluster_id": "C001",
+    "canonical_pain": "The free tier caps the number of expense entries users can add, making basic tracking unusable.",
+    "flags": [],
+    "evidence_score": 77.87,
+    "fit_score": 0.938,
+    "evidence_rank": 1
+   },
+   "score": {
+    "evidence": [
+     {
+      "item_id": "play_211ca61a-9388-4fce-b8ca-2814302fff5a",
+      "quote": "would've paid for pro, but blocking number entries behind a paywall is gross and sleazy",
+      "source_url": "https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile&reviewId=211ca61a-9388-4fce-b8ca-2814302fff5a",
+      "platform": "googleplay",
+      "post_date": "2025-12-15",
+      "payment_signal": "explicit_wtp"
+     },
+     {
+      "item_id": "play_38973e49-4bcf-4634-b8e4-40f8fe00c0e6",
+      "quote": "I already paid for previous \"legacy\" app and I am not happy with this business model, when you scam your former users.",
+      "source_url": "https://play.google.com/store/apps/details?id=cz.destil.settleup&reviewId=38973e49-4bcf-4634-b8e4-40f8fe00c0e6",
+      "platform": "googleplay",
+      "post_date": "2018-10-29",
+      "payment_signal": "current_spend"
+     },
+     {
+      "item_id": "play_cbbf29eb-ee54-4701-bfe8-4b82dd65c9ea",
+      "quote": "limits of 3-4 a day is a disaster. I wouldn't even mind paying if it had better OCR capabilities for receipts.",
+      "source_url": "https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile&reviewId=cbbf29eb-ee54-4701-bfe8-4b82dd65c9ea",
+      "platform": "googleplay",
+      "post_date": "2026-04-08",
+      "payment_signal": "explicit_wtp"
+     },
+     {
+      "item_id": "apple_10899505696",
+      "quote": "but now with the daily limit it’s basically unusable. i’d pay if it was a one-time fee, but asking me to subscribe on an app that’s supposed to help me keep track of a portion of my expenses is just dumb irony.",
+      "source_url": "https://apps.apple.com/sg/app/id458023433?see-all=reviews",
+      "platform": "appstore",
+      "post_date": "2024-02-03",
+      "payment_signal": "explicit_wtp"
+     },
+     {
+      "item_id": "apple_11238717460",
+      "quote": "Functions are not bad, but pricing doesn’t match. A one off payment is more reasonable as opposed to such a high ongoing fee.",
+      "source_url": "https://apps.apple.com/sg/app/id458023433?see-all=reviews",
+      "platform": "appstore",
+      "post_date": "2024-05-06",
+      "payment_signal": "explicit_wtp"
+     },
+     {
+      "item_id": "play_171b0f6b-5248-4070-8737-81a0de5241db",
+      "quote": "This is a nifty app and I want to like it, but it endlessly nags to to subscribe to it. I'd happily pay a small one-time fee, but a monthly subscription for what you can easily replicate in a spreadsheet in 30 seconds?",
+      "source_url": "https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile&reviewId=171b0f6b-5248-4070-8737-81a0de5241db",
+      "platform": "googleplay",
+      "post_date": "2026-10-09",
+      "payment_signal": "explicit_wtp"
+     },
+     {
+      "item_id": "play_570a1bf0-f66a-41d9-b6fa-fd03c4cea969",
+      "quote": "please give me an option to pay once for a lifetime and be done with it. I don't use the app so often to pay a recurring subscription fee.",
+      "source_url": "https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile&reviewId=570a1bf0-f66a-41d9-b6fa-fd03c4cea969",
+      "platform": "googleplay",
+      "post_date": "2026-01-13",
+      "payment_signal": "explicit_wtp"
+     },
+     {
+      "item_id": "play_5c37f811-165a-4992-9bf1-ef1030c7c959",
+      "quote": "4 expenses per day? Common. I'd be ok with a one time payment. But never a subscription.",
+      "source_url": "https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile&reviewId=5c37f811-165a-4992-9bf1-ef1030c7c959",
+      "platform": "googleplay",
+      "post_date": "2026-08-18",
+      "payment_signal": "explicit_wtp"
+     }
+    ],
+    "n_authors": 186,
+    "n_sample": 900,
+    "n_platforms": 3,
+    "payment_breakdown": {
+     "already_paying": 1,
+     "stated_wtp": 12,
+     "indirect": 28,
+     "none": 145
+    }
+   },
+   "competitor_scan": {
+    "matrix": {
+     "rows": [
+      {
+       "name": "Splitwise",
+       "category": "direct",
+       "price": "Free; in-app purchases $1.48 - $119.99 per item",
+       "source_url": "https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile"
+      },
+      {
+       "name": "tricount",
+       "category": "direct",
+       "price": "0 SGD",
+       "source_url": "https://play.google.com/store/apps/details?id=com.tribab.tricount.android"
+      },
+      {
+       "name": "Splid",
+       "category": "direct",
+       "price": "Free; in-app purchases $4.49 per item",
+       "source_url": "https://play.google.com/store/apps/details?id=splid.teamturtle.com.splid"
+      },
+      {
+       "name": "Settle Up – Group Expenses",
+       "category": "direct",
+       "price": "Free; in-app purchases $1.21 - $209.98 per item",
+       "source_url": "https://play.google.com/store/apps/details?id=cz.destil.settleup"
+      }
+     ]
+    },
+    "gaps": [
+     {
+      "gap": "No way to add more than a few expenses per day on the free tier, blocking normal trip tracking.",
+      "competitor": "Splitwise",
+      "quote": "now you can't add more than 4 expenses a day without paying",
+      "source_url": "https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile&reviewId=6438bde3-d353-459e-a435-2554e36beddc"
+     },
+     {
+      "gap": "Free tier daily cap makes the app unusable for vacations or month-end splitting.",
+      "competitor": "Splitwise",
+      "quote": "There is a daily expense cap of 4. that is crazy. what is this app even for??? you can't use it for vacations with friends with that limit.",
+      "source_url": "https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile&reviewId=4cf1f1df-7364-4db7-87f2-6c43ce60a59a"
+     },
+     {
+      "gap": "Core function of adding expenses is paywalled, so the free version cannot do its main job.",
+      "competitor": "Splitwise",
+      "quote": "YOU CANNOT PAYWALL BASIC FUNCTIONALITY SUCH AS ADDING EXPENSES!!",
+      "source_url": "https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile&reviewId=bfb20b3e-ed5e-4b10-80f9-68a74340603e"
+     },
+     {
+      "gap": "Unskippable 10-second ad before each expense entry adds friction to basic tracking.",
+      "competitor": "Splitwise",
+      "quote": "Now can't even add a single expense without an unskiplable 10s Pro ad.",
+      "source_url": "https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile&reviewId=7bb9221e-3c3b-40e5-90f2-c2d3b755a5d0"
+     },
+     {
+      "gap": "Daily entry limit is too low for real trips, forcing users back to pen and paper.",
+      "competitor": "Splitwise",
+      "quote": "I am on a trip and I can only put in 3 transactions???? I might as well calculate on a pen and paper",
+      "source_url": "https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile&reviewId=22d79a90-9ec8-4f61-88ad-fba912254c60"
+     },
+     {
+      "gap": "No middle-ground pricing tier between free and pro for occasional/vacation users.",
+      "competitor": "Splitwise",
+      "quote": "have multiple pricing tier, like lite, basic, everyday user and pro for example.",
+      "source_url": "https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile&reviewId=8095aa38-a967-49d5-a14b-417f45303c9a"
+     },
+     {
+      "gap": "Users want an ad-supported free tier with unlimited expense entry instead of hard caps.",
+      "competitor": "Splitwise",
+      "quote": "I'm fully fine with ad supported free tier, but basic functionality like adding expenses should not be limited",
+      "source_url": "https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile&reviewId=7bc02a6c-997e-45b5-83c2-21a1094055b0"
+     },
+     {
+      "gap": "No one-time payment option; only subscription, which users reject for simple tracking.",
+      "competitor": "Splitwise",
+      "quote": "I'd be ok with a one time payment. But never a subscription.",
+      "source_url": "https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile&reviewId=5c37f811-165a-4992-9bf1-ef1030c7c959"
+     },
+     {
+      "gap": "Free tier limit is so low the app is useless even for a single trip.",
+      "competitor": "Splitwise",
+      "quote": "El app funciona bien, pero limita los gastos del viaje. Lo cual la hace inútil en su versión gratuita.",
+      "source_url": "https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile&reviewId=3369a0f6-b966-43bd-bd5e-fbf4b2a5920f"
+     },
+     {
+      "gap": "Free version blocks adding expenses entirely after a few entries, making it unusable.",
+      "competitor": "Splitwise",
+      "quote": "you can only add 4 transaction per day until app completely blocks you. its a paid app. not a free one.",
+      "source_url": "https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile&reviewId=7f22c05b-0f67-4deb-a1db-da612c626bba"
+     }
+    ],
+    "coverage": "competitors_found",
+    "sources": [
+     "appstore",
+     "googleplay"
+    ]
+   },
+   "counter_evidence": [
+    "145 of 186 authors give no payment signal at all.",
+    "4 direct competitor(s) already serve this pain: Splitwise, tricount, Splid, Settle Up – Group Expenses.",
+    "No web search results were read; only app stores were checked for competitors."
+   ]
+  },
+  {
+   "fit": {
+    "cluster_id": "C008",
+    "canonical_pain": "Users cannot export their expense data to Excel/PDF/CSV, whether because the feature is missing after payment or was removed.",
+    "flags": [
+     "low_evidence",
+     "single_platform"
+    ],
+    "evidence_score": 66.48,
+    "fit_score": 1.0,
+    "evidence_rank": 3
+   },
+   "score": {
+    "evidence": [
+     {
+      "item_id": "play_06390b95-cf83-4c27-9b2a-0683804f6f80",
+      "quote": "I cannot upload receipts & when I try.. . I get a pop-up stating I need to upgrade to Premium. When I click upgrade to Premium a pop-up states you are already subscribed to Premium. My credit card was charged and I have no access to Piad Premium features.",
+      "source_url": "https://play.google.com/store/apps/details?id=cz.destil.settleup&reviewId=06390b95-cf83-4c27-9b2a-0683804f6f80",
+      "platform": "googleplay",
+      "post_date": "2022-04-23",
+      "payment_signal": "current_spend"
+     },
+     {
+      "item_id": "play_514dcbd6-8ba3-4774-81db-bf9cf03e96ad",
+      "quote": "I paid Rs.49 for splid plus to get excel report, but nothing happened after making the payment. Looks like fraud",
+      "source_url": "https://play.google.com/store/apps/details?id=splid.teamturtle.com.splid&reviewId=514dcbd6-8ba3-4774-81db-bf9cf03e96ad",
+      "platform": "googleplay",
+      "post_date": "2024-03-24",
+      "payment_signal": "current_spend"
+     },
+     {
+      "item_id": "play_1165e659-58df-4253-9078-ee2b38be2300",
+      "quote": "I have been using this app for awhile, and decided to purchase it to download Excel files. I don't see any way of actually doing that and developer does not respond to emails.",
+      "source_url": "https://play.google.com/store/apps/details?id=splid.teamturtle.com.splid&reviewId=1165e659-58df-4253-9078-ee2b38be2300",
+      "platform": "googleplay",
+      "post_date": "2025-11-18",
+      "payment_signal": "current_spend"
+     },
+     {
+      "item_id": "play_1e8ef788-3653-4b29-a755-c3b06b0282da",
+      "quote": "I paid the fee to get the export to Excel feature, but after the payment, there is no option in the app to export the expenses to Excel.",
+      "source_url": "https://play.google.com/store/apps/details?id=splid.teamturtle.com.splid&reviewId=1e8ef788-3653-4b29-a755-c3b06b0282da",
+      "platform": "googleplay",
+      "post_date": "2026-11-18",
+      "payment_signal": "current_spend"
+     },
+     {
+      "item_id": "play_2c0296ad-3df5-4ba7-952e-3c4f59ef459a",
+      "quote": "I upgraded and it didn't work and kept pushing me to purchase premium when I tried to access charts etc",
+      "source_url": "https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile&reviewId=2c0296ad-3df5-4ba7-952e-3c4f59ef459a",
+      "platform": "googleplay",
+      "post_date": "2026-06-13",
+      "payment_signal": "current_spend"
+     },
+     {
+      "item_id": "play_30f5e28f-d5fd-4b2f-8885-31b5e049f03c",
+      "quote": "Even after taking the pro subscription it doesn't show option to export to excel and other features",
+      "source_url": "https://play.google.com/store/apps/details?id=splid.teamturtle.com.splid&reviewId=30f5e28f-d5fd-4b2f-8885-31b5e049f03c",
+      "platform": "googleplay",
+      "post_date": "2025-08-17",
+      "payment_signal": "current_spend"
+     },
+     {
+      "item_id": "play_46a1e1f9-af5b-4c28-ae31-4a09944a7b79",
+      "quote": "paid for the upgrade (unlimited groups)...and...nothing. No change no unlimited groups. Emailed Nico / support...no response yet.",
+      "source_url": "https://play.google.com/store/apps/details?id=splid.teamturtle.com.splid&reviewId=46a1e1f9-af5b-4c28-ae31-4a09944a7b79",
+      "platform": "googleplay",
+      "post_date": "2023-09-20",
+      "payment_signal": "current_spend"
+     },
+     {
+      "item_id": "play_593d8320-11f9-40fc-a4a8-aeaebf9f5617",
+      "quote": "But I purchased Splid pro to export my expression but there's no button to do that. Please check and help. I've emailed suport but have recieved no responses in 7 days.",
+      "source_url": "https://play.google.com/store/apps/details?id=splid.teamturtle.com.splid&reviewId=593d8320-11f9-40fc-a4a8-aeaebf9f5617",
+      "platform": "googleplay",
+      "post_date": "2025-03-09",
+      "payment_signal": "current_spend"
+     }
+    ],
+    "n_authors": 32,
+    "n_sample": 900,
+    "n_platforms": 1,
+    "payment_breakdown": {
+     "already_paying": 14,
+     "stated_wtp": 0,
+     "indirect": 3,
+     "none": 15
+    }
+   },
+   "competitor_scan": {
+    "matrix": {
+     "rows": [
+      {
+       "name": "Splitwise",
+       "category": "direct",
+       "price": "Free; in-app purchases $1.48 - $119.99 per item",
+       "source_url": "https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile"
+      },
+      {
+       "name": "Kittysplit: Bills & cost split",
+       "category": "direct",
+       "price": "Free basic events; in-app purchases $4.49 per item",
+       "source_url": "https://play.google.com/store/apps/details?id=com.kittysplit"
+      },
+      {
+       "name": "Splid",
+       "category": "direct",
+       "price": "Free; in-app purchases $4.49 per item",
+       "source_url": "https://play.google.com/store/apps/details?id=splid.teamturtle.com.splid"
+      }
+     ]
+    },
+    "gaps": [],
+    "coverage": "insufficient_coverage",
+    "sources": [
+     "googleplay"
+    ]
+   },
+   "counter_evidence": [
+    "Low evidence: 32 author(s) on 1 platform(s) (needs >= 5 authors on >= 2 platforms).",
+    "All evidence comes from one platform; it may reflect that platform's audience only.",
+    "3 direct competitor(s) already serve this pain: Splitwise, Kittysplit: Bills & cost split, Splid.",
+    "Competitor search coverage was insufficient (too few queries or sources); competitors may be missing.",
+    "No web search results were read; only app stores were checked for competitors."
+   ]
+  },
+  {
+   "fit": {
+    "cluster_id": "C004",
+    "canonical_pain": "The app miscalculates expense splits and settlement balances, showing incorrect amounts owed or attributing debts to the wrong people.",
+    "flags": [],
+    "evidence_score": 68.25,
+    "fit_score": 0.938,
+    "evidence_rank": 2
+   },
+   "score": {
+    "evidence": [
+     {
+      "item_id": "play_97750bed-d03f-49e8-9a23-b87aea165a7d",
+      "quote": "I bought the plus version of it and it is giving me wrong results",
+      "source_url": "https://play.google.com/store/apps/details?id=splid.teamturtle.com.splid&reviewId=97750bed-d03f-49e8-9a23-b87aea165a7d",
+      "platform": "googleplay",
+      "post_date": "2023-12-27",
+      "payment_signal": "current_spend"
+     },
+     {
+      "item_id": "play_69e96732-c7bc-4fb6-953b-890affe19415",
+      "quote": "After an unknown point it becomes *100% UNRELIABLE* and makes up that you owe when you don't. I had to create a new tricount to show the correct balance because errors kept piling up.",
+      "source_url": "https://play.google.com/store/apps/details?id=com.tribab.tricount.android&reviewId=69e96732-c7bc-4fb6-953b-890affe19415",
+      "platform": "googleplay",
+      "post_date": "2026-10-18",
+      "payment_signal": "workaround"
+     },
+     {
+      "item_id": "apple_13811882071",
+      "quote": "After calculating manually, I found the total that this app displayed is wrong!",
+      "source_url": "https://apps.apple.com/sg/app/id458023433?see-all=reviews",
+      "platform": "appstore",
+      "post_date": "2026-03-03",
+      "payment_signal": "workaround"
+     },
+     {
+      "item_id": "apple_14045133426",
+      "quote": "Not accurate, do manual count after u key in.",
+      "source_url": "https://apps.apple.com/sg/app/id349866256?see-all=reviews",
+      "platform": "appstore",
+      "post_date": "2026-05-09",
+      "payment_signal": "workaround"
+     },
+     {
+      "item_id": "play_d05508ff-ac37-46db-a360-58d0dcaf55ff",
+      "quote": "Bhai nhihayti ghatiya app 25000 ki trip mai 12000 ka ghapla aara hai",
+      "source_url": "https://play.google.com/store/apps/details?id=splid.teamturtle.com.splid&reviewId=d05508ff-ac37-46db-a360-58d0dcaf55ff",
+      "platform": "googleplay",
+      "post_date": "2024-07-25",
+      "payment_signal": "none"
+     },
+     {
+      "item_id": "play_e093b439-abdc-4f4b-b8e0-c7dbe8202cf1",
+      "quote": "app shows the payable amt for each person but doesn't show whom the person is liable.again we need to calculate manually..what is use of app then?!so I hated it..going to uninstall now.",
+      "source_url": "https://play.google.com/store/apps/details?id=splid.teamturtle.com.splid&reviewId=e093b439-abdc-4f4b-b8e0-c7dbe8202cf1",
+      "platform": "googleplay",
+      "post_date": "2022-05-06",
+      "payment_signal": "none"
+     },
+     {
+      "item_id": "play_126d293f-0149-48c1-b9a0-953c8a817998",
+      "quote": "when adding everyone’s balances, the total doesn’t equal zero. For an expense-splitting app, that’s a serious issue. I contacted support and only got an AI-generated reply. No real follow-up, no solution. Hard to trust the app when the numbers don’t add up.",
+      "source_url": "https://play.google.com/store/apps/details?id=com.tribab.tricount.android&reviewId=126d293f-0149-48c1-b9a0-953c8a817998",
+      "platform": "googleplay",
+      "post_date": "2026-09-08",
+      "payment_signal": "none"
+     },
+     {
+      "item_id": "play_3e6a5994-7c01-40f1-b31f-d2ab43dccc86",
+      "quote": "The user interface and design is trash, and does not do a good job of showing who owes who what. It attempts to, but it is not clear",
+      "source_url": "https://play.google.com/store/apps/details?id=cz.destil.settleup&reviewId=3e6a5994-7c01-40f1-b31f-d2ab43dccc86",
+      "platform": "googleplay",
+      "post_date": "2022-02-10",
+      "payment_signal": "none"
+     }
+    ],
+    "n_authors": 37,
+    "n_sample": 900,
+    "n_platforms": 2,
+    "payment_breakdown": {
+     "already_paying": 1,
+     "stated_wtp": 0,
+     "indirect": 3,
+     "none": 33
+    }
+   },
+   "competitor_scan": {
+    "matrix": {
+     "rows": [
+      {
+       "name": "Splitwise",
+       "category": "direct",
+       "price": "Free; in-app purchases $1.48 - $119.99 per item",
+       "source_url": "https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile"
+      },
+      {
+       "name": "Settle Up – Group Expenses",
+       "category": "direct",
+       "price": "Free; in-app purchases $1.21 - $209.98 per item",
+       "source_url": "https://play.google.com/store/apps/details?id=cz.destil.settleup"
+      },
+      {
+       "name": "Splid – Split group bills",
+       "category": "direct",
+       "price": "Free; in-app purchases $4.49 per item",
+       "source_url": "https://play.google.com/store/apps/details?id=splid.teamturtle.com.splid"
+      },
+      {
+       "name": "Splitwise",
+       "category": "direct",
+       "price": "Free",
+       "source_url": "https://apps.apple.com/sg/app/splitwise/id458023433?uo=4"
+      }
+     ]
+    },
+    "gaps": [
+     {
+      "gap": "Group expense splits are calculated incorrectly, showing wrong amounts owed to members.",
+      "competitor": "Splitwise",
+      "quote": "Recently its calculating the group splits correctly. showing the wrong amount that is owed.",
+      "source_url": "https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile&reviewId=884c1084-95b5-4381-9cb5-ce4fcaabe0b8"
+     },
+     {
+      "gap": "Settlement balances become unreliable over time, with calculation errors appearing after continued use.",
+      "competitor": "Splitwise",
+      "quote": "1 month it was running smoothly after that we are facing lots of issues regarding calculation 🥲...",
+      "source_url": "https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile&reviewId=1628cdd8-4b1e-48f3-97b1-919a66e63f11"
+     },
+     {
+      "gap": "Currency handling and smart bifurcation of shared costs produce confusing, incorrect daily debit/credit entries instead of a simple even split.",
+      "competitor": "Splitwise",
+      "quote": "later found out currency issues, smart bifurcation issues and every day a new debit and credit note in it",
+      "source_url": "https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile&reviewId=a4752262-cf01-4a53-837a-1fad8bed6ff1"
+     },
+     {
+      "gap": "No way to settle a balance as forgiven or bad debt, so debts cannot be cleared without recording a payment.",
+      "competitor": "Splitwise",
+      "quote": "there should be an option to settle money owed through \"Forgive\" or \"Bad Debt\" - currently only allows recording payment to settle.",
+      "source_url": "https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile&reviewId=f781689c-27b5-4a6f-a61d-181149c8ba63"
+     },
+     {
+      "gap": "The app's split logic is inconsistent and confusing for families tracking shared bills, repeatedly asking who pays what.",
+      "competitor": "Splitwise",
+      "quote": "It keeps trying to ask who is paying what amount and there is too much inconsistency",
+      "source_url": "https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile&reviewId=aa2e0ee4-c048-407d-9167-39ebc4b03198"
+     }
+    ],
+    "coverage": "competitors_found",
+    "sources": [
+     "appstore",
+     "googleplay"
+    ]
+   },
+   "counter_evidence": [
+    "33 of 37 authors give no payment signal at all.",
+    "4 direct competitor(s) already serve this pain: Splitwise, Settle Up – Group Expenses, Splid – Split group bills, Splitwise.",
+    "No web search results were read; only app stores were checked for competitors."
+   ]
+  },
+  {
+   "fit": {
+    "cluster_id": "C002",
+    "canonical_pain": "Saved expense records fail to persist, disappearing or becoming inaccessible after being added.",
+    "flags": [
+     "low_evidence",
+     "single_platform"
+    ],
+    "evidence_score": 62.31,
+    "fit_score": 1.0,
+    "evidence_rank": 4
+   },
+   "score": {
+    "evidence": [
+     {
+      "item_id": "play_bf03201e-1638-4e7f-9999-ef464a9edf8e",
+      "quote": "there have been a lot of bugs recently with all the data keep deleting itself, so frustrating... I filled so many entries and all of sudden, nothing at all. Happened many times already. Not sure I'll continue using it since the app it is not reliable",
+      "source_url": "https://play.google.com/store/apps/details?id=com.tribab.tricount.android&reviewId=bf03201e-1638-4e7f-9999-ef464a9edf8e",
+      "platform": "googleplay",
+      "post_date": "2025-05-28",
+      "payment_signal": "switching_intent"
+     },
+     {
+      "item_id": "play_a36baed9-f450-4def-92ea-61707b75058a",
+      "quote": "not trustfull. use it 2 months and decided to move to other app. Poor sinchronisation with other users who are in common group of bills and other problems...",
+      "source_url": "https://play.google.com/store/apps/details?id=com.tribab.tricount.android&reviewId=a36baed9-f450-4def-92ea-61707b75058a",
+      "platform": "googleplay",
+      "post_date": "2026-11-16",
+      "payment_signal": "switching_intent"
+     },
+     {
+      "item_id": "play_f811a9c1-cb89-4e29-a5e7-9126c847a2bc",
+      "quote": "I had to log in again. Trips are visible but all expenses disappeared. This app cannot be trusted and is completely useless. Just a total loss of time.",
+      "source_url": "https://play.google.com/store/apps/details?id=com.tribab.tricount.android&reviewId=f811a9c1-cb89-4e29-a5e7-9126c847a2bc",
+      "platform": "googleplay",
+      "post_date": "2026-10-10",
+      "payment_signal": "none"
+     },
+     {
+      "item_id": "play_10591d76-5c3f-44f5-a449-b01f774fb964",
+      "quote": "Expenses were out of sync in my device, so I logged out and in to force refresh it. now it is completely empty and only my partner can see the expenses. unusable.",
+      "source_url": "https://play.google.com/store/apps/details?id=com.tribab.tricount.android&reviewId=10591d76-5c3f-44f5-a449-b01f774fb964",
+      "platform": "googleplay",
+      "post_date": "2026-09-09",
+      "payment_signal": "none"
+     },
+     {
+      "item_id": "play_161f762f-c749-4f5e-8637-16e1c02d3808",
+      "quote": "they wiped all my exspenses because i went into one category and backed without editing or saving. ALLL MY EXSPENSES ARE GONE. I am sharing these exspenses with a friend.",
+      "source_url": "https://play.google.com/store/apps/details?id=com.tribab.tricount.android&reviewId=161f762f-c749-4f5e-8637-16e1c02d3808",
+      "platform": "googleplay",
+      "post_date": "2025-07-08",
+      "payment_signal": "none"
+     },
+     {
+      "item_id": "play_561255ef-6e11-4ee9-a021-fb9a1775f09e",
+      "quote": "tricounts keep disappearing. app is unusable now.",
+      "source_url": "https://play.google.com/store/apps/details?id=com.tribab.tricount.android&reviewId=561255ef-6e11-4ee9-a021-fb9a1775f09e",
+      "platform": "googleplay",
+      "post_date": "2026-09-17",
+      "payment_signal": "none"
+     },
+     {
+      "item_id": "play_6dfb23f2-b4ea-4f95-abab-b7316b63aec4",
+      "quote": "I don't trust this app anymore to accurately keep the state of who paid what, it's synchronisation isn't what it used to be",
+      "source_url": "https://play.google.com/store/apps/details?id=com.tribab.tricount.android&reviewId=6dfb23f2-b4ea-4f95-abab-b7316b63aec4",
+      "platform": "googleplay",
+      "post_date": "2025-07-25",
+      "payment_signal": "none"
+     },
+     {
+      "item_id": "play_796736ad-c045-4e38-a943-19c064ed86e0",
+      "quote": "since a recent update, one of the two tricounts that I have keep disappearing and reappearing randomly! it's important notes that I keep here, it's not tolerable to just lose all the data like this or at least have it inaccessible for a while",
+      "source_url": "https://play.google.com/store/apps/details?id=com.tribab.tricount.android&reviewId=796736ad-c045-4e38-a943-19c064ed86e0",
+      "platform": "googleplay",
+      "post_date": "2026-06-14",
+      "payment_signal": "none"
+     }
+    ],
+    "n_authors": 70,
+    "n_sample": 900,
+    "n_platforms": 1,
+    "payment_breakdown": {
+     "already_paying": 0,
+     "stated_wtp": 0,
+     "indirect": 2,
+     "none": 68
+    }
+   },
+   "competitor_scan": {},
+   "counter_evidence": [
+    "Low evidence: 70 author(s) on 1 platform(s) (needs >= 5 authors on >= 2 platforms).",
+    "All evidence comes from one platform; it may reflect that platform's audience only.",
+    "No author says they pay or would pay (2 indirect signal(s) only).",
+    "No competitor scan for this pain yet."
+   ]
+  },
+  {
+   "fit": {
+    "cluster_id": "C010",
+    "canonical_pain": "Basic expense entry is gated by forced waits and excessive ads unless users pay for the pro version.",
+    "flags": [],
+    "evidence_score": 54.82,
+    "fit_score": 1.0,
+    "evidence_rank": 5
+   },
+   "score": {
+    "evidence": [
+     {
+      "item_id": "apple_12190190740",
+      "quote": "The ads are long, annoying and the limit is ridiculously low. I’ve switched to using another app instead.",
+      "source_url": "https://apps.apple.com/sg/app/id458023433?see-all=reviews",
+      "platform": "appstore",
+      "post_date": "2025-01-15",
+      "payment_signal": "switching_intent"
+     },
+     {
+      "item_id": "apple_10819022395",
+      "quote": "I have to wait 10 seconds looking at a Splitwise Pro advertisement before I can add an expense. Needless to say I'll be looking out for an alternative.",
+      "source_url": "https://apps.apple.com/sg/app/id458023433?see-all=reviews",
+      "platform": "appstore",
+      "post_date": "2024-01-13",
+      "payment_signal": "switching_intent"
+     },
+     {
+      "item_id": "apple_10584941364",
+      "quote": "Stupid update with ads I understand there is no free lunch but your limit and wait time is absolutely unreasonable",
+      "source_url": "https://apps.apple.com/sg/app/id458023433?see-all=reviews",
+      "platform": "appstore",
+      "post_date": "2023-11-14",
+      "payment_signal": "none"
+     },
+     {
+      "item_id": "play_107f5297-34f7-48fa-9487-e46c2becb91a",
+      "quote": "was a good ap until u need to wait for each expense u want to put and after a few expenses they force you to pay that's ridiculous for a bit upgraded calculator app",
+      "source_url": "https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile&reviewId=107f5297-34f7-48fa-9487-e46c2becb91a",
+      "platform": "googleplay",
+      "post_date": "2026-09-13",
+      "payment_signal": "none"
+     },
+     {
+      "item_id": "play_a2646cf6-f28c-4303-ba91-50c5b8a23e79",
+      "quote": "too many ads, limit on adding expenses. this app is not useful unless you buy the pro version. predatory behaviour.",
+      "source_url": "https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile&reviewId=a2646cf6-f28c-4303-ba91-50c5b8a23e79",
+      "platform": "googleplay",
+      "post_date": "2026-10-18",
+      "payment_signal": "none"
+     },
+     {
+      "item_id": "play_c8c921b7-f00a-4835-b955-9289d0c11512",
+      "quote": "App used to be good, now it's completely unusable. Can't do anything without an ad and it stops you from adding expenses after a while.",
+      "source_url": "https://play.google.com/store/apps/details?id=com.Splitwise.SplitwiseMobile&reviewId=c8c921b7-f00a-4835-b955-9289d0c11512",
+      "platform": "googleplay",
+      "post_date": "2026-09-24",
+      "payment_signal": "none"
+     },
+     {
+      "item_id": "apple_10587913783",
+      "quote": "ads and transaction limits for basic users - basically forcing to purchase pro.",
+      "source_url": "https://apps.apple.com/sg/app/id458023433?see-all=reviews",
+      "platform": "appstore",
+      "post_date": "2023-11-15",
+      "payment_signal": "none"
+     },
+     {
+      "item_id": "play_016d7075-c4e0-4905-9819-64e5e1e78f93",
+      "quote": "they have increased the ads frequency on adding evry single transaction im getting an ad",
+      "source_url": "https://play.google.com/store/apps/details?id=cz.destil.settleup&reviewId=016d7075-c4e0-4905-9819-64e5e1e78f93",
+      "platform": "googleplay",
+      "post_date": "2025-09-25",
+      "payment_signal": "none"
+     }
+    ],
+    "n_authors": 19,
+    "n_sample": 900,
+    "n_platforms": 2,
+    "payment_breakdown": {
+     "already_paying": 0,
+     "stated_wtp": 0,
+     "indirect": 2,
+     "none": 17
+    }
+   },
+   "competitor_scan": {},
+   "counter_evidence": [
+    "No author says they pay or would pay (2 indirect signal(s) only).",
+    "Rank is sensitive to the score weights: in the top-5 for only 62% of weight variants.",
+    "No competitor scan for this pain yet."
+   ]
+  }
+ ],
+ "_note": "Rebuilt from the Markdown report for the M11 trial; not the original JSON snapshot."
+}
