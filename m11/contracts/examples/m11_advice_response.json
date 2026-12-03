@@ -1,5 +1,5 @@
 {
-  "advice_id": "adv_60ee79f65ee538c3",
+  "advice_id": "adv_d0f9ba96db30789c",
   "report_id": "rep_example",
   "verdict": "drop",
   "confidence": "medium",
@@ -120,6 +120,20 @@
     },
     {
       "id": "C001-N1",
+      "type": "Report caveat",
+      "source": "Startup Validator report caveat",
+      "date": null,
+      "text": "Counter-evidence computed by the report for C001: 145 of 186 authors give no payment signal at all."
+    },
+    {
+      "id": "C001-N2",
+      "type": "Report caveat",
+      "source": "Startup Validator report caveat",
+      "date": null,
+      "text": "Counter-evidence computed by the report for C001: 4 direct competitor(s) already serve this pain: Splitwise, tricount, Splid, Settle Up – Group Expenses."
+    },
+    {
+      "id": "C001-N3",
       "type": "Report caveat",
       "source": "Startup Validator report caveat",
       "date": null,
@@ -255,6 +269,20 @@
       "type": "Report caveat",
       "source": "Startup Validator report caveat",
       "date": null,
+      "text": "Counter-evidence computed by the report for C004: 33 of 37 authors give no payment signal at all."
+    },
+    {
+      "id": "C004-N2",
+      "type": "Report caveat",
+      "source": "Startup Validator report caveat",
+      "date": null,
+      "text": "Counter-evidence computed by the report for C004: 4 direct competitor(s) already serve this pain: Splitwise, Settle Up – Group Expenses, Splid – Split group bills, Splitwise."
+    },
+    {
+      "id": "C004-N3",
+      "type": "Report caveat",
+      "source": "Startup Validator report caveat",
+      "date": null,
       "text": "Counter-evidence computed by the report for C004: No web search results were read; only app stores were checked for competitors."
     },
     {
@@ -319,10 +347,17 @@
       "type": "Report caveat",
       "source": "Startup Validator report caveat",
       "date": null,
-      "text": "Counter-evidence computed by the report for C008: Competitor search coverage was insufficient (too few queries or sources); competitors may be missing."
+      "text": "Counter-evidence computed by the report for C008: 3 direct competitor(s) already serve this pain: Splitwise, Kittysplit: Bills & cost split, Splid."
     },
     {
       "id": "C008-N4",
+      "type": "Report caveat",
+      "source": "Startup Validator report caveat",
+      "date": null,
+      "text": "Counter-evidence computed by the report for C008: Competitor search coverage was insufficient (too few queries or sources); competitors may be missing."
+    },
+    {
+      "id": "C008-N5",
       "type": "Report caveat",
       "source": "Startup Validator report caveat",
       "date": null,
@@ -415,7 +450,7 @@
   ],
   "meta": {
     "prompt_version": "m11_v3",
-    "converter_version": "1.1",
+    "converter_version": "1.2",
     "model": "gpt-4.1-mini",
     "temperature": 0.2,
     "runs_requested": 3,
@@ -423,7 +458,7 @@
     "prompt_tokens": 3000,
     "completion_tokens": 600,
     "features": {
-      "n_items": 40,
+      "n_items": 45,
       "n_sources": 6,
       "self_report_only": false,
       "pay_pos": 9,
