@@ -98,6 +98,9 @@ def web_search(query: str, n: int = 8) -> list[dict]:
         return []
 
 
+SEARCH_FAILURES: list[dict] = []   # store searches that failed (read by M2 auto-collect for its messages)
+
+
 def store_search(query: str, n: int = 3) -> list[dict]:
     """App-store candidates: [{store, app_id, url, snapshot}] from Google Play and Apple."""
     out = []
@@ -116,6 +119,7 @@ def store_search(query: str, n: int = 3) -> list[dict]:
                                      f"Installs: {d.get('installs')}. Rating: {d.get('score')}.")})
     except Exception as e:  # noqa: BLE001
         log.warning("play search failed for %r: %s", query, e)
+        SEARCH_FAILURES.append({"store": "googleplay", "query": query, "error": f"{type(e).__name__}: {e}"})
     try:
         r = requests.get("https://itunes.apple.com/search",
                          params={"term": query, "entity": "software", "country": COUNTRY, "limit": n},
@@ -128,6 +132,7 @@ def store_search(query: str, n: int = 3) -> list[dict]:
                                      f"({a.get('userRatingCount')} ratings).")})
     except Exception as e:  # noqa: BLE001
         log.warning("apple search failed for %r: %s", query, e)
+        SEARCH_FAILURES.append({"store": "appstore", "query": query, "error": f"{type(e).__name__}: {e}"})
     return out
 
 
