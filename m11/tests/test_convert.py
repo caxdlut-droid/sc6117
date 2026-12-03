@@ -32,13 +32,17 @@ class ConvertTest(unittest.TestCase):
                     self.assertEqual(e["url"], quotes[e["id"]]["source_url"])
             self.assertIn(case["evidence"][0]["id"], report["idea_check"]["matched_cluster_ids"])
 
-    def test_competitors_deduplicated_and_caveats_not_repeated(self):
+    def test_competitors_deduplicated_and_every_caveat_kept(self):
         for p in REPORTS:
-            case = convert.report_to_case(load(p), p.stem)
+            report = load(p)
+            case = convert.report_to_case(report, p.stem)
             comps = [e for e in case["evidence"] if e["id"].startswith("M5-")]
             keys = [convert._competitor_key(e["text"].split(" is a")[0]) for e in comps]
             self.assertEqual(len(keys), len(set(keys)), keys)
-            self.assertFalse(any("already serve this pain" in e["text"] for e in case["evidence"]))
+            shown = {q["fit"]["cluster_id"] for q in report["pains"]} & {e["id"] for e in case["evidence"]}
+            want = sum(len(q["counter_evidence"]) for q in report["pains"] if q["fit"]["cluster_id"] in shown)
+            self.assertEqual(sum(e["type"] == "Report caveat" for e in case["evidence"]), want)
+            self.assertTrue(any("already serve this pain" in e["text"] for e in case["evidence"]))
         self.assertEqual(convert._competitor_key("tricount: Split & Settle Bills"), "tricount")
         self.assertEqual(convert._competitor_key("Splid – Split group bills"), "splid")
 
@@ -50,6 +54,17 @@ class ConvertTest(unittest.TestCase):
         self.assertFalse(f.self_report_only)
         text = prompts.render_case(case)
         self.assertNotIn("https://", text)
+
+    def test_ablation_settings_reproduce_earlier_inputs(self):
+        # converter 1.0 (first trial) and 1.1 (first real_check) produced 46/42 and 40/37 items
+        want = {"ntu_shared_bills_2026-12-01": (46, 45, 41, 40), "web_demo_2026-12-01": (42, 41, 38, 37)}
+        flags = [(False, False), (True, False), (False, True), (True, True)]
+        for p in REPORTS:
+            got = tuple(len(convert.report_to_case(load(p), p.stem, dedupe_competitors=d, skip_repeated_caveats=k)["evidence"])
+                        for d, k in flags)
+            self.assertEqual(got, want[p.stem])
+        self.assertEqual(convert.report_to_case(load(REPORTS[0]), "x"),
+                         convert.report_to_case(load(REPORTS[0]), "x", dedupe_competitors=True, skip_repeated_caveats=False))
 
     def test_empty_report_gives_no_evidence(self):
         self.assertEqual(convert.report_to_case({}, "x")["evidence"], [])

@@ -23,6 +23,7 @@ uv run python -m unittest discover -s tests -v    # 21 offline tests, no key or 
 uv run uvicorn app:create_app --factory --port 8011     # open http://localhost:8011 (API docs: /docs)
 uv run python tools/demo_offline.py                     # same page with a fake model: no key, no cost
 uv run python tools/real_check.py                       # one real run on the example reports -> results/real_check/
+uv run python tools/ablation.py --runs 5                # converter ablation (4 settings) -> results/ablation/
 ```
 The page at `/` is a standalone demo: pick an example report, upload a report JSON or paste one, and ask for advice. It uses the main page's style block unchanged.
 
@@ -38,7 +39,7 @@ The page at `/` is a standalone demo: pick an example report, upload a report JS
 Errors: 422 nothing to judge in the report (or an unknown request field), 413 report too large, 502 OpenAI unavailable or no valid run, 503 M11 switched off (`M11_ENABLED=0`).
 
 ## How it works
-1. **Convert** (`sv11/convert.py`, no LLM). The report becomes a list of evidence items. Ids are the report's own (`C001`, `play_…`), so citations trace back to a quote and link; competitors, competitor-review gaps and report caveats get derived ids (`M5-1`, `C001-G1`, `C001-N1`). Per pain: a summary (authors, sample, platforms, payment breakdown, flags), up to 4 quotes, up to 2 gaps and the report's own caveats; pains that state the idea's problem first, at most 4 pains. M3 payment signals map to evidence types (would pay or already pays → Willingness to pay, workaround → Alternative, switching → Market response). Competitor names are deduplicated, and caveats that only repeat competitor or payment counts are skipped. Founder fit (M4) is left out: M11 judges demand and the market.
+1. **Convert** (`sv11/convert.py`, no LLM). The report becomes a list of evidence items. Ids are the report's own (`C001`, `play_…`), so citations trace back to a quote and link; competitors, competitor-review gaps and report caveats get derived ids (`M5-1`, `C001-G1`, `C001-N1`). Per pain: a summary (authors, sample, platforms, payment breakdown, flags), up to 4 quotes, up to 2 gaps and the report's own caveats; pains that state the idea's problem first, at most 4 pains. M3 payment signals map to evidence types (would pay or already pays → Willingness to pay, workaround → Alternative, switching → Market response). Competitor names are deduplicated. Every caveat the report computed is kept, even when it repeats a count from the summary: dropping those caveats (converter 1.1) turned a stable drop into a stable proceed on both example reports, so verdicts are sensitive to how counter-evidence is presented. Founder fit (M4) is left out: M11 judges demand and the market.
 2. **Judge** (`sv11/advice.py`). The frozen v3 prompt is called `M11_RUNS` times (default 3), exactly as in the development evaluation: strict JSON schema; validation of verdict, confidence, evidence ids and pivot fields (G4–G5) with one retry that lists the problems; confidence gates G1–G3 (thin evidence, payment and no-demand requirements for high confidence). Gates never change the verdict.
 3. **Vote.** Invalid runs do not vote. The verdict is the majority; the reasons shown come from the first valid run with that verdict. Service rule (added after the evaluation, not part of the prompt): if the runs disagree, confidence is capped at medium; with no majority, confidence is low.
 4. **Save.** Model answers are cached in `data/m11.db` by (model, prompt, input, temperature, run), and each advice is saved with its converted input and per-run results, so re-requests are free and every verdict can be traced.
@@ -58,7 +59,8 @@ See `integration/README.md`: a ten-line proxy for `m1_m5/app.py` and two lines i
 One advice is 3 calls of about 4–5k tokens each (a real report converts to about 40 evidence items). Repeats of the same report are served from the cache.
 
 ## Known limits
-- v3 was evaluated on hand-curated cases with 1–20 evidence items; converted M1–M5 reports have about 40. A trial on two M1–M5 reports (bill splitting) gave a stable drop on one and drop / pivot / pivot on the other.
+- v3 was evaluated on hand-curated cases with 1–20 evidence items; converted M1–M5 reports have about 45. A trial on two M1–M5 reports (bill splitting) gave a stable drop on one and drop / pivot / pivot on the other.
+- Verdicts depend on how the report is presented: with converter 1.1, which left out the report's repeated caveats, both reports became a stable proceed (`results/real_check_converter_1.1/`). Converter 1.2 keeps every caveat; its real run is in `results/real_check/`.
 - A pivot target can restate the original idea (seen once in the trial). This is a known v3 weakness; the prompt is frozen, so it is reported rather than fixed.
 - The example reports were rebuilt from the repository's Markdown reports (`sv11/md_report.py`); the service itself receives JSON.
 - Plain links inside quotes follow the main page's style, which shows the browser's default link colour in dark mode.
