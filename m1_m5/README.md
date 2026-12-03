@@ -90,6 +90,17 @@ How it works:
   clusters), then a devil's-advocate prompt. Code removes cited ids that are not in the report, refuses
   `continue` when the gate does not allow it or no supporting evidence is cited, and clears the pivot text
   unless the verdict is pivot. Advice never blocks saving, changing or confirming.
+- **Auto-collect on validate** (`sv/m2_autocollect.py`, on by default; `auto_collect: false` in the request
+  body or `SV_AUTO_COLLECT=0` turns it off). If the database is empty, or the idea check is not `supported`,
+  the LLM proposes search terms only (Hacker News queries, app-store terms, an app category); code searches
+  Google Play and the App Store for those terms, fetches Hacker News posts and 1-3 star reviews of the apps
+  found, saves them, and re-runs extract, cluster, score and the idea check. Fewer than
+  `SV_AUTOCOLLECT_MIN_POSTS` (150) posts -> one expansion round with new terms (`SV_AUTOCOLLECT_MAX_ROUNDS`,
+  2). Still too few -> the report says "evidence coverage insufficient (证据覆盖不足)" instead of failing;
+  if no pain item is accepted at all, the evidence stages are marked skipped and the report is still made.
+  A source that cannot be reached is skipped with a plain message (blocked, timeout, network, rate limit);
+  the task shows the collect stage, the round, the step and per-source counts while it runs.
+  CLI: `uv run python run.py validate --auto-collect`.
 - **M9 / M10**: the model returns structured content; templates do the layout. Citations are an item id
   (a quote) or a cluster id (pain-level facts: authors, scores, fit, hours, competitors, prices) and are
   checked against the report. The price is always shown as an assumption; an uncited number is marked as

@@ -64,6 +64,14 @@ class IdeaMatch(Strict):
     matches: list[IdeaClusterMatch]
 
 
+# ---------------- M2 Auto-collect: where to search (no facts) ----------------
+class SearchPlan(Strict):
+    domain: str = Field(description="3-8 English keywords naming the problem area")
+    hn_queries: list[str] = Field(description="3-5 short English Hacker News search phrases")
+    app_search_terms: list[str] = Field(description="2-4 short English app-store search terms")
+    app_category: str = Field(description="one app-store category name, e.g. Books, Finance")
+
+
 # ---------------- M2 Pain-point miner ----------------
 class PainScreen(Strict):
     keep: bool

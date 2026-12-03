@@ -100,6 +100,15 @@ class Settings:
     max_generations_per_asset: int = 5
     m11_enabled: bool = True               # M11 advice is an experiment; can be switched off
 
+    # ---- Auto-collect on validate (web app): fetch evidence when the database does not cover the idea ----
+    auto_collect: bool = True
+    autocollect_min_posts: int = 150       # posts found for the idea; fewer after the last round -> "insufficient"
+    autocollect_max_rounds: int = 2        # round 2 expands the search terms
+    autocollect_apps_per_store: int = 3    # apps per store per round
+    autocollect_hn_per_query: int = 30
+    autocollect_reviews_per_star: int = 40 # Google Play, 1-3 stars
+    autocollect_apple_pages: int = 2       # App Store RSS pages of 50
+
     @classmethod
     def from_env(cls) -> "Settings":
         return cls(
@@ -123,4 +132,7 @@ class Settings:
             agglo_distance=_f("SV_AGGLO_DISTANCE", 0.25),
             freq_cap=_i("SV_FREQ_CAP", 100),
             idea_match_min=_f("SV_IDEA_MATCH_MIN", 0.6),
+            auto_collect=_s("SV_AUTO_COLLECT", "1") not in ("0", "false", "no"),
+            autocollect_min_posts=_i("SV_AUTOCOLLECT_MIN_POSTS", 150),
+            autocollect_max_rounds=_i("SV_AUTOCOLLECT_MAX_ROUNDS", 2),
         )
