@@ -39,6 +39,22 @@ founder's idea. For EACH cluster id listed, return one entry:
 Judge only from the text shown. Do not reward vague overlap such as "both are about apps".
 reason: one short sentence. Output JSON only."""
 
+# ---------------- M2 auto-collect ----------------
+M2_SEARCH_PLAN_SYSTEM = """You decide WHERE to look for public complaints about the problem in a startup idea.
+You only choose search terms. Do not state any fact about the market, the users, prices or
+which apps exist: the search results decide that, not you.
+Return json with:
+- domain: 3-8 English keywords naming the problem area (used to filter off-topic posts).
+- hn_queries: 3-5 short English phrases (2-5 words) people would use when discussing or
+  complaining about this problem on Hacker News.
+- app_search_terms: 2-4 short English app-store search terms that find the apps or tools
+  the target customers use TODAY for this job (their reviews hold the complaints).
+- app_category: one app-store category name (e.g. Books, Finance, Productivity).
+Write every term in English, even when the idea is written in another language.
+If PREVIOUSLY USED terms are listed, this is an expansion round because too few posts were
+found: return different terms (synonyms, the broader problem area, adjacent tools and
+workarounds) and do not repeat any used term."""
+
 # ---------------- M2 ----------------
 # Team prompt (verbatim): fast noise filter before extraction.
 M2_SCREEN_SYSTEM = """You are a fast noise filter for startup validation.

@@ -106,6 +106,37 @@ def _date(e: dict) -> str:
     return e.get("post_date") or "date unknown"
 
 
+def coverage_lines(cov: dict | None, idea: dict | None) -> list[str]:
+    """Auto-collect outcome (web app validation). Insufficient coverage is stated, not an error."""
+    if not cov or not idea or cov.get("idea_version") != idea.get("version"):
+        return []
+    L = ["## Evidence coverage (auto-collect)", ""]
+    if cov["status"] == "covered":
+        return L + [f"The existing evidence already covers this idea ({cov.get('reason')}); nothing new was collected.", ""]
+    L.append(f"Collected because: {cov.get('reason') or '-'}. Rounds: {cov.get('round')} of {cov.get('max_rounds')}; "
+             f"posts found for this idea: {cov.get('found')} (target {cov.get('target')}), new in the database: "
+             f"{cov.get('new_posts')}.")
+    if cov["status"] == "insufficient":
+        L += ["", "**Evidence coverage insufficient (证据覆盖不足).** " + (cov.get("note") or "")]
+    L += ["", "| source | posts found | new | failed requests |", "|---|---|---|---|"]
+    for k, v in (cov.get("sources") or {}).items():
+        L.append(f"| {k} | {v['found']} | {v['new']} | {v['errors']} |")
+    for q in cov.get("queries") or []:
+        L.append("")
+        L.append(f"- Round {q['round']} search terms (chosen by the LLM; it decides only where to search): "
+                 f"Hacker News {', '.join(q['hn_queries']) or '-'}; app stores {', '.join(q['app_search_terms']) or '-'}; "
+                 f"category {q.get('app_category') or '-'}.")
+    if cov.get("apps"):
+        L.append("- Apps found by the store search: " + "; ".join(
+            f"{a['store']} [{_cell(a.get('name') or a['app_id'])}]({a['url']})" if a.get("url") else
+            f"{a['store']} {a['app_id']}" for a in cov["apps"]))
+    for m in cov.get("messages") or []:
+        L.append(f"- {m}")
+    if cov.get("verdict_after"):
+        L.append(f"- Evidence check after collecting: `{cov['verdict_after']}`.")
+    return L + [""]
+
+
 def build_report(db: Database, path: str = "outputs/report.md") -> str:
     t = traceability(db)
     idea = latest_idea(db)
@@ -134,6 +165,7 @@ def build_report(db: Database, path: str = "outputs/report.md") -> str:
     else:
         L.append("_No idea recorded. Run `python run.py idea --text \"...\"`._")
     L.append("")
+    L += coverage_lines(db.get_json("meta", "key", "evidence_coverage"), idea)
     try:
         prof, _ = load_profile(db)
         L += ["## Founder profile (M1)", "", "```", prof["profile_text"], "```",

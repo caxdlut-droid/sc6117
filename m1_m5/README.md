@@ -86,6 +86,17 @@ How it works:
   workspace under one lock and saves the report as a snapshot with its idea version, so later runs never
   change an earlier report. The evidence base (posts, clusters) is shared; validation re-runs M3 scoring
   (cheap, cached) and the idea stages, and re-runs M2 only on the first run or with `refresh_evidence`.
+- **Auto-collect on validate** (`sv/m2_autocollect.py`, on by default; `auto_collect: false` in the request
+  body or `SV_AUTO_COLLECT=0` turns it off). If the database is empty, or the idea check is not `supported`,
+  the LLM proposes search terms only (Hacker News queries, app-store terms, an app category); code searches
+  Google Play and the App Store for those terms, fetches Hacker News posts and 1-3 star reviews of the apps
+  found, saves them, and re-runs extract, cluster, score and the idea check. Fewer than
+  `SV_AUTOCOLLECT_MIN_POSTS` (150) posts -> one expansion round with new terms (`SV_AUTOCOLLECT_MAX_ROUNDS`,
+  2). Still too few -> the report says "evidence coverage insufficient (证据覆盖不足)" instead of failing;
+  if no pain item is accepted at all, the evidence stages are marked skipped and the report is still made.
+  A source that cannot be reached is skipped with a plain message (blocked, timeout, network, rate limit);
+  the task shows the collect stage, the round, the step and per-source counts while it runs.
+  CLI: `uv run python run.py validate --auto-collect`.
 - **M9 / M10** (package `../m9_m10/`, installed by `uv sync` as a local editable path dependency): the model returns structured content; templates do the layout. Citations are an item id
   (a quote) or a cluster id (pain-level facts: authors, scores, fit, hours, competitors, prices) and are
   checked against the report. The price is always shown as an assumption; an uncited number is marked as

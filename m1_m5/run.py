@@ -79,6 +79,8 @@ def build_parser() -> argparse.ArgumentParser:
     a = sub.add_parser("validate", help="run extract -> cluster -> score -> idea-check -> match -> compete -> report")
     a.add_argument("--domain", default="")
     a.add_argument("--top", type=int, default=3)
+    a.add_argument("--auto-collect", action="store_true",
+                   help="fetch Hacker News / Google Play / App Store posts first when the database does not cover the idea")
 
     r = sub.add_parser("report", help="write outputs/report.md")
     r.add_argument("--json", action="store_true", help="also write outputs/report.json")
@@ -136,7 +138,7 @@ def main() -> None:
         show(idea_check(emb, db, s, llm))
     elif args.cmd == "validate":
         from sv.pipeline import validate
-        show(validate(llm, emb, db, s, args.domain, args.top))
+        show(validate(llm, emb, db, s, args.domain, args.top, auto_collect=args.auto_collect))
     elif args.cmd == "collect":
         from sv import m2_collect as col
         jobs = []

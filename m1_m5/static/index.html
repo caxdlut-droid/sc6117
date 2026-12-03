@@ -33,6 +33,10 @@ dl{display:grid;grid-template-columns:max-content 1fr;gap:4px 12px;margin:0}dt{c
 .pain h3{font-size:15px;margin:0 0 4px}
 blockquote{margin:6px 0;padding-left:10px;border-left:3px solid var(--line);color:var(--muted);font-size:14px}
 ol.stages{padding-left:20px;margin:6px 0}
+.steps{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0}.steps span{font-size:12px;padding:2px 8px;border-radius:10px;background:#eee;color:#666}
+.steps .done{background:#d9f2e3;color:#1b6b3a}.steps .run{background:#dbe8ff;color:#1d4ed8;font-weight:600}.steps .skip{background:#f3f3f3;color:#999;text-decoration:line-through}.steps .fail{background:#fde2e2;color:#b42318}
+.bar{height:8px;background:#eee;border-radius:4px;overflow:hidden;margin:4px 0}.bar>i{display:block;height:100%;background:#2563eb}
+table.src{border-collapse:collapse;font-size:13px;margin:4px 0}table.src td,table.src th{border:1px solid #ddd;padding:3px 8px;text-align:left}
 .hidden{display:none}
 pre{white-space:pre-wrap;word-break:break-word;font-size:13px}
 </style>
@@ -194,17 +198,44 @@ $('validate').onclick = async () => {
     poll(r.task.id);
   } catch (e) { $('task').textContent = 'Cannot validate: ' + e.message; }
 };
+const STEP_ORDER = ['collect', 'extract', 'cluster', 'score', 'idea_check', 'match', 'compete', 'report'];
+const STEP_TEXT = {plan: 'choosing search terms', find_apps: 'finding related apps', 'fetch:hackernews': 'fetching Hacker News',
+  'fetch:googleplay': 'fetching Google Play reviews', 'fetch:appstore': 'fetching App Store reviews', done: 'done'};
+function renderTask(t) {
+  const last = {};
+  t.stages.forEach(x => { last[x.stage] = x; });
+  const steps = STEP_ORDER.filter(n => n !== 'collect' || last.collect || t.current === 'collect' || t.collect).map(n => {
+    const x = last[n];
+    const cls = n === t.current && t.status === 'running' ? 'run' : !x ? '' : !x.ok ? 'fail' : x.skipped ? 'skip' : 'done';
+    return `<span class="${cls}" title="${x && x.error ? esc(x.error) : ''}">${esc(n)}${cls === 'run' ? ' …' : ''}</span>`;
+  }).join('');
+  let h = `Task ${esc(t.id)}: <b>${esc(t.status)}</b><div class="steps">${steps}</div>`;
+  const c = t.collect;
+  if (c) {
+    const pct = Math.min(100, Math.round(100 * (c.found || 0) / (c.target || 1)));
+    h += `<div><b>Collecting evidence</b> (${esc(c.reason || '')}) · round ${c.round}/${c.max_rounds}` +
+      (c.step && c.status === 'running' ? ` · ${esc(STEP_TEXT[c.step] || c.step)}` : '') +
+      ` · ${c.found} / ${c.target} posts found, ${c.new_posts} new</div><div class="bar"><i style="width:${pct}%"></i></div>` +
+      '<table class="src"><tr><th>source</th><th>found</th><th>new</th><th>failed requests</th></tr>' +
+      Object.entries(c.sources || {}).map(([k, v]) => `<tr><td>${esc(k)}</td><td>${v.found}</td><td>${v.new}</td><td>${v.errors ? `<span class="bad">${v.errors}</span>` : 0}</td></tr>`).join('') + '</table>';
+    if ((c.queries || []).length) h += `<p class="muted">Search terms: ${c.queries.map(q => esc([...q.hn_queries, ...q.app_search_terms].join(', '))).join(' | ')}</p>`;
+    (c.messages || []).forEach(m => { h += `<p class="warn">${esc(m)}</p>`; });
+    if (c.status === 'insufficient' && c.note) h += `<p class="warn"><b>${esc(c.note)}</b></p>`;
+  }
+  t.stages.filter(x => !x.ok).forEach(x => { h += `<p class="bad">${esc(x.stage)} failed: ${esc(x.error || '')}</p>`; });
+  if (t.error && !t.stages.some(x => !x.ok)) h += `<p class="bad">${esc(t.error)}</p>`;
+  $('task').innerHTML = h;
+}
 async function poll(tid) {
   busy($('validate'), true);
   for (;;) {
-    const t = await api('GET', `/api/tasks/${tid}`);
-    $('task').innerHTML = `Task ${esc(t.id)}: <b>${esc(t.status)}</b>` +
-      (t.stages.length ? '<ol class="stages">' + t.stages.map(x =>
-        `<li>${esc(x.stage)} ${x.ok ? '<span class="tag good">ok</span>' : '<span class="tag bad">failed</span>'} ${x.seconds}s ${x.error ? esc(x.error) : ''}</li>`).join('') + '</ol>' : '') +
-      (t.error ? `<p class="bad">${esc(t.error)}</p>` : '');
+    let t;
+    try { t = await api('GET', `/api/tasks/${tid}`); }
+    catch (e) { $('task').innerHTML = `<p class="bad">Cannot reach the server (${esc(e.message)}); retrying…</p>`; await new Promise(r => setTimeout(r, 5000)); continue; }
+    renderTask(t);
     if (t.status === 'done') { await showReport(t.report_id); break; }
     if (t.status === 'failed') break;
-    await new Promise(r => setTimeout(r, 2500));
+    await new Promise(r => setTimeout(r, 2000));
   }
   busy($('validate'), false);
 }
@@ -220,6 +251,10 @@ async function showReport(rid) {
   $('reportBar').querySelectorAll('button').forEach(b => b.onclick = () => showReport(b.dataset.rid));
   const ic = rep.idea_check || {};
   let h = `<p>Report <b>${esc(rid)}</b> for idea v${r.idea_version}. Evidence check: ${verdictTag(ic.verdict)} · ${ic.matched_authors ?? 0} authors state this problem.</p>`;
+  const cov = rep.evidence_coverage;
+  if (cov && cov.status === 'insufficient') h += `<p class="warn"><b>Evidence coverage insufficient (证据覆盖不足).</b> ${esc(cov.note || '')}</p>`;
+  if (cov && cov.status !== 'covered') (cov.messages || []).forEach(m => { h += `<p class="warn">${esc(m)}</p>`; });
+  if (cov && cov.status === 'sufficient') h += `<p class="muted">Collected ${cov.found} posts for this idea (${cov.new_posts} new) before analysing.</p>`;
   const stale = s.idea && s.idea.version !== r.idea_version;
   if (stale) h += `<p class="warn">The idea changed since this report (now v${s.idea.version}); validate again before confirming.</p>`;
   $('confirmBtn').disabled = !!stale;

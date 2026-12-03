@@ -9,8 +9,9 @@ Endpoints (plan's interface list, plus what the three layers need):
   POST /api/sessions/{id}/messages           answer -> profile or idea updated, next questions
   POST /api/sessions/{id}/documents          upload a business plan (PDF / DOCX / TXT / MD)
   PATCH /api/sessions/{id}/profile           edit profile fields directly
-  POST /api/sessions/{id}/validate           start validation of the current idea version (task)
-  GET  /api/tasks/{id}                       task status, per-stage results, report id
+  POST /api/sessions/{id}/validate           start validation of the current idea version (task);
+                                             collects evidence first when the database lacks it
+  GET  /api/tasks/{id}                       task status, per-stage results, collection progress, report id
   GET  /api/reports/{id}                     report snapshot (JSON)
   GET  /api/reports/{id}/export              the same snapshot as a Markdown download
   POST /api/sessions/{id}/confirm            lock the idea version + report for generation
@@ -68,6 +69,8 @@ class ValidateIn(BaseModel):
     domain: str = ""
     refresh_evidence: bool = False    # also re-run M2 extract/cluster and M3 (slow, shared)
     top: int = Field(3, ge=1, le=5)
+    auto_collect: bool | None = None  # fetch evidence when the database does not cover the idea
+                                      # (None = the SV_AUTO_COLLECT setting, on by default)
 
 
 class ConfirmIn(BaseModel):
@@ -265,7 +268,17 @@ def create_app(settings: Settings | None = None, llm_client=None) -> FastAPI:
                                   **{f: idea[f] for f in IDEA_FIELDS if idea.get(f)})
                 has_scores = bool(db.query("SELECT 1 FROM scores LIMIT 1"))
                 stages = (EVIDENCE_STAGES if body.refresh_evidence or not has_scores else ()) + IDEA_STAGES
-                res = pipeline.validate(llm, emb, db, s, body.domain, body.top, stages)
+                auto = s.auto_collect if body.auto_collect is None else body.auto_collect
+
+                def progress(info: dict) -> None:
+                    task["stages"], task["current"] = info["stages"], info.get("current")
+                    if "collect" in info:
+                        task["collect"] = info["collect"]
+                    store.update_task(task)
+
+                res = pipeline.validate(llm, emb, db, s, body.domain, body.top, stages,
+                                        auto_collect=auto, progress=progress)
+                task["current"] = None
                 task["stages"] = res["stages"]
                 if res["ok"]:
                     rep = pipeline.report_json(db)

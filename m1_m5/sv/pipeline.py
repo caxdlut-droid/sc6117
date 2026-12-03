@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import logging
 import time
+from collections.abc import Callable
 
 from .config import Settings
 from .db import Database
@@ -53,22 +54,48 @@ def set_idea(db: Database, llm: LLM | None = None, text: str = "", note: str = "
 
 
 STAGES = ("extract", "cluster", "score", "idea_check", "match", "compete", "report")
+NEEDS_EVIDENCE = ("cluster", "score", "match", "compete")   # skipped when there is no accepted pain item
 
 
 def validate(llm: LLM, emb: Embedder, db: Database, s: Settings, domain: str = "",
-             top: int = 3, stages: tuple[str, ...] = STAGES) -> dict:
+             top: int = 3, stages: tuple[str, ...] = STAGES, auto_collect: bool = False,
+             progress: Callable[[dict], None] | None = None) -> dict:
     """Runs the M2-M5 stages in order. A failed stage stops the run (later stages depend on
-    it); the result says which stage failed and why, and what already succeeded is kept."""
-    from .m1_idea import idea_check
+    it); the result says which stage failed and why, and what already succeeded is kept.
+
+    auto_collect=True adds the "collect" stage when the database does not cover the idea:
+      - database empty -> collect first;
+      - otherwise the evidence stages run and the idea check decides: "supported" -> go on;
+        anything else -> collect, then extract, cluster, score and idea check again (once).
+    When even after collecting there is no accepted pain item, the stages that need evidence
+    are skipped (not failed) and the report says that evidence coverage is insufficient.
+    progress(info) is called when a stage starts and during collection."""
+    from .m1_idea import idea_check, latest_idea
+    from .m2_autocollect import auto_collect as run_auto_collect, mark_covered
     from .m2_cluster import run_clustering
-    from .m2_extract import run_extraction
+    from .m2_extract import accepted_items, run_extraction
     from .m3_score import run_annotation, run_scoring
     from .m4_fit import run_fit
     from .m5_competitors import run_competitors
     from .report import build_report
 
+    out = {"stages": [], "ok": True}
+    ctx = {"domain": domain, "collected": False, "reason": ""}
+
+    def emit(**kw) -> None:
+        if progress:
+            progress({"stages": list(out["stages"]), **kw})
+
+    def collect():
+        res = run_auto_collect(llm, db, s, latest_idea(db) or {}, ctx["reason"],
+                               lambda info: emit(current="collect", collect=info))
+        ctx["collected"] = True
+        ctx["domain"] = ctx["domain"] or res.get("domain", "")
+        return res
+
     steps = {
-        "extract": lambda: run_extraction(llm, db, s, domain),
+        "collect": collect,
+        "extract": lambda: run_extraction(llm, db, s, ctx["domain"]),
         "cluster": lambda: run_clustering(llm, emb, db, s),
         "score": lambda: {**run_annotation(llm, db, s), "clusters_scored": len(run_scoring(db, s))},
         "idea_check": lambda: {k: v for k, v in idea_check(emb, db, s, llm).items() if k != "nearest"},
@@ -76,19 +103,50 @@ def validate(llm: LLM, emb: Embedder, db: Database, s: Settings, domain: str = "
         "compete": lambda: {"scanned": [x["cluster_id"] for x in run_competitors(llm, db, s, top)]},
         "report": lambda: {"path": build_report(db)},
     }
-    out = {"stages": [], "ok": True}
-    for name in stages:
+    queue = list(stages)
+    if auto_collect:
+        db.execute("DELETE FROM meta WHERE key='evidence_coverage'")
+        if not db.query("SELECT 1 FROM raw_posts LIMIT 1"):
+            ctx["reason"] = "database empty"
+            queue = ["collect", "extract", "cluster"] + [x for x in queue if x not in ("extract", "cluster")]
+    no_evidence = False
+    while queue:
+        name = queue.pop(0)
+        if no_evidence and name in NEEDS_EVIDENCE:
+            out["stages"].append({"stage": name, "ok": True, "skipped": True, "seconds": 0.0,
+                                  "result": {"reason": "no accepted pain items (evidence coverage insufficient)"}})
+            continue
+        emit(current=name)
         t0 = time.time()
         try:
             res = steps[name]()
-            out["stages"].append({"stage": name, "ok": True, "seconds": round(time.time() - t0, 1),
-                                  "result": res})
         except (Exception, SystemExit) as e:  # noqa: BLE001
             log.exception("stage %s failed", name)
             out["stages"].append({"stage": name, "ok": False, "seconds": round(time.time() - t0, 1),
                                   "error": str(e)[:500]})
             out["ok"] = False
             break
+        out["stages"].append({"stage": name, "ok": True, "seconds": round(time.time() - t0, 1), "result": res})
+        if not auto_collect:
+            continue
+        if name == "extract" and not accepted_items(db):
+            if not ctx["collected"]:
+                ctx["reason"] = "no accepted pain items in the database"
+                queue = ["collect", "extract"] + queue
+            else:
+                no_evidence = True
+        elif name == "idea_check" and not ctx["collected"] and not no_evidence:
+            if res.get("verdict") == "supported":
+                mark_covered(db, latest_idea(db) or {}, res["verdict"])
+            else:
+                ctx["reason"] = f"idea check: {res.get('verdict')}"
+                queue = ["collect", "extract", "cluster", "score", "idea_check"] + queue
+        elif name == "idea_check" and ctx["collected"]:
+            cov = db.get_json("meta", "key", "evidence_coverage")
+            if cov:
+                cov["verdict_after"] = res.get("verdict")
+                db.put_json("meta", "key", "evidence_coverage", cov)
+    emit(current=None)
     return out
 
 
@@ -114,6 +172,7 @@ def report_json(db: Database) -> dict:
                       "counter_evidence": counter_evidence(f, sc, scan)})
     return {"idea": latest_idea(db), "profile": prof, "traceability": traceability(db),
             "idea_check": db.get_json("meta", "key", "idea_check"),
+            "evidence_coverage": db.get_json("meta", "key", "evidence_coverage"),
             "sensitivity": db.get_json("meta", "key", "m3_sensitivity"), "pains": ideas,
             "usage": db.query("SELECT purpose, COUNT(*) calls, SUM(cache_hit) cache_hits, "
                               "SUM(prompt_tokens) prompt_tokens, SUM(completion_tokens) completion_tokens "
