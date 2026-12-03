@@ -1,7 +1,8 @@
-# Startup Validator — M1–M5, M11, M9, M10 and web app (DeepSeek, Python 3.12)
+# Startup Validator — M1–M5 and web app (DeepSeek, Python 3.12)
 
 Implements the compulsory modules of the Track 2 workflow (`Startup_Validator_Workflow`), plus the
-plan's decision layer (M11 advice, confirm) and generation layer (M9 landing page, M10 browser pitch),
+plan's decision layer (report snapshot, change the idea, confirm) and the web app that drives the
+generation layer (M9 landing page, M10 browser pitch — code in the separate `../m9_m10/` package),
 served by a FastAPI web app (see "Web app and API"):
 
 ```
@@ -56,7 +57,7 @@ uv run uvicorn app:create_app --factory --port 8000
 # open http://localhost:8000  (API docs: http://localhost:8000/docs)
 ```
 The page walks through the three layers: conversation (profile, then idea; edit the profile directly)
-→ validate (task with per-stage progress) → report, Markdown download, M11 advice, change the idea,
+→ validate (task with per-stage progress) → report, Markdown download, change the idea,
 confirm, or stop → generate the M9 landing page and M10 pitch deck, preview them, edit the copy
 (saved as a new version) and see landing-page sign-ups.
 
@@ -68,7 +69,6 @@ confirm, or stop → generate the M9 landing page and M10 pitch deck, preview th
 | `PATCH /api/sessions/{id}/profile` | edit profile fields (unknown fields rejected) |
 | `POST /api/sessions/{id}/validate`, `GET /api/tasks/{id}` | validate the current idea version on a worker thread; poll status and stages |
 | `GET /api/reports/{id}`, `GET /api/reports/{id}/export` | immutable report snapshot (JSON / Markdown download) |
-| `POST /api/reports/{id}/advice` | M11 Kill / Pivot advice (switch off with `SV_M11_ENABLED=0`) |
 | `POST /api/sessions/{id}/confirm` | lock the idea version + report; refused if the idea changed since the report |
 | `POST /api/generations`, `GET`/`PUT /api/generations/{id}` | M9 `landing` / M10 `pitch` content; edits become new versions |
 | `GET /api/generations/{id}/html` | rendered landing page / browser slide deck (prev / next, full screen, notes, sources) |
@@ -86,11 +86,7 @@ How it works:
   workspace under one lock and saves the report as a snapshot with its idea version, so later runs never
   change an earlier report. The evidence base (posts, clusters) is shared; validation re-runs M3 scoring
   (cheap, cached) and the idea stages, and re-runs M2 only on the first run or with `refresh_evidence`.
-- **M11** (`sv/deliverables.py`): rule gate first (idea-check verdict, payment evidence of the matched
-  clusters), then a devil's-advocate prompt. Code removes cited ids that are not in the report, refuses
-  `continue` when the gate does not allow it or no supporting evidence is cited, and clears the pivot text
-  unless the verdict is pivot. Advice never blocks saving, changing or confirming.
-- **M9 / M10**: the model returns structured content; templates do the layout. Citations are an item id
+- **M9 / M10** (package `../m9_m10/`, installed by `uv sync` as a local editable path dependency): the model returns structured content; templates do the layout. Citations are an item id
   (a quote) or a cluster id (pain-level facts: authors, scores, fit, hours, competitors, prices) and are
   checked against the report. The price is always shown as an assumption; an uncited number is marked as
   an assumption; slides are put in the fixed order; problem points without evidence show "to be verified".

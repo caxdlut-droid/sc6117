@@ -1,9 +1,9 @@
 """Sessions, tasks and versioned records for the web backend (plan sections 2-3).
 
 Data objects (plan): FounderProfile + IdeaVersion live in a session; a validation run
-writes a ValidationReport snapshot (immutable, with its idea version); DecisionAdvice
-(M11) is stored per report; ConfirmedIdea locks one idea version + one report;
-GeneratedAsset (M9 landing / M10 pitch) records both ids and keeps every edited version.
+writes a ValidationReport snapshot (immutable, with its idea version); ConfirmedIdea
+locks one idea version + one report; GeneratedAsset (M9 landing / M10 pitch, built by the
+m9_m10 package) records both ids and keeps every edited version.
 
 The evidence base (posts, clusters, scores) is shared by all sessions. A validation run
 copies the session's profile and idea into the workspace and runs under one global lock,
@@ -24,7 +24,6 @@ CREATE TABLE IF NOT EXISTS tasks(id TEXT PRIMARY KEY, session_id TEXT, kind TEXT
   created_at TEXT, updated_at TEXT, data TEXT);
 CREATE TABLE IF NOT EXISTS reports(id TEXT PRIMARY KEY, session_id TEXT, idea_version INTEGER,
   created_at TEXT, data TEXT, markdown TEXT);
-CREATE TABLE IF NOT EXISTS advice(report_id TEXT PRIMARY KEY, created_at TEXT, data TEXT);
 CREATE TABLE IF NOT EXISTS confirmations(id TEXT PRIMARY KEY, session_id TEXT, idea_version INTEGER,
   report_id TEXT, created_at TEXT, data TEXT);
 CREATE TABLE IF NOT EXISTS generations(id TEXT PRIMARY KEY, confirmed_id TEXT, kind TEXT,
@@ -115,16 +114,6 @@ class Store:
     def list_reports(self, sid: str) -> list[dict]:
         return self.db.query("SELECT id, idea_version, created_at FROM reports WHERE session_id=? "
                              "ORDER BY created_at", (sid,))
-
-    # ---------------- advice
-    def get_advice(self, rid: str) -> dict | None:
-        rows = self.db.query("SELECT data FROM advice WHERE report_id=?", (rid,))
-        return json.loads(rows[0]["data"]) if rows else None
-
-    def save_advice(self, rid: str, data: dict) -> dict:
-        self.db.execute("INSERT OR REPLACE INTO advice(report_id, created_at, data) VALUES (?,?,?)",
-                        (rid, now(), json.dumps(data, ensure_ascii=False)))
-        return data
 
     # ---------------- confirmations
     def confirm(self, session: dict, report: dict) -> dict:

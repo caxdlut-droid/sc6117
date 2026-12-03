@@ -13,7 +13,6 @@ Endpoints (plan's interface list, plus what the three layers need):
   GET  /api/tasks/{id}                       task status, per-stage results, report id
   GET  /api/reports/{id}                     report snapshot (JSON)
   GET  /api/reports/{id}/export              the same snapshot as a Markdown download
-  POST /api/reports/{id}/advice              M11 Kill / Pivot advice (optional feature)
   POST /api/sessions/{id}/confirm            lock the idea version + report for generation
   POST /api/generations                      M9 landing or M10 pitch from a confirmation
   GET  /api/generations/{id}                 generated content (latest or ?version=)
@@ -35,7 +34,7 @@ from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse
 from pydantic import BaseModel, Field
 
-from sv import deliverables as dv
+import m9_m10
 from sv import pipeline
 from sv.config import Settings
 from sv.db import Database
@@ -131,7 +130,7 @@ def create_app(settings: Settings | None = None, llm_client=None) -> FastAPI:
 
     @app.get("/api/health")
     def health():
-        return {"ok": True, "m11_enabled": s.m11_enabled, "model": s.model_main}
+        return {"ok": True, "model": s.model_main}
 
     # ---------------------------------------------------------------- layer 1: conversation
     @app.post("/api/sessions", status_code=201)
@@ -323,16 +322,6 @@ def create_app(settings: Settings | None = None, llm_client=None) -> FastAPI:
         return PlainTextResponse(r["markdown"], media_type="text/markdown; charset=utf-8",
                                  headers={"Content-Disposition": f'attachment; filename="report_{rid}.md"'})
 
-    @app.post("/api/reports/{rid}/advice")
-    def advice(rid: str, refresh: bool = False):
-        if not s.m11_enabled:
-            raise HTTPException(404, "M11 advice is switched off (SV_M11_ENABLED=0); save / continue / "
-                                     "stop are unaffected")
-        r = need(store.get_report(rid), "report")
-        if not refresh and (cached := store.get_advice(rid)):
-            return cached
-        return store.save_advice(rid, {"report_id": rid, **llm_call(dv.advise, llm, r["report"])})
-
     @app.post("/api/sessions/{sid}/confirm", status_code=201)
     def confirm(sid: str, body: ConfirmIn):
         ses = need(store.get_session(sid), "session")
@@ -358,7 +347,7 @@ def create_app(settings: Settings | None = None, llm_client=None) -> FastAPI:
         if existing and existing["versions"] >= s.max_generations_per_asset:
             raise HTTPException(429, "generation limit for this asset reached; edit the copy instead")
         rep = store.get_report(conf["report_id"])["report"]
-        content = llm_call(dv.generate, llm, body.kind, conf, rep)
+        content = llm_call(m9_m10.generate, llm, body.kind, conf, rep)
         return store.save_generation(conf["id"], body.kind, content, "model",
                                      existing["id"] if existing else None)
 
@@ -372,7 +361,7 @@ def create_app(settings: Settings | None = None, llm_client=None) -> FastAPI:
         conf = store.get_confirmation(g["confirmed_id"])
         rep = store.get_report(conf["report_id"])["report"]
         try:
-            content = dv.validate_edit(g["kind"], body.content, rep)
+            content = m9_m10.validate_edit(g["kind"], body.content, rep)
         except Exception as e:  # noqa: BLE001  (pydantic ValidationError and friends)
             raise HTTPException(422, f"edited content does not match the {g['kind']} schema: {e}") from e
         return store.save_generation(g["confirmed_id"], g["kind"], content, "edit", gid)
@@ -383,8 +372,8 @@ def create_app(settings: Settings | None = None, llm_client=None) -> FastAPI:
         conf = store.get_confirmation(g["confirmed_id"])
         rep = store.get_report(conf["report_id"])["report"]
         if g["kind"] == "landing":
-            return dv.render_landing(g["content"], rep, gid)
-        return dv.render_pitch(g["content"], rep)
+            return m9_m10.render_landing(g["content"], rep, gid)
+        return m9_m10.render_pitch(g["content"], rep)
 
     @app.post("/api/generations/{gid}/signups", status_code=201)
     def signup(gid: str, body: SignupIn):

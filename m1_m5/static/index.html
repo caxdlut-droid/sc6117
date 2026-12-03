@@ -38,7 +38,7 @@ pre{white-space:pre-wrap;word-break:break-word;font-size:13px}
 </style>
 </head>
 <body>
-<header><h1>Startup Validator</h1><span class="muted">M1–M5 validation · M11 advice · M9 landing page · M10 pitch</span>
+<header><h1>Startup Validator</h1><span class="muted">M1–M5 validation · M9 landing page · M10 pitch</span>
 <span class="muted" id="sid"></span></header>
 <main>
   <!-- Layer 1 -->
@@ -81,12 +81,10 @@ pre{white-space:pre-wrap;word-break:break-word;font-size:13px}
     <div id="report"></div>
     <div class="row">
       <a id="download" class="tag" href="#">Save report (Markdown)</a>
-      <button id="adviceBtn">Advice (M11)</button>
       <button id="backBtn">Change the idea</button>
       <button class="primary" id="confirmBtn">Confirm this idea → generate</button>
       <button id="stopBtn">Stop here</button>
     </div>
-    <div id="advice"></div>
   </section>
 
   <!-- Layer 3 -->
@@ -215,7 +213,7 @@ async function poll(tid) {
 const verdictTag = v => `<span class="tag ${v === 'supported' ? 'good' : v === 'weak_evidence' ? 'warn' : 'bad'}">${esc(v)}</span>`;
 async function showReport(rid) {
   const r = await api('GET', `/api/reports/${rid}`); REPORT = r; const rep = r.report;
-  $('reportCard').classList.remove('hidden'); $('advice').innerHTML = '';
+  $('reportCard').classList.remove('hidden');
   $('download').href = `/api/reports/${rid}/export`;
   const s = await api('GET', `/api/sessions/${SID}`);
   $('reportBar').innerHTML = 'Reports: ' + s.reports.map(x => `<button data-rid="${esc(x.id)}" ${x.id === rid ? 'class="primary"' : ''}>v${x.idea_version} · ${esc(x.created_at.slice(0,16))}</button>`).join(' ');
@@ -240,20 +238,6 @@ async function showReport(rid) {
   }
   $('report').innerHTML = h;
 }
-$('adviceBtn').onclick = async () => {
-  busy($('adviceBtn'), true); $('advice').textContent = 'Asking the reviewer…';
-  try {
-    const a = await api('POST', `/api/reports/${REPORT.id}/advice`);
-    const pts = xs => xs.map(p => `<li>${esc(p.text)} <span class="muted">${p.evidence_ids.map(esc).join(', ')}</span></li>`).join('');
-    $('advice').innerHTML = `<div class="card"><p><b>Advice:</b> ${verdictTag(a.verdict === 'continue' ? 'supported' : a.verdict === 'drop' ? 'drop' : a.verdict)}</p>
-      <p>${esc(a.rationale)}</p>${a.pivot_suggestion ? `<p><b>Pivot:</b> ${esc(a.pivot_suggestion)}</p>` : ''}
-      <p><b>For</b></p><ul>${pts(a.supporting)}</ul><p><b>Against</b></p><ul>${pts(a.counter_evidence)}</ul>
-      <p><b>Next steps</b></p><ul>${a.next_steps.map(x => `<li>${esc(x)}</li>`).join('')}</ul>
-      ${a.adjustments.length ? `<p class="muted">Checks: ${a.adjustments.map(esc).join('; ')}</p>` : ''}
-      <p class="muted">Advice only — you decide. Saving, changing or confirming the idea all stay available.</p></div>`;
-  } catch (e) { $('advice').textContent = 'Advice unavailable (' + e.message + '). Save, change and confirm still work.'; }
-  busy($('adviceBtn'), false);
-};
 $('backBtn').onclick = () => { $('about').value = 'idea'; $('text').focus(); say('Tell me what to change in the idea (customer, problem or solution).', 'q'); };
 $('stopBtn').onclick = () => { say('Stopped here. You can still download the report above.', 'q'); };
 $('confirmBtn').onclick = async () => {

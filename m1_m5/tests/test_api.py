@@ -1,7 +1,6 @@
-"""Web API end to end: conversation -> validation task -> report snapshot -> M11 advice ->
+"""Web API end to end: conversation -> validation task -> report snapshot ->
 confirm -> M9 landing / M10 pitch (generate, render, edit, sign up). Fake DeepSeek and
 fake web, temp database and working directory; no network."""
-import json
 import os
 import re
 import tempfile
@@ -12,7 +11,7 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 
 from app import create_app
-from sv import deliverables as dv
+import m9_m10
 from sv import m5_competitors as m5
 from sv.config import Settings
 from sv.db import Database
@@ -24,7 +23,7 @@ ITEM = re.compile(r"\[((?:reddit_t3_e|hn_t)\d+)\]")
 
 
 class FakeDeepSeekApi(FakeDeepSeek):
-    """Pipeline fake + the idea follow-up and the M11 / M9 / M10 prompts."""
+    """Pipeline fake + the idea follow-up and the M9 / M10 prompts."""
 
     def route(self, system, user):
         if system.startswith("You record a founder's startup idea") and "exchange students" in user:
@@ -35,11 +34,6 @@ class FakeDeepSeekApi(FakeDeepSeek):
                     "problem": "Tracking and splitting shared household expenses among flatmates is tedious",
                     "solution": "a web app that splits shared bills", "follow_up_questions": []}
         ids = ITEM.findall(user)
-        if system.startswith("You are a sceptical startup reviewer"):
-            return {"verdict": "continue", "rationale": "Several flatmates describe the problem.",
-                    "supporting": [{"text": "flatmates track bills by hand", "evidence_ids": ids[:1] + ["made_up_1"]}],
-                    "counter_evidence": [{"text": "no one says they would pay", "evidence_ids": []}],
-                    "pivot_suggestion": "should be dropped", "next_steps": ["interview 5 hall residents"]}
         if system.startswith("You write the copy for a one-page customer landing page"):
             return {"product_name": "HallSplit", "headline": "Split hall bills without the spreadsheet",
                     "subheadline": "For flatmates who share rent, utilities and groceries.",
@@ -141,7 +135,7 @@ class ApiTest(unittest.TestCase):
         self.assertEqual(self.c.get("/api/sessions/nope").status_code, 404)
 
     # ------------------------------------------------------------------ layers 2 and 3
-    def test_validate_report_advice_confirm_generate(self):
+    def test_validate_report_confirm_generate(self):
         sid = self.ready_session()
         task = self.validate(sid)
         self.assertEqual([x["stage"] for x in task["stages"]],
@@ -161,16 +155,6 @@ class ApiTest(unittest.TestCase):
         self.assertEqual([x["stage"] for x in task2["stages"]], ["score", "idea_check", "match", "compete", "report"])
         self.assertNotEqual(task2["report_id"], rid)
         self.assertEqual(len(self.c.get(f"/api/sessions/{sid}").json()["reports"]), 2)
-
-        # M11: invented ids removed, pivot text cleared for a non-pivot verdict, cached
-        adv = self.c.post(f"/api/reports/{rid}/advice").json()
-        self.assertEqual(adv["verdict"], "continue")
-        self.assertNotIn("made_up_1", adv["supporting"][0]["evidence_ids"])
-        self.assertEqual(adv["pivot_suggestion"], "")
-        self.assertTrue(any("not in the report" in a for a in adv["adjustments"]))
-        calls = self.fake.calls
-        self.c.post(f"/api/reports/{rid}/advice")
-        self.assertEqual(self.fake.calls, calls)
 
         # confirm, then generate
         conf = self.c.post(f"/api/sessions/{sid}/confirm", json={"report_id": rid})
@@ -197,7 +181,7 @@ class ApiTest(unittest.TestCase):
 
         pitch = self.c.post("/api/generations", json={"confirmed_id": cid, "kind": "pitch"}).json()
         slides = pitch["content"]["slides"]
-        self.assertEqual([x["key"] for x in slides], list(dv.SLIDE_ORDER))      # template order
+        self.assertEqual([x["key"] for x in slides], list(m9_m10.SLIDE_ORDER))      # template order
         cust = next(x for x in slides if x["key"] == "customer")
         self.assertTrue(cust["bullets"][0]["is_assumption"])                    # uncited number
         deck = self.c.get(f"/api/generations/{pitch['id']}/html").text
@@ -228,7 +212,7 @@ class ApiTest(unittest.TestCase):
         self.assertEqual(stale.status_code, 409)
         self.assertTrue(self.c.get("/api/usage").json())
 
-    def test_duplicate_submission_and_m11_switch(self):
+    def test_duplicate_submission_and_no_m11_endpoint(self):
         sid = self.ready_session()
         store = Store(Database(self.s.db_path))
         ses = store.get_session(sid)
@@ -238,53 +222,10 @@ class ApiTest(unittest.TestCase):
         r = self.c.post(f"/api/sessions/{sid}/validate", json={})
         self.assertEqual((r.status_code, r.json()["duplicate"], r.json()["task"]["id"]), (202, True, running["id"]))
 
-        s_off = Settings(db_path=self.s.db_path, embed_backend="tfidf", m11_enabled=False)
-        off = TestClient(create_app(s_off, self.fake))
         rid = store.save_report(sid, 2, {"pains": [], "idea_check": {"verdict": "supported"}}, "# r")
-        self.assertEqual(off.post(f"/api/reports/{rid}/advice").status_code, 404)
-        self.assertEqual(off.get(f"/api/reports/{rid}/export").text, "# r")   # saving still works
-
-
-class BriefTests(unittest.TestCase):
-    REP = {"idea_check": {"nearest": [{"cluster_id": "C9", "canonical_pain": "x", "n_authors": 3,
-                                       "relation": "related", "flags": ["low_evidence"]}]},
-           "pains": [{"fit": {"cluster_id": "C1", "canonical_pain": "p", "flags": ["stale"]},
-                      "score": {"n_authors": 5, "evidence": [{"item_id": "i1", "quote": "q", "source_url": "u"}]}}]}
-
-    def test_only_item_ids_are_bracketed_and_clusters_are_citable(self):
-        self.assertEqual(re.findall(r"\[([^\]]+)\]", dv.report_brief(self.REP)), ["i1"])
-        idx = dv.evidence_index(self.REP)
-        self.assertEqual(sorted(idx), ["C1", "C9", "i1"])
-        pts, dropped = dv._clean_points([{"text": "t", "evidence_ids": ["C1", "i1", "C77"]}], idx)
-        self.assertEqual((pts[0]["evidence_ids"], dropped), (["C1", "i1"], 1))
-        self.assertIn("5 authors", dv._sources(["C1"], idx))
-
-
-class AdviceGateTests(unittest.TestCase):
-    REPORT = {"idea_check": {"verdict": "weak_evidence", "matched_cluster_ids": ["C1"]},
-              "pains": [{"fit": {"cluster_id": "C1", "canonical_pain": "p"},
-                         "score": {"payment_breakdown": {"already_paying": 0, "stated_wtp": 0, "indirect": 2, "none": 3},
-                                   "evidence": [{"item_id": "i1", "quote": "q", "source_url": "u"}]}}]}
-
-    def fake_llm(self, verdict, ids):
-        class L:
-            def json(self, schema, system, user, **kw):
-                return schema(verdict=verdict, rationale="r", supporting=[{"text": "t", "evidence_ids": ids}],
-                              counter_evidence=[], pivot_suggestion="", next_steps=[])
-        return L()
-
-    def test_continue_blocked_by_rule_gate(self):
-        out = dv.advise(self.fake_llm("continue", ["i1"]), self.REPORT)
-        self.assertEqual(out["verdict"], "insufficient_evidence")
-        self.assertFalse(out["rule_gate"]["continue_allowed"])
-        self.assertTrue(any("no author pays" in r for r in out["rule_gate"]["reasons"]))
-
-    def test_continue_without_cited_support_is_downgraded(self):
-        rep = json.loads(json.dumps(self.REPORT))
-        rep["idea_check"]["verdict"] = "supported"
-        self.assertEqual(dv.advise(self.fake_llm("continue", ["nope"]), rep)["verdict"], "insufficient_evidence")
-        self.assertEqual(dv.advise(self.fake_llm("continue", ["i1"]), rep)["verdict"], "continue")
-        self.assertEqual(dv.advise(self.fake_llm("drop", []), rep)["verdict"], "drop")
+        self.assertEqual(self.c.post(f"/api/reports/{rid}/advice").status_code, 404)   # M11 removed
+        self.assertEqual(self.c.get(f"/api/reports/{rid}/export").text, "# r")
+        self.assertNotIn("m11_enabled", self.c.get("/api/health").json())
 
 
 if __name__ == "__main__":
