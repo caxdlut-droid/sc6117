@@ -11,6 +11,7 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
+import m9_m10
 from app import create_app
 from sv import deliverables as dv
 from sv import m5_competitors as m5
@@ -197,7 +198,7 @@ class ApiTest(unittest.TestCase):
 
         pitch = self.c.post("/api/generations", json={"confirmed_id": cid, "kind": "pitch"}).json()
         slides = pitch["content"]["slides"]
-        self.assertEqual([x["key"] for x in slides], list(dv.SLIDE_ORDER))      # template order
+        self.assertEqual([x["key"] for x in slides], list(m9_m10.SLIDE_ORDER))      # template order
         cust = next(x for x in slides if x["key"] == "customer")
         self.assertTrue(cust["bullets"][0]["is_assumption"])                    # uncited number
         deck = self.c.get(f"/api/generations/{pitch['id']}/html").text

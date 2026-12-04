@@ -36,8 +36,8 @@ from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse
 from pydantic import BaseModel, Field
 
-from sv import deliverables as dv
-from sv import pipeline
+import m9_m10
+from sv import deliverables as dv, pipeline
 from sv.config import Settings
 from sv.db import Database
 from sv.embed import Embedder
@@ -371,7 +371,7 @@ def create_app(settings: Settings | None = None, llm_client=None) -> FastAPI:
         if existing and existing["versions"] >= s.max_generations_per_asset:
             raise HTTPException(429, "generation limit for this asset reached; edit the copy instead")
         rep = store.get_report(conf["report_id"])["report"]
-        content = llm_call(dv.generate, llm, body.kind, conf, rep)
+        content = llm_call(m9_m10.generate, llm, body.kind, conf, rep)
         return store.save_generation(conf["id"], body.kind, content, "model",
                                      existing["id"] if existing else None)
 
@@ -385,7 +385,7 @@ def create_app(settings: Settings | None = None, llm_client=None) -> FastAPI:
         conf = store.get_confirmation(g["confirmed_id"])
         rep = store.get_report(conf["report_id"])["report"]
         try:
-            content = dv.validate_edit(g["kind"], body.content, rep)
+            content = m9_m10.validate_edit(g["kind"], body.content, rep)
         except Exception as e:  # noqa: BLE001  (pydantic ValidationError and friends)
             raise HTTPException(422, f"edited content does not match the {g['kind']} schema: {e}") from e
         return store.save_generation(g["confirmed_id"], g["kind"], content, "edit", gid)
@@ -396,8 +396,8 @@ def create_app(settings: Settings | None = None, llm_client=None) -> FastAPI:
         conf = store.get_confirmation(g["confirmed_id"])
         rep = store.get_report(conf["report_id"])["report"]
         if g["kind"] == "landing":
-            return dv.render_landing(g["content"], rep, gid)
-        return dv.render_pitch(g["content"], rep)
+            return m9_m10.render_landing(g["content"], rep, gid)
+        return m9_m10.render_pitch(g["content"], rep)
 
     @app.post("/api/generations/{gid}/signups", status_code=201)
     def signup(gid: str, body: SignupIn):

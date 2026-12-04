@@ -1,9 +1,11 @@
 # SC6117 Group 03 · Startup Validator
 
-帮早期创始人用**真实用户反馈**验证创业想法：先收集公开评论和帖子并做证据评分，再评估创始人是否适合做、扫描竞品，给出继续、转向或放弃的建议，最后生成客户落地页和路演网页。
+帮早期创始人用**真实用户反馈**验证创业想法：先收集公开评论和帖子并做证据评分，再评估创始人是否适合做、扫描竞品，生成可追溯的验证报告并给出继续、转向或放弃的建议，最后生成客户落地页和路演网页。
 
 > 规划和分工见 [`Startup_Validator_Project_Plan.md`](Startup_Validator_Project_Plan.md)。
-> 代码都在 [`m1_m5/`](m1_m5/) 目录里，技术细节见 [`m1_m5/README.md`](m1_m5/README.md)。
+> 代码分两个文件夹：
+> - [`m1_m5/`](m1_m5/)：M1–M5 验证、报告、M11 建议、网页应用和接口，技术细节见 [`m1_m5/README.md`](m1_m5/README.md)
+> - [`m9_m10/`](m9_m10/)：M9 落地页和 M10 路演页，独立的 Python 包，说明见 [`m9_m10/README.md`](m9_m10/README.md)。网页应用通过本地路径依赖调用它
 
 ## 完成情况
 
@@ -16,11 +18,11 @@
 | | M4 创始人匹配（最精简 MVP、工时估算、0–4 分） | ✅ | `sv/m4_fit.py` |
 | | M5 竞品扫描（价格须为页面原文、功能矩阵、空白点、相关性过滤） | ✅ | `sv/m5_competitors.py` |
 | 第二层：用户决策 | 报告快照与 Markdown 下载、返回修改、确认想法、停在这里 | ✅ | `app.py`、`sv/sessions.py` |
-| | M11 Kill / Pivot 建议（试验功能，可关闭） | ✅ | `sv/deliverables.py` |
-| 第三层：生成成果 | M9 客户落地页（编辑预览、报名入口） | ✅ | `sv/deliverables.py` |
-| | M10 浏览器路演页（6 页，翻页、全屏、查看出处） | ✅ | `sv/deliverables.py` |
+| | M11 Kill / Pivot 建议（试验功能，可关闭） | ✅ | sv/deliverables.py |
+| 第三层：生成成果 | M9 客户落地页（编辑预览、报名入口） | ✅ | `m9_m10/m9_m10/landing.py` |
+| | M10 浏览器路演页（6 页，翻页、全屏、查看出处） | ✅ | `m9_m10/m9_m10/pitch.py` |
 | 接口与前端 | FastAPI 接口（规划第 3 节全部接口）和同源网页 | ✅ | `app.py`、`static/index.html` |
-| 测试 | 74 个离线测试，不需要 key 或网络 | ✅ | `tests/` |
+| 测试 | 离线测试，不需要 key 或网络 | ✅ | `m1_m5/tests/`、`m9_m10/tests/` |
 
 核心原则：**LLM 只做抽取、归类和总结，不凭空生成事实。**
 - 每条痛点都带来源链接和经代码校验的原文引文。
@@ -51,6 +53,8 @@ uv run uvicorn app:create_app --factory --port 8000
 uv run python -m unittest discover -s tests -v
 ```
 
+M9 / M10 的测试在 `m9_m10/` 里单独运行，见 [`m9_m10/README.md`](m9_m10/README.md)。
+
 命令行逐步运行（采集 → 抽取 → 聚类 → 评分 → 匹配 → 竞品 → 报告）：见 [`m1_m5/README.md`](m1_m5/README.md) 的 "Run" 一节，或者在仓库根目录运行 `uv run --project m1_m5 python main.py --help`。
 
 第一次运行会下载本地向量模型 BGE（约 70 MB）。所有 LLM 调用都缓存在 `m1_m5/data/sv.db`，重跑不再花钱。
@@ -70,10 +74,11 @@ uv run python -m unittest discover -s tests -v
 
 结论摘要：
 - 最强的痛点是"核心功能被付费订阅或免费版额度限制"，185 位独立作者，覆盖 3 个平台。
-- M11 给出"证据不足"：143 位作者没有付费信号，而方案是一个没有收入模式的免费应用。
+- 反证：185 位作者中有 143 位没有任何付费信号，而方案是一个没有收入模式的免费应用。
 
 ## 给队友：交接说明
 
+- **M9 / M10（B 席）：** 代码独立在 `m9_m10/`，可以单独开发和测试（`cd m9_m10 && uv sync && uv run python -m unittest discover -s tests`）。
 - **前端（A、B 席）：** `static/index.html` 是一个能用的完整流程，可以作为参考，或直接替换成 Vue。接口清单见 `m1_m5/README.md` 的 "Web app and API" 一节。
 - **后端（C 席）：** 接口在 `app.py`，会话、报告快照、确认记录和生成版本在 `sv/sessions.py`，后端可调用的函数在 `sv/pipeline.py`。
 - **数据（D 席）：** 采集入口是 `run.py collect` 和 `run.py import`（可导入人工整理的 G2 / Trustpilot 样本，或 Amazon、Yelp 数据集）。
