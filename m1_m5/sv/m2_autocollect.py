@@ -190,6 +190,58 @@ def _record(db: Database, source: str, target: str, n: int, errs: list[dict]) ->
     col.record_run(db, f"auto:{source}", target, n, "; ".join(e["error"] for e in errs)[:300])
 
 
+def fetch_round(db: Database, s: Settings, plan: dict, mix: tuple[str, ...], apps: dict, seen_urls: set[str],
+                lang: str, tick: Callable[[str], None] | None = None,
+                on_source: Callable[[str, dict], None] | None = None) -> dict:
+    """Runs the collectors of one search plan (code only) and saves the posts.
+    Returns {"sources": {name: {ids, new, errors}}, "messages": [...], "pages": [...]}.
+    Used by auto-collect rounds and by the probe step (m2_probe)."""
+    reddit_ok = bool(s.reddit_client_id and s.reddit_client_secret)
+    hn = plan.get("hn_queries") or []
+    pages: list[dict] = []
+    out = {"sources": {}, "messages": [], "pages": pages}
+
+    def run_web():
+        posts, got = web.collect_web(s, plan.get("web_queries") or [], s.autocollect_web_results,
+                                     s.autocollect_web_pages, seen_urls, s.autocollect_web_delay)
+        pages.extend(got)
+        return posts
+
+    gp, ap = apps.get("googleplay") or [], apps.get("appstore") or []
+    jobs = [("hackernews", ", ".join(hn), lambda: col.collect_hn(s, hn, s.autocollect_hn_per_query)),
+            ("googleplay", ", ".join(a["app_id"] for a in gp),
+             lambda: col.collect_play(s, [a["app_id"] for a in gp], s.autocollect_reviews_per_star)),
+            ("appstore", ", ".join(a["app_id"] for a in ap),
+             lambda: col.collect_apple(s, [a["app_id"] for a in ap], pages=s.autocollect_apple_pages)),
+            ("reddit", ", ".join(f"r/{x}" for x in plan.get("subreddits") or []) if reddit_ok and hn else "",
+             lambda: col.collect_reddit(s, hn[:3], plan["subreddits"], s.autocollect_reddit_per_query)),
+            ("stackexchange", ", ".join(plan.get("stackexchange_sites") or []) if hn else "",
+             lambda: web.collect_stackexchange(s, hn[:3], plan["stackexchange_sites"], s.autocollect_se_per_query)),
+            ("web", ", ".join(plan.get("web_queries") or []), run_web)]
+    for source, target_desc, fn in jobs:
+        if source not in mix or not target_desc:
+            continue
+        if tick:
+            tick(f"fetch:{source}")
+        before = len(col.FAILURES)
+        try:
+            posts = fn()
+        except Exception as e:  # noqa: BLE001  (a collector that raises instead of recording)
+            col._fail(source, target_desc, e)
+            posts = []
+        errs = col.FAILURES[before:]
+        new = col.save_posts(db, posts)
+        out["sources"][source] = {"ids": {p.item_id for p in posts}, "new": new, "errors": len(errs)}
+        if errs and not posts:      # the whole source failed: say why
+            out["messages"].append(explain(source, errs[0]["error"], lang))
+        _record(db, source, target_desc, len(posts), errs)
+        if on_source:
+            on_source(source, out["sources"][source])
+        if tick:
+            tick(f"fetched:{source}")
+    return out
+
+
 def auto_collect(llm: LLM, db: Database, s: Settings, idea: dict, reason: str = "",
                  progress: Callable[[dict], None] | None = None) -> dict:
     """Fetches posts for the idea; returns what was searched, per-source counts, plain-language
@@ -242,55 +294,20 @@ def auto_collect(llm: LLM, db: Database, s: Settings, idea: dict, reason: str = 
 
         if "reddit" in mix and plan["subreddits"] and not reddit_ok and "reddit" not in state["skipped"]:
             state["skipped"]["reddit"] = NO_KEY[lang]
-        pages: list[dict] = []
 
-        def run_web():
-            posts, got = web.collect_web(s, plan["web_queries"], s.autocollect_web_results,
-                                         s.autocollect_web_pages, seen_urls, s.autocollect_web_delay)
-            pages.extend(got)
-            return posts
-
-        jobs = [("hackernews", ", ".join(plan["hn_queries"]),
-                 lambda: col.collect_hn(s, plan["hn_queries"], s.autocollect_hn_per_query)),
-                ("googleplay", ", ".join(a["app_id"] for a in apps["googleplay"]),
-                 lambda: col.collect_play(s, [a["app_id"] for a in apps["googleplay"]],
-                                          s.autocollect_reviews_per_star)),
-                ("appstore", ", ".join(a["app_id"] for a in apps["appstore"]),
-                 lambda: col.collect_apple(s, [a["app_id"] for a in apps["appstore"]],
-                                           pages=s.autocollect_apple_pages)),
-                ("reddit", ", ".join(f"r/{x}" for x in plan["subreddits"]) if reddit_ok else "",
-                 lambda: col.collect_reddit(s, plan["hn_queries"][:3], plan["subreddits"],
-                                            s.autocollect_reddit_per_query)),
-                ("stackexchange", ", ".join(plan["stackexchange_sites"]) if plan["hn_queries"] else "",
-                 lambda: web.collect_stackexchange(s, plan["hn_queries"][:3], plan["stackexchange_sites"],
-                                                   s.autocollect_se_per_query)),
-                ("web", ", ".join(plan["web_queries"]), run_web)]
-        for source, target_desc, fn in jobs:
-            if source not in mix or not target_desc:
-                continue
-            tick(f"fetch:{source}")
-            before = len(col.FAILURES)
-            try:
-                posts = fn()
-            except Exception as e:  # noqa: BLE001  (a collector that raises instead of recording)
-                col._fail(source, target_desc, e)
-                posts = []
-            errs = col.FAILURES[before:]
-            new = col.save_posts(db, posts)
-            ids = {p.item_id for p in posts} - found
-            found |= ids
-            st = src(source)
-            st["found"] += len(ids)
-            st["new"] += new
-            st["errors"] += len(errs)
-            state["new_posts"] += new
+        def add(source: str, st: dict) -> None:      # live counts for the progress view
+            ids = st["ids"] - found
+            found.update(ids)
+            agg = src(source)
+            agg["found"] += len(ids)
+            agg["new"] += st["new"]
+            agg["errors"] += st["errors"]
+            state["new_posts"] += st["new"]
             state["found"] = len(found)
-            if errs and not posts:      # the whole source failed: say why, once per round
-                state["messages"].append(explain(source, errs[0]["error"], lang))
-            if source == "web":
-                state["pages"] += [{"round": rnd, **pg} for pg in pages]
-            _record(db, source, target_desc, len(posts), errs)
-            tick(f"fetched:{source}")
+
+        got = fetch_round(db, s, plan, mix, apps, seen_urls, lang, tick, add)
+        state["messages"] += got["messages"]
+        state["pages"] += [{"round": rnd, **pg} for pg in got["pages"]]
         if len(found) >= target:
             break
 

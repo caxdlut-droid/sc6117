@@ -152,6 +152,43 @@ def coverage_lines(cov: dict | None, idea: dict | None) -> list[str]:
     return L + [""]
 
 
+PROBE_STATUS = {"answered": "answered", "inconclusive": "inconclusive", "no_evidence": "no evidence found",
+                "failed": "failed"}
+
+
+def probe_lines(pr: dict | None, idea: dict | None) -> list[str]:
+    """The agent step: questions the first analysis left open, what was searched, the answer."""
+    if not pr or not idea or pr.get("idea_version") != idea.get("version"):
+        return []
+    L = ["## Follow-up questions (agent step)", "",
+         "After the first analysis the LLM read the evidence summary and asked what is still unknown; "
+         "code searched for each question, re-ran the analysis on the new posts, and the answer below "
+         "uses only the verified quotes found for that question."]
+    if pr.get("status") == "failed":
+        return L + ["", f"The questions could not be planned ({pr.get('error') or 'model error'}); the report "
+                        "uses the first analysis.", ""]
+    if not pr.get("questions"):
+        return L + ["", "Nothing needed checking.", ""]
+    for q in pr["questions"]:
+        src = ", ".join(f"{k} {v['found']}" for k, v in (q.get("sources") or {}).items()) or "-"
+        terms = q.get("hn_queries", []) + q.get("web_queries", []) + [f"r/{x}" for x in q.get("subreddits", [])] \
+            + [f"{x}.stackexchange" for x in q.get("stackexchange_sites", [])]
+        L += ["", f"### {q['id']} ({q['kind']}): {q['question']}", "",
+              f"- Why: {q.get('why') or '-'}" + (f" (pains {', '.join(q['cluster_ids'])} of the first analysis)"
+                                                 if q.get("cluster_ids") else ""),
+              f"- Searched: {'; '.join(terms) or '-'}. Posts found: {q.get('collected', 0)} ({src}); "
+              f"accepted as pain items: {q.get('accepted', 0)}.",
+              f"- **{PROBE_STATUS.get(q.get('status'), q.get('status') or 'not answered')}**: {q.get('answer') or '-'}"]
+        for c in q.get("cited") or []:
+            L.append(f"  - [{c['item_id']}]({c['source_url']}) ({c['platform']}) \"{_cell(c['quote'])}\"")
+        if q.get("clusters"):
+            L.append("- Where the new items landed: " + "; ".join(
+                f"{c['cluster_id']} {_cell(c['canonical_pain'])} ({c['items']})" for c in q["clusters"]))
+    for m in pr.get("messages") or []:
+        L.append(f"- {m}")
+    return L + [""]
+
+
 def build_report(db: Database, path: str = "outputs/report.md") -> str:
     t = traceability(db)
     idea = latest_idea(db)
@@ -181,6 +218,7 @@ def build_report(db: Database, path: str = "outputs/report.md") -> str:
         L.append("_No idea recorded. Run `python run.py idea --text \"...\"`._")
     L.append("")
     L += coverage_lines(db.get_json("meta", "key", "evidence_coverage"), idea)
+    L += probe_lines(db.get_json("meta", "key", "probes"), idea)
     try:
         prof, _ = load_profile(db)
         L += ["## Founder profile (M1)", "", "```", prof["profile_text"], "```",

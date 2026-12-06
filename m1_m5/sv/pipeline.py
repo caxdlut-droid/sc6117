@@ -84,18 +84,25 @@ def validate(llm: LLM, emb: Embedder, db: Database, s: Settings, domain: str = "
         anything else -> collect, then extract, cluster, score and idea check again (once).
     When even after collecting there is no accepted pain item, the stages that need evidence
     are skipped (not failed) and the report says that evidence coverage is insufficient.
+
+    With auto_collect and s.probe, the final idea check is followed by the agent step
+    (m2_probe): "probe" asks at most s.probe_max_questions open questions and fetches posts
+    for each; when anything new was saved, extract, cluster, score and the idea check run
+    again; "probe_answer" then answers each question from its own accepted items. Match,
+    compete and the report use the evidence after the probe.
     progress(info) is called when a stage starts and during collection."""
     from .m1_idea import idea_check, latest_idea
     from .m2_autocollect import auto_collect as run_auto_collect, mark_covered
     from .m2_cluster import run_clustering
     from .m2_extract import accepted_items, run_extraction
+    from .m2_probe import answer_probes, run_probes
     from .m3_score import run_annotation, run_scoring
     from .m4_fit import run_fit
     from .m5_competitors import run_competitors
     from .report import build_report
 
     out = {"stages": [], "ok": True}
-    ctx = {"domain": domain, "collected": False, "reason": ""}
+    ctx = {"domain": domain, "collected": False, "reason": "", "probed": False}
 
     def emit(**kw) -> None:
         if progress:
@@ -117,10 +124,13 @@ def validate(llm: LLM, emb: Embedder, db: Database, s: Settings, domain: str = "
         "match": lambda: {"assessed": len(run_fit(llm, emb, db, s))},
         "compete": lambda: {"scanned": [x["cluster_id"] for x in run_competitors(llm, db, s, top)]},
         "report": lambda: {"path": build_report(db)},
+        "probe": lambda: run_probes(llm, db, s, lambda info: emit(current="probe", probe=info)),
+        "probe_answer": lambda: answer_probes(llm, db, s),
     }
+    RERUN = ["extract", "cluster", "score", "idea_check"]
     queue = list(stages)
     if auto_collect:
-        db.execute("DELETE FROM meta WHERE key='evidence_coverage'")
+        db.execute("DELETE FROM meta WHERE key IN ('evidence_coverage', 'probes')")
         if not db.query("SELECT 1 FROM raw_posts LIMIT 1"):
             ctx["reason"] = "database empty"
             queue = ["collect", "extract", "cluster"] + [x for x in queue if x not in ("extract", "cluster")]
@@ -150,17 +160,22 @@ def validate(llm: LLM, emb: Embedder, db: Database, s: Settings, domain: str = "
                 queue = ["collect", "extract"] + queue
             else:
                 no_evidence = True
-        elif name == "idea_check" and not ctx["collected"] and not no_evidence:
+        elif name == "idea_check" and not ctx["collected"] and not ctx["probed"] and not no_evidence:
             if res.get("verdict") == "supported":
                 mark_covered(db, latest_idea(db) or {}, res["verdict"])
             else:
                 ctx["reason"] = f"idea check: {res.get('verdict')}"
                 queue = ["collect", "extract", "cluster", "score", "idea_check"] + queue
-        elif name == "idea_check" and ctx["collected"]:
+        elif name == "idea_check" and ctx["collected"] and not ctx["probed"]:
             cov = db.get_json("meta", "key", "evidence_coverage")
             if cov:
                 cov["verdict_after"] = res.get("verdict")
                 db.put_json("meta", "key", "evidence_coverage", cov)
+        if name == "idea_check" and s.probe and not ctx["probed"] and not no_evidence and "idea_check" not in queue:
+            ctx["probed"] = True            # the final idea check of the first pass: ask what is unknown
+            queue = ["probe"] + RERUN + ["probe_answer"] + queue
+        elif name == "probe" and not res.get("new_posts"):
+            queue = [x for x in queue[:len(RERUN)] if x not in RERUN] + queue[len(RERUN):]   # nothing new
     emit(current=None)
     return out
 
@@ -188,6 +203,7 @@ def report_json(db: Database) -> dict:
     return {"idea": latest_idea(db), "profile": prof, "traceability": traceability(db),
             "idea_check": db.get_json("meta", "key", "idea_check"),
             "evidence_coverage": db.get_json("meta", "key", "evidence_coverage"),
+            "probes": db.get_json("meta", "key", "probes"),
             "sensitivity": db.get_json("meta", "key", "m3_sensitivity"), "pains": ideas,
             "usage": db.query("SELECT purpose, COUNT(*) calls, SUM(cache_hit) cache_hits, "
                               "SUM(prompt_tokens) prompt_tokens, SUM(completion_tokens) completion_tokens "

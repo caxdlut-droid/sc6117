@@ -17,15 +17,17 @@
 | 第一层：对话验证 | M1 创始人画像与想法：对话输入（追问、版本、修改），或上传创业计划书（PDF / Word / TXT / MD，每项附原文出处） | ✅ | `sv/m1_profile.py`、`sv/m1_idea.py`、`sv/m1_document.py` |
 | | M2 痛点挖掘（HN、Reddit、Google Play、App Store、Product Hunt、文件导入；噪声过滤、抽取、引文校验、聚类、合并） | ✅ | `sv/m2_*.py` |
 | | M2 自动采集：数据库不覆盖想法时，LLM 判断想法类型（App / B2B / 线下服务 / 硬件 / 平台）并给出搜索词，代码按类型选来源：HN、Google Play、App Store、Reddit（需免费 key）、Stack Exchange、网页搜索（Tavily 免费额度或 DuckDuckGo，读论坛、Trustpilot 和普通网页的原文，搜索摘要不算证据）。最多 2 轮；不够就在报告注明“证据覆盖不足” | ✅ | `sv/m2_autocollect.py`、`sv/m2_web.py` |
+| | M2 追问（agent 步骤）：第一轮分析后，LLM 读代码算好的证据摘要，提出最多 2 个待验证问题（人群、矛盾、付费、覆盖、时效），代码按问题定向采集、重跑分析，再只用该问题自己找到的已校验引文回答；找不到就写“未找到证据” | ✅ | `sv/m2_probe.py` |
 | | M3 证据评分（频率、情绪、时效、付费；权重敏感性分析） | ✅ | `sv/m3_score.py`、`sv/scoring.py` |
 | | M4 创始人匹配（最精简 MVP、工时估算、0–4 分） | ✅ | `sv/m4_fit.py` |
 | | M5 竞品扫描（价格须为页面原文、功能矩阵、空白点、相关性过滤） | ✅ | `sv/m5_competitors.py` |
 | 第二层：用户决策 | 报告快照与 Markdown 下载、返回修改、确认想法、停在这里 | ✅ | `app.py`、`sv/sessions.py` |
 | | M11 继续 / 转向 / 放弃建议（gpt-4.1-mini，3 次投票，引用必须在报告里；可用 `M11_ENABLED=0` 关闭） | ✅ | `m11/sv11/`，路由 `m11/sv11/api.py` |
+| | 一键转向：M11 建议转向时，可编辑方向后一键生成新版本想法并重新验证，新报告附转向前后对比 | ✅ | `app.py`（`/api/sessions/{id}/pivot`）、`sv/m1_idea.py` |
 | 第三层：生成成果 | M9 客户落地页（编辑预览、报名入口） | ✅ | `m9_m10/m9_m10/landing.py` |
 | | M10 浏览器路演页（6 页，翻页、全屏、查看出处） | ✅ | `m9_m10/m9_m10/pitch.py` |
 | 接口与前端 | FastAPI 接口（规划第 3 节全部接口）和同源网页 | ✅ | `app.py`、`static/index.html` |
-| 测试 | 离线测试，不需要 key 或网络（m1_m5 81 个、m9_m10 5 个、m11 22 个） | ✅ | `m1_m5/tests/`、`m9_m10/tests/`、`m11/tests/` |
+| 测试 | 离线测试，不需要 key 或网络（m1_m5 88 个、m9_m10 5 个、m11 22 个） | ✅ | `m1_m5/tests/`、`m9_m10/tests/`、`m11/tests/` |
 
 核心原则：**LLM 只做抽取、归类和总结，不凭空生成事实。**
 - 每条痛点都带来源链接和经代码校验的原文引文。

@@ -201,7 +201,8 @@ $('validate').onclick = async () => {
     poll(r.task.id);
   } catch (e) { $('task').textContent = 'Cannot validate: ' + e.message; }
 };
-const STEP_ORDER = ['collect', 'extract', 'cluster', 'score', 'idea_check', 'match', 'compete', 'report'];
+const STEP_ORDER = ['collect', 'extract', 'cluster', 'score', 'idea_check', 'probe', 'probe_answer', 'match', 'compete', 'report'];
+const OPTIONAL_STEPS = ['collect', 'probe', 'probe_answer'];   // shown only when the run uses them
 const STEP_TEXT = {plan: 'choosing search terms', find_apps: 'finding related apps', 'fetch:hackernews': 'fetching Hacker News',
   'fetch:googleplay': 'fetching Google Play reviews', 'fetch:appstore': 'fetching App Store reviews',
   'fetch:reddit': 'fetching Reddit posts', 'fetch:stackexchange': 'fetching Stack Exchange questions',
@@ -209,7 +210,7 @@ const STEP_TEXT = {plan: 'choosing search terms', find_apps: 'finding related ap
 function renderTask(t) {
   const last = {};
   t.stages.forEach(x => { last[x.stage] = x; });
-  const steps = STEP_ORDER.filter(n => n !== 'collect' || last.collect || t.current === 'collect' || t.collect).map(n => {
+  const steps = STEP_ORDER.filter(n => !OPTIONAL_STEPS.includes(n) || last[n] || t.current === n || (n === 'collect' && t.collect) || (n !== 'collect' && t.probe)).map(n => {
     const x = last[n];
     const cls = n === t.current && t.status === 'running' ? 'run' : !x ? '' : !x.ok ? 'fail' : x.skipped ? 'skip' : 'done';
     return `<span class="${cls}" title="${x && x.error ? esc(x.error) : ''}">${esc(n)}${cls === 'run' ? ' …' : ''}</span>`;
@@ -227,6 +228,14 @@ function renderTask(t) {
     if ((c.queries || []).length) h += `<p class="muted">Search terms: ${c.queries.map(q => esc([...q.hn_queries, ...q.app_search_terms, ...(q.web_queries || []), ...(q.subreddits || []).map(x => 'r/' + x), ...(q.stackexchange_sites || [])].join(', '))).join(' | ')}</p>`;
     (c.messages || []).forEach(m => { h += `<p class="warn">${esc(m)}</p>`; });
     if (c.status === 'insufficient' && c.note) h += `<p class="warn"><b>${esc(c.note)}</b></p>`;
+  }
+  const pr = t.probe;
+  if (pr) {
+    h += `<div><b>Follow-up questions</b> (the agent asks what the first analysis left open, then searches for each)` +
+      (pr.step && pr.step !== 'done' ? ` · ${pr.step === 'plan' ? 'choosing questions' : 'searching ' + esc(pr.step.split(':')[1] || '')}` : '') + '</div>';
+    if (pr.status === 'failed') h += `<p class="warn">Could not plan follow-up questions (${esc(pr.error || '')}); the report uses the first analysis.</p>`;
+    (pr.questions || []).forEach(q => { h += `<p class="muted">${esc(q.id)} (${esc(q.kind)}): ${esc(q.question)} · ${q.collected ?? 0} posts found, ${q.new ?? 0} new</p>`; });
+    if (pr.status === 'nothing_to_check') h += '<p class="muted">Nothing needed checking.</p>';
   }
   t.stages.filter(x => !x.ok).forEach(x => { h += `<p class="bad">${esc(x.stage)} failed: ${esc(x.error || '')}</p>`; });
   if (t.error && !t.stages.some(x => !x.ok)) h += `<p class="bad">${esc(t.error)}</p>`;
@@ -261,6 +270,22 @@ async function showReport(rid) {
   if (cov && cov.status === 'insufficient') h += `<p class="warn"><b>Evidence coverage insufficient (证据覆盖不足).</b> ${esc(cov.note || '')}</p>`;
   if (cov && cov.status !== 'covered') (cov.messages || []).forEach(m => { h += `<p class="warn">${esc(m)}</p>`; });
   if (cov && cov.status === 'sufficient') h += `<p class="muted">Collected ${cov.found} posts for this idea (${cov.new_posts} new) before analysing.</p>`;
+  const pf = rep.idea && rep.idea.pivot_from, prev = rep.previous;
+  if (pf) h += `<div class="pain"><b>Pivot of v${pf.version}</b> towards: "${esc(pf.direction)}"<br><span class="muted">${esc(pf.changed || '')}</span>` +
+    (prev ? `<table class="src"><tr><th></th><th>evidence check</th><th>authors stating the problem</th><th>top pain</th></tr>` +
+      `<tr><td>before (v${prev.idea_version})</td><td>${verdictTag(prev.verdict)}</td><td>${prev.matched_authors}</td><td>${esc(prev.top_pain || '-')}</td></tr>` +
+      `<tr><td>after (v${r.idea_version})</td><td>${verdictTag(ic.verdict)}</td><td>${ic.matched_authors ?? 0}</td><td>${esc(rep.pains[0]?.fit?.canonical_pain || '-')}</td></tr></table>` : '') + '</div>';
+  const probes = rep.probes;
+  if (probes && (probes.questions || []).length) {
+    h += '<div class="pain"><h3>Follow-up questions (agent step)</h3>';
+    for (const q of probes.questions) {
+      const cls = q.status === 'answered' ? 'good' : q.status === 'inconclusive' ? 'warn' : 'bad';
+      h += `<p><b>${esc(q.id)}</b> <span class="tag">${esc(q.kind)}</span> ${esc(q.question)}<br><span class="muted">Why: ${esc(q.why || '')} · ${q.collected ?? 0} posts found, ${q.accepted ?? 0} accepted</span><br>` +
+        `<span class="tag ${cls}">${esc((q.status || '').replace('_', ' '))}</span> ${esc(q.answer || '')}</p>` +
+        (q.cited || []).slice(0, 3).map(c => `<blockquote>"${esc(c.quote)}" <a href="${esc(c.source_url)}" target="_blank" rel="noopener">source</a></blockquote>`).join('');
+    }
+    h += '</div>';
+  }
   const stale = s.idea && s.idea.version !== r.idea_version;
   if (stale) h += `<p class="warn">The idea changed since this report (now v${s.idea.version}); validate again before confirming.</p>`;
   $('confirmBtn').disabled = !!stale;
@@ -282,10 +307,30 @@ async function showReport(rid) {
 let ADVICE = null;    // latest M11 advice for this report (M11 package ../m11, same server)
 $('adviceBtn').onclick = async () => {
   busy($('adviceBtn'), true); $('advice').textContent = 'Asking M11…';
-  try { ADVICE = await M11Advice.request(REPORT.report, {reportId: REPORT.id}); M11Advice.render($('advice'), ADVICE); }
+  try { ADVICE = await M11Advice.request(REPORT.report, {reportId: REPORT.id}); M11Advice.render($('advice'), ADVICE); pivotBox(); }
   catch (e) { ADVICE = null; $('advice').textContent = 'Advice unavailable (' + e.message + '). Save, change and confirm still work.'; }
   busy($('adviceBtn'), false);
 };
+function pivotBox() {
+  if (!ADVICE || ADVICE.verdict !== 'pivot' || !ADVICE.pivot_target) return;
+  const box = document.createElement('div');
+  box.className = 'pain';
+  box.innerHTML = `<b>Try the pivot direction</b> <span class="muted">(edit it if you like; it becomes a new idea version and is validated again, so you can compare the two reports)</span>
+    <textarea id="pivotText" rows="2" style="width:100%">${esc(ADVICE.pivot_target)}</textarea>
+    <button class="primary" id="pivotBtn">Re-validate this direction</button>`;
+  $('advice').appendChild(box);
+  $('pivotBtn').onclick = async () => {
+    const byId = Object.fromEntries((ADVICE.evidence || []).map(e => [e.id, e.text]));
+    const quotes = (ADVICE.pivot_evidence_ids || []).map(i => byId[i]).filter(Boolean).slice(0, 5);
+    busy($('pivotBtn'), true);
+    try {
+      const r = await api('POST', `/api/sessions/${SID}/pivot`, {report_id: REPORT.id, direction: $('pivotText').value, quotes, advice_id: ADVICE.advice_id});
+      say(`New idea version v${r.idea.version} (pivot): ${r.idea.problem}`, 'q');
+      if (r.task) { $('task').scrollIntoView({behavior: 'smooth'}); poll(r.task.id); }
+    } catch (e) { alert(e.message); }
+    busy($('pivotBtn'), false);
+  };
+}
 $('backBtn').onclick = () => { $('about').value = 'idea'; $('text').focus(); say('Tell me what to change in the idea (customer, problem or solution).', 'q'); };
 $('stopBtn').onclick = () => { say('Stopped here. You can still download the report above.', 'q'); };
 $('confirmBtn').onclick = async () => {

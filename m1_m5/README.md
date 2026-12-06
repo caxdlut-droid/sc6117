@@ -113,6 +113,23 @@ How it works:
   A source that cannot be reached is skipped with a plain message (blocked, timeout, network, rate limit);
   the task shows the collect stage, the round, the step and per-source counts while it runs.
   CLI: `uv run python run.py validate --auto-collect`.
+- **Probe: the agent asks what is still unknown** (`sv/m2_probe.py`, with auto-collect; `SV_PROBE=0` turns it
+  off). After the first analysis the LLM reads an evidence summary computed by code (per pain: authors,
+  platforms, payment signals, flags, dates, the target users the quotes name; the idea check) and asks at most
+  `SV_PROBE_MAX_QUESTIONS` (2) questions of a fixed kind (`segment`, `contradiction`, `payment`, `coverage`,
+  `recency`), each with search terms. Code checks them (cluster ids must exist, sites and subreddits checked,
+  questions without terms dropped), fetches posts for each with the auto-collect collectors, re-runs extract,
+  cluster, score and the idea check when anything new was saved, then answers each question **only from the
+  accepted items of its own posts**: none -> "no evidence found" without an LLM call; otherwise the LLM may
+  cite only those ids (others are dropped; none left -> "inconclusive"). M4, M5 and the report use the
+  evidence after the probe; the report has a "Follow-up questions (agent step)" section and the task shows
+  the questions while it runs. A planning failure never fails the validation.
+- **Pivot in one click** (`POST /api/sessions/{id}/pivot`): when M11 advises `pivot`, the page offers its
+  direction in an editable box. The direction becomes a new idea version (problem = the direction; customer
+  kept unless the direction names another; solution adapted minimally, `sv/m1_idea.pivot_idea`; if the model
+  fails the direction simply replaces the problem) and is validated at once. The new report records
+  `pivot_from` and a before / after comparison (evidence check, authors, top pain), in the page and in the
+  Markdown ("## Pivot").
 - **M9 / M10** (package `../m9_m10/`, installed by `uv sync` as a local editable path dependency): the model returns structured content; templates do the layout. Citations are an item id
   (a quote) or a cluster id (pain-level facts: authors, scores, fit, hours, competitors, prices) and are
   checked against the report. The price is always shown as an assumption; an uncited number is marked as

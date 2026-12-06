@@ -11,7 +11,8 @@ Endpoints (plan's interface list, plus what the three layers need):
   PATCH /api/sessions/{id}/profile           edit profile fields directly
   POST /api/sessions/{id}/validate           start validation of the current idea version (task);
                                              collects evidence first when the database lacks it
-  GET  /api/tasks/{id}                       task status, per-stage results, collection progress, report id
+  POST /api/sessions/{id}/pivot              M11 pivot direction (editable) -> new idea version, validated again
+  GET  /api/tasks/{id}                       task status, per-stage results, collection and probe progress, report id
   GET  /api/reports/{id}                     report snapshot (JSON)
   GET  /api/reports/{id}/export              the same snapshot as a Markdown download
   POST /api/m11/advice                       M11 kill / pivot advice on a report (package ../m11, same process)
@@ -45,7 +46,7 @@ from sv.db import Database
 from sv.embed import Embedder
 from sv.llm import LLM, StructureError
 from sv.i18n import IDEA_PROMPT, IDEA_QUESTIONS, detect_lang
-from sv.m1_idea import IDEA_FIELDS, extract_idea
+from sv.m1_idea import IDEA_FIELDS, extract_idea, pivot_idea
 from sv.m1_profile import FIELDS as PROFILE_FIELDS
 from sv.m1_document import DocumentError, extract_from_document, read_document
 from sv.m1_profile import OPENING, QUESTIONS as PROFILE_QUESTIONS, missing_fields, next_questions
@@ -74,6 +75,14 @@ class ValidateIn(BaseModel):
     top: int = Field(3, ge=1, le=5)
     auto_collect: bool | None = None  # fetch evidence when the database does not cover the idea
                                       # (None = the SV_AUTO_COLLECT setting, on by default)
+
+
+class PivotIn(BaseModel):
+    report_id: str                                     # the report M11 advised on
+    direction: str = Field(min_length=5, max_length=400)   # M11 pivot_target, possibly edited by the founder
+    quotes: list[str] = Field(default_factory=list, max_length=5)  # evidence behind the direction (context only)
+    advice_id: str | None = None
+    validate_now: bool = True
 
 
 class ConfirmIn(BaseModel):
@@ -281,6 +290,8 @@ def create_app(settings: Settings | None = None, llm_client=None, m11_settings: 
                     task["stages"], task["current"] = info["stages"], info.get("current")
                     if "collect" in info:
                         task["collect"] = info["collect"]
+                    if "probe" in info:
+                        task["probe"] = info["probe"]
                     store.update_task(task)
 
                 res = pipeline.validate(llm, emb, db, s, body.domain, body.top, stages,
@@ -290,10 +301,16 @@ def create_app(settings: Settings | None = None, llm_client=None, m11_settings: 
                 if res["ok"]:
                     rep = pipeline.report_json(db)
                     rep["idea"] = {**{f: idea.get(f) for f in IDEA_FIELDS}, "version": idea["version"]}
+                    if idea.get("pivot_from"):
+                        rep["idea"]["pivot_from"] = idea["pivot_from"]
+                        rep["previous"] = previous_summary(idea["pivot_from"].get("report_id"))
                     md_path = next(x["result"]["path"] for x in res["stages"] if x["stage"] == "report")
                     md = Path(md_path).read_text(encoding="utf-8")
                     md = re.sub(r"for idea version \d+", f"for session {ses['id']}, idea version "
                                 f"{idea['version']}", md, count=1)
+                    if idea.get("pivot_from"):
+                        md = md.replace("\n## Idea (M1)", "\n" + pivot_lines(idea["pivot_from"], rep.get("previous"))
+                                        + "\n## Idea (M1)", 1)
                     task["report_id"] = store.save_report(ses["id"], idea["version"], rep, md)
             task["status"] = "done" if task["report_id"] else "failed"
             if not task["report_id"]:
@@ -307,9 +324,7 @@ def create_app(settings: Settings | None = None, llm_client=None, m11_settings: 
         fresh["active_task"] = None
         store.save_session(fresh)
 
-    @app.post("/api/sessions/{sid}/validate", status_code=202)
-    def validate(sid: str, body: ValidateIn):
-        ses = need(store.get_session(sid), "session")
+    def start_validation(ses: dict, body: ValidateIn) -> dict:
         active = store.get_task(ses["active_task"]) if ses.get("active_task") else None
         if active and active["status"] in ("queued", "running"):
             return {"task": active, "duplicate": True}       # duplicate submission
@@ -318,13 +333,71 @@ def create_app(settings: Settings | None = None, llm_client=None, m11_settings: 
             raise HTTPException(409, "no founder profile yet: answer the profile questions first")
         if not idea or not idea.get("problem"):
             raise HTTPException(409, "no idea problem yet: describe the idea first")
-        if len(store.list_reports(sid)) >= s.max_validations_per_session:
+        if len(store.list_reports(ses["id"])) >= s.max_validations_per_session:
             raise HTTPException(429, "validation limit for this session reached")
-        task = store.create_task(sid, "validate")
+        task = store.create_task(ses["id"], "validate")
         ses["active_task"] = task["id"]
         store.save_session(ses)
         app.state.executor.submit(run_validation, task, ses, idea, body)
         return {"task": task, "duplicate": False}
+
+    def previous_summary(rid: str | None) -> dict | None:
+        r = store.get_report(rid) if rid else None
+        if not r:
+            return None
+        rep = r["report"]
+        ic = rep.get("idea_check") or {}
+        top = (rep.get("pains") or [{}])[0].get("fit") or {}
+        return {"report_id": rid, "idea_version": r["idea_version"], "problem": (rep.get("idea") or {}).get("problem"),
+                "verdict": ic.get("verdict"), "matched_authors": ic.get("matched_authors", 0),
+                "top_pain": top.get("canonical_pain"), "top_combined": top.get("combined")}
+
+    def pivot_lines(pf: dict, prev: dict | None) -> str:
+        L = ["## Pivot", "",
+             f"This idea version is a pivot of version {pf.get('version')} (report {pf.get('report_id')}), "
+             f"towards the M11 direction: \"{pf.get('direction')}\".",
+             f"What changed: {pf.get('changed') or '-'}"]
+        if prev:
+            L.append(f"Before the pivot: evidence check `{prev.get('verdict')}`, {prev.get('matched_authors', 0)} "
+                     f"authors stated the problem; top pain \"{prev.get('top_pain') or '-'}\".")
+        return "\n".join(L) + "\n"
+
+    @app.post("/api/sessions/{sid}/validate", status_code=202)
+    def validate(sid: str, body: ValidateIn):
+        return start_validation(need(store.get_session(sid), "session"), body)
+
+    @app.post("/api/sessions/{sid}/pivot", status_code=201)
+    def pivot(sid: str, body: PivotIn):
+        """One click on M11's pivot: the direction becomes a new idea version (problem = the
+        direction; customer kept unless it names another; solution minimally adapted) and the
+        new version is validated like any other, so its report can be compared with the old one."""
+        ses = need(store.get_session(sid), "session")
+        rep = store.get_report(body.report_id)
+        if not rep or rep["session_id"] != sid:
+            raise HTTPException(404, "report not found in this session")
+        active = store.get_task(ses["active_task"]) if ses.get("active_task") else None
+        if active and active["status"] in ("queued", "running"):
+            raise HTTPException(409, "a validation is still running for this session")
+        if body.validate_now and len(store.list_reports(sid)) >= s.max_validations_per_session:
+            raise HTTPException(429, "validation limit for this session reached")
+        base = next((v for v in ses["idea_versions"] if v["version"] == rep["idea_version"]), None)
+        if base is None:
+            raise HTTPException(409, "the report's idea version is missing")
+        fields = pivot_idea(llm, base, body.direction, [q for q in body.quotes if q.strip()])
+        version = len(ses["idea_versions"]) + 1
+        new = {**{f: fields[f] for f in IDEA_FIELDS}, "version": version,
+               "missing": [f for f in IDEA_FIELDS if not fields[f]],
+               "note": f"pivot of v{base['version']} (M11 direction)",
+               "pivot_from": {"version": base["version"], "report_id": rep["id"], "advice_id": body.advice_id,
+                              "direction": " ".join(body.direction.split()), "changed": fields["changed"]}}
+        ses["idea_versions"].append(new)
+        ses["transcript"].append(f"PIVOT to v{version}: {new['pivot_from']['direction']}")
+        ses["stage"], ses["pending"] = "ready", []
+        store.save_session(ses)
+        out = {"idea": new, "task": None}
+        if body.validate_now:
+            out["task"] = start_validation(ses, ValidateIn())["task"]
+        return out
 
     @app.get("/api/tasks/{tid}")
     def get_task(tid: str):

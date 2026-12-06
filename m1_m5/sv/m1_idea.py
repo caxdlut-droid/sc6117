@@ -20,8 +20,8 @@ from .db import Database
 from .embed import Embedder, cosine_sim
 from .llm import LLM
 from .llm import StructureError
-from .prompts import M1_IDEA_MATCH_SYSTEM, M1_IDEA_SYSTEM
-from .schemas import IdeaExtraction, IdeaMatch
+from .prompts import M1_IDEA_MATCH_SYSTEM, M1_IDEA_SYSTEM, M1_PIVOT_SYSTEM
+from .schemas import IdeaExtraction, IdeaMatch, IdeaPivot
 
 IDEA_FIELDS = ("target_customer", "problem", "solution")
 
@@ -127,3 +127,24 @@ def idea_check(embedder: Embedder, db: Database, s: Settings, llm: LLM | None = 
            "nearest": (hits + related)[:show]}
     db.put_json("meta", "key", "idea_check", out)
     return out
+
+
+def pivot_idea(llm: LLM, idea: dict, direction: str, quotes: list[str] | None = None) -> dict:
+    """The M11 pivot direction (or the founder's edit of it) as new idea fields. The problem is the
+    direction itself; the LLM only restates it and adapts the solution minimally. If the call fails
+    the direction becomes the problem and the rest is kept."""
+    direction = " ".join(direction.split())[:400]
+    user = (f"PREVIOUS IDEA\nTarget customer: {idea.get('target_customer') or 'unknown'}\n"
+            f"Problem: {idea.get('problem') or 'unknown'}\nSolution: {idea.get('solution') or 'unknown'}\n\n"
+            f"NEW DIRECTION (chosen by the founder): {direction}\n")
+    if quotes:
+        user += "\nEVIDENCE BEHIND THE DIRECTION (verbatim):\n" + "\n".join(f'- "{q[:300]}"' for q in quotes[:5])
+    try:
+        out = llm.json(IdeaPivot, M1_PIVOT_SYSTEM, user, purpose="m1_pivot")
+        fields = {"target_customer": out.target_customer.strip() or idea.get("target_customer"),
+                  "problem": out.problem.strip() or direction,
+                  "solution": out.solution.strip() or idea.get("solution"), "changed": out.changed.strip()[:300]}
+    except Exception:  # noqa: BLE001
+        fields = {"target_customer": idea.get("target_customer"), "problem": direction,
+                  "solution": idea.get("solution"), "changed": "problem replaced by the pivot direction"}
+    return fields
