@@ -50,6 +50,20 @@ Return json with:
 - app_search_terms: 2-4 short English app-store search terms that find the apps or tools
   the target customers use TODAY for this job (their reviews hold the complaints).
 - app_category: one app-store category name (e.g. Books, Finance, Productivity).
+- idea_type: exactly one of
+    app          a phone or web app for consumers
+    b2b          software or a service sold to businesses or professionals
+    local        an offline or local service (food, tutoring, cleaning, clinics ...)
+    hardware     a physical product or device
+    marketplace  a platform that matches two sides (buyers and sellers, hosts and guests ...)
+  The type decides which sources code searches; it is not a claim about the market.
+- subreddits: 2-5 subreddit names (without "r/") where the target customers discuss this
+  problem; prefer active, specific communities over huge generic ones.
+- stackexchange_sites: 0-3 names from the STACK EXCHANGE SITES list in the message, only
+  where people ask about this problem; [] if none fits.
+- web_queries: 2-4 English web search queries that find first-person complaints in forums,
+  community threads and review pages (e.g. "<tool> problems forum", "<task> frustrating
+  reddit OR forum", "<tool> reviews complaints").
 Write every term in English, even when the idea is written in another language.
 If PREVIOUSLY USED terms are listed, this is an expansion round because too few posts were
 found: return different terms (synonyms, the broader problem area, adjacent tools and

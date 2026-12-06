@@ -95,9 +95,18 @@ How it works:
   founder confirms an idea that M11 advised against, the page says so but does not block.
 - **Auto-collect on validate** (`sv/m2_autocollect.py`, on by default; `auto_collect: false` in the request
   body or `SV_AUTO_COLLECT=0` turns it off). If the database is empty, or the idea check is not `supported`,
-  the LLM proposes search terms only (Hacker News queries, app-store terms, an app category); code searches
-  Google Play and the App Store for those terms, fetches Hacker News posts and 1-3 star reviews of the apps
-  found, saves them, and re-runs extract, cluster, score and the idea check. Fewer than
+  the LLM proposes where to search only: an idea type (`app`, `b2b`, `local`, `hardware`, `marketplace`),
+  Hacker News queries, app-store terms and category, subreddits, Stack Exchange sites and web queries. Code
+  checks every choice (fixed type and site lists, subreddit name pattern, no repeated terms). The idea type
+  picks the source mix: app ideas keep the app stores; B2B, local, hardware and marketplace ideas lean on
+  Reddit, Stack Exchange and the web. Code then searches the stores for apps, fetches Hacker News posts,
+  1-3 star reviews, Reddit posts (only with a free `REDDIT_CLIENT_ID` / `REDDIT_CLIENT_SECRET`; skipped with
+  a note otherwise), Stack Exchange questions (official API, no key; `STACKEXCHANGE_KEY` raises the quota)
+  and **web pages** (`sv/m2_web.py`): web search is Tavily with a free `TAVILY_API_KEY`, else DuckDuckGo;
+  search snippets are never evidence, the page is fetched (robots.txt respected, social sites, app stores,
+  G2 / Capterra / Amazon / Yelp skipped) and Discourse forums give one post per reply, Trustpilot gives
+  1-3 star reviews, any other page gives its main text in blocks with the **whole site counted as one
+  author**. Everything is saved, then extract, cluster, score and the idea check run again. Fewer than
   `SV_AUTOCOLLECT_MIN_POSTS` (150) posts -> one expansion round with new terms (`SV_AUTOCOLLECT_MAX_ROUNDS`,
   2). Still too few -> the report says "evidence coverage insufficient (证据覆盖不足)" instead of failing;
   if no pain item is accepted at all, the evidence stages are marked skipped and the report is still made.
@@ -138,7 +147,7 @@ would pay / indirect / none, fit, competitors with the search scope, evidence wi
 | Workflow | File | What it does |
 |---|---|---|
 | M1 | `sv/m1_profile.py` | Fixed-schema extraction → rule + LLM detection of missing / vague fields ("I can code") → up to 3 follow-up rounds → profile JSON + BGE embedding |
-| M2 sources | `sv/m2_collect.py` | Reddit (PRAW), HN Algolia, Google Play & Apple reviews (1–3★), Product Hunt GraphQL, file import for G2/Trustpilot manual samples, Amazon Reviews 2023, Yelp Open Dataset |
+| M2 sources | `sv/m2_collect.py`, `sv/m2_web.py` | Web search (Tavily free tier or DuckDuckGo) → Discourse forums, Trustpilot (1–3★), other pages (one author per site); Stack Exchange API; Reddit (PRAW), HN Algolia, Google Play & Apple reviews (1–3★), Product Hunt GraphQL, file import for G2/Trustpilot manual samples, Amazon Reviews 2023, Yelp Open Dataset |
 | M2-A (4.1) | `sv/m2_extract.py`, `sv/prompts.py` | Team *noise filter* screen (`keep`) → extract with the verbatim prompt & schema → `quote_ok` (NFKC + whitespace + lower-case substring); stored record has exactly the 4.1 fields |
 | M2-B (4.2) | `sv/m2_cluster.py` | BGE + hierarchical clustering (average linkage, cosine 0.25; HDBSCAN optional) → LLM names each cluster from up to 40 central items with **one specific failure or restriction** (no bundled summaries); in mixed clusters it names the majority problem and flags the other items as outliers. Code: invented or unseen ids ignored; an outlier list covering half or more of the shown items is rejected (cluster kept whole, note recorded); accepted outliers become their own clusters → **merge pass**: each cluster with 2+ members is compared with its 3 nearest such clusters by **centroid embedding** (mean of members' `pain_summary` vectors), for up to 3 rounds (neighbours recomputed from merged groups; stops when nothing merges; an identical question is never asked twice); the team's *strict taxonomy deduplicator* prompt sees canonical statement + up to 3 verbatim quotes per side and returns `is_same_problem`, `merged_canonical_pain`, `reason`, `confidence`; decisions are always between group representatives, so merges cannot chain; **the judge always sees each representative's original `canonical_pain` and original quotes (anchor), so descriptions cannot broaden across rounds**; `merged_canonical_pain` (≤ 25 words, checked in code) is only the display name in outputs and the report; every decision is appended to the `merge_log` table with its round (confidence is logged, not used to filter) |
 | M3-A (4.3) | `sv/m3_score.py` | Workflow prompt & schema with a **stricter payment definition** (being forced to pay, price or ad complaints are not signals); evidence phrases must appear in the quote; `explicit_wtp` evidence that only says the user is forced to pay is reset to `none`; annotations are re-run when the prompt changes |

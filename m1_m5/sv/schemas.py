@@ -70,6 +70,10 @@ class SearchPlan(Strict):
     hn_queries: list[str] = Field(description="3-5 short English Hacker News search phrases")
     app_search_terms: list[str] = Field(description="2-4 short English app-store search terms")
     app_category: str = Field(description="one app-store category name, e.g. Books, Finance")
+    idea_type: str = Field("app", description="one of: app, b2b, local, hardware, marketplace")
+    subreddits: list[str] = Field(default_factory=list, description="2-5 subreddit names without r/")
+    stackexchange_sites: list[str] = Field(default_factory=list, description="0-3 sites from the given list")
+    web_queries: list[str] = Field(default_factory=list, description="2-4 English web search queries")
 
 
 # ---------------- M2 Pain-point miner ----------------

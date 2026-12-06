@@ -2,6 +2,8 @@
 anything without verifiable support is counted as unsupported, not hidden."""
 from __future__ import annotations
 
+from urllib.parse import urlparse
+
 import json
 from collections import Counter
 from pathlib import Path
@@ -121,11 +123,24 @@ def coverage_lines(cov: dict | None, idea: dict | None) -> list[str]:
     L += ["", "| source | posts found | new | failed requests |", "|---|---|---|---|"]
     for k, v in (cov.get("sources") or {}).items():
         L.append(f"| {k} | {v['found']} | {v['new']} | {v['errors']} |")
+    if cov.get("idea_type"):
+        L += ["", f"Idea type (chosen by the LLM from a fixed list; it decides which sources code searches): "
+                  f"`{cov['idea_type']}`. Web search: {cov.get('search_provider') or '-'}; search snippets are never "
+                  f"used as evidence, only the text of the fetched page."]
     for q in cov.get("queries") or []:
         L.append("")
+        extra = ""
+        if q.get("subreddits") or q.get("stackexchange_sites") or q.get("web_queries"):
+            extra = (f"; Reddit {', '.join('r/' + x for x in q.get('subreddits') or []) or '-'}"
+                     f"; Stack Exchange {', '.join(q.get('stackexchange_sites') or []) or '-'}"
+                     f"; web {', '.join(q.get('web_queries') or []) or '-'}")
         L.append(f"- Round {q['round']} search terms (chosen by the LLM; it decides only where to search): "
                  f"Hacker News {', '.join(q['hn_queries']) or '-'}; app stores {', '.join(q['app_search_terms']) or '-'}; "
-                 f"category {q.get('app_category') or '-'}.")
+                 f"category {q.get('app_category') or '-'}{extra}.")
+    read = [pg for pg in cov.get("pages") or [] if pg.get("posts")]
+    if read:
+        L.append(f"- Web pages read ({len(read)} with posts, {len(cov['pages'])} tried): " + "; ".join(
+            f"[{_cell(urlparse(pg['url']).netloc)}]({pg['url']}) {pg['kind']} {pg['posts']}" for pg in read[:15]))
     if cov.get("apps"):
         L.append("- Apps found by the store search: " + "; ".join(
             f"{a['store']} [{_cell(a.get('name') or a['app_id'])}]({a['url']})" if a.get("url") else

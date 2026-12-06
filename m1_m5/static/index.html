@@ -203,7 +203,9 @@ $('validate').onclick = async () => {
 };
 const STEP_ORDER = ['collect', 'extract', 'cluster', 'score', 'idea_check', 'match', 'compete', 'report'];
 const STEP_TEXT = {plan: 'choosing search terms', find_apps: 'finding related apps', 'fetch:hackernews': 'fetching Hacker News',
-  'fetch:googleplay': 'fetching Google Play reviews', 'fetch:appstore': 'fetching App Store reviews', done: 'done'};
+  'fetch:googleplay': 'fetching Google Play reviews', 'fetch:appstore': 'fetching App Store reviews',
+  'fetch:reddit': 'fetching Reddit posts', 'fetch:stackexchange': 'fetching Stack Exchange questions',
+  'fetch:web': 'searching the web and reading forum and review pages', done: 'done'};
 function renderTask(t) {
   const last = {};
   t.stages.forEach(x => { last[x.stage] = x; });
@@ -221,7 +223,8 @@ function renderTask(t) {
       ` · ${c.found} / ${c.target} posts found, ${c.new_posts} new</div><div class="bar"><i style="width:${pct}%"></i></div>` +
       '<table class="src"><tr><th>source</th><th>found</th><th>new</th><th>failed requests</th></tr>' +
       Object.entries(c.sources || {}).map(([k, v]) => `<tr><td>${esc(k)}</td><td>${v.found}</td><td>${v.new}</td><td>${v.errors ? `<span class="bad">${v.errors}</span>` : 0}</td></tr>`).join('') + '</table>';
-    if ((c.queries || []).length) h += `<p class="muted">Search terms: ${c.queries.map(q => esc([...q.hn_queries, ...q.app_search_terms].join(', '))).join(' | ')}</p>`;
+    if (c.idea_type) h += `<p class="muted">Idea type: <b>${esc(c.idea_type)}</b> (decides which sources are searched)</p>`;
+    if ((c.queries || []).length) h += `<p class="muted">Search terms: ${c.queries.map(q => esc([...q.hn_queries, ...q.app_search_terms, ...(q.web_queries || []), ...(q.subreddits || []).map(x => 'r/' + x), ...(q.stackexchange_sites || [])].join(', '))).join(' | ')}</p>`;
     (c.messages || []).forEach(m => { h += `<p class="warn">${esc(m)}</p>`; });
     if (c.status === 'insufficient' && c.note) h += `<p class="warn"><b>${esc(c.note)}</b></p>`;
   }

@@ -85,14 +85,13 @@ def fetch_page(url: str, delay: float = 1.0) -> tuple[str, list[tuple[str, str]]
 
 
 def web_search(query: str, n: int = 8) -> list[dict]:
-    """[{href, title}] from DuckDuckGo via the ddgs package (swap for any search API)."""
+    """[{href, title}]: Tavily when TAVILY_API_KEY is set (free tier), otherwise DuckDuckGo via ddgs."""
+    import os
+    from . import m2_web
     try:
-        from ddgs import DDGS
-    except ImportError:  # pragma: no cover
-        from duckduckgo_search import DDGS
-    try:
-        return [{"href": h.get("href", ""), "title": h.get("title", "")}
-                for h in DDGS().text(query, max_results=n)]
+        key = os.environ.get("TAVILY_API_KEY", "")
+        hits = m2_web._tavily(key, query, n) if key else m2_web._ddg(query, n)
+        return [{"href": h["url"], "title": h["title"]} for h in hits]
     except Exception as e:  # noqa: BLE001
         log.warning("web search failed for %r: %s", query, e)
         return []

@@ -3,12 +3,16 @@
 Used by pipeline.validate(auto_collect=True) when the database is empty, or when the
 idea check (M1) finds no well-supported cluster for the idea's problem.
 
-  1. The LLM proposes WHERE to search: Hacker News queries, app-store search terms and an
-     app category (SearchPlan). It states no facts.
-  2. Code searches Google Play and the App Store for those terms; the apps found come from
-     the store results, never from the LLM.
-  3. Code fetches Hacker News posts and 1-3 star reviews of those apps and saves them
-     (same collectors and table as `run.py collect`; source metadata written by code).
+  1. The LLM proposes WHERE to search (SearchPlan): the idea type, Hacker News queries,
+     app-store terms and category, subreddits, Stack Exchange sites and web queries. It
+     states no facts. Code checks every choice (idea type and Stack Exchange sites from fixed
+     lists, subreddit names by pattern) and drops repeated terms.
+  2. The idea type picks the source mix (SOURCE_MIX): app ideas keep the app stores; B2B,
+     local, hardware and marketplace ideas lean on Reddit, Stack Exchange and the web.
+  3. Code finds the apps (store search), then fetches Hacker News posts, 1-3 star reviews,
+     Reddit posts (only with a free Reddit API key), Stack Exchange questions and the pages a
+     web search found (m2_web: search snippets are never evidence, only fetched page text).
+     All are saved with the same collectors and table as `run.py collect`.
   4. Fewer than `autocollect_min_posts` posts found -> expand the terms and fetch one more
      round (at most `autocollect_max_rounds`). Still too few -> status "insufficient",
      which the report shows as "evidence coverage insufficient" instead of failing.
@@ -29,15 +33,32 @@ from .i18n import detect_lang
 from .llm import LLM
 from .prompts import M2_SEARCH_PLAN_SYSTEM
 from .schemas import SearchPlan
+from . import m2_web as web
 
 log = logging.getLogger(__name__)
-SOURCES = ("hackernews", "googleplay", "appstore")
+SOURCES = ("hackernews", "googleplay", "appstore", "reddit", "stackexchange", "web")
+IDEA_TYPES = ("app", "b2b", "local", "hardware", "marketplace")
+SOURCE_MIX = {   # which sources each idea type searches (code decides, from the LLM's idea_type)
+    "app": ("hackernews", "googleplay", "appstore", "reddit", "stackexchange", "web"),
+    "b2b": ("hackernews", "reddit", "stackexchange", "web"),
+    "local": ("reddit", "stackexchange", "web"),
+    "hardware": ("reddit", "hackernews", "stackexchange", "web"),
+    "marketplace": ("reddit", "hackernews", "googleplay", "appstore", "web"),
+}
 HOSTS = {"hackernews": "hn.algolia.com", "googleplay": "play.google.com", "appstore": "itunes.apple.com",
-         "search:googleplay": "play.google.com", "search:appstore": "itunes.apple.com"}
+         "search:googleplay": "play.google.com", "search:appstore": "itunes.apple.com",
+         "reddit": "oauth.reddit.com", "stackexchange": "api.stackexchange.com", "web": "the web search"}
 LABELS = {"en": {"hackernews": "Hacker News", "googleplay": "Google Play", "appstore": "App Store",
-                 "search:googleplay": "Google Play app search", "search:appstore": "App Store app search"},
+                 "search:googleplay": "Google Play app search", "search:appstore": "App Store app search",
+                 "reddit": "Reddit", "stackexchange": "Stack Exchange", "web": "Web search"},
           "zh": {"hackernews": "Hacker News", "googleplay": "Google Play", "appstore": "App Store",
-                 "store_search": "App 搜索"}}
+                 "search:googleplay": "Google Play 应用搜索", "search:appstore": "App Store 应用搜索",
+                 "reddit": "Reddit", "stackexchange": "Stack Exchange", "web": "网页搜索"}}
+NO_KEY = {"en": "Reddit: skipped, no API key. A free key: create a \"script\" app at reddit.com/prefs/apps, "
+                "then set REDDIT_CLIENT_ID and REDDIT_CLIENT_SECRET.",
+          "zh": "Reddit：未配置 API key，已跳过。免费申请：在 reddit.com/prefs/apps 创建 script 类型应用，"
+                "再设置 REDDIT_CLIENT_ID 和 REDDIT_CLIENT_SECRET。"}
+SUBREDDIT_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_]{1,20}$")
 KIND_TEXT = {
     "en": {"blocked": "blocked by the network policy or proxy (cannot reach {host})",
            "timeout": "timed out reaching {host}",
@@ -102,18 +123,41 @@ def _clean_terms(terms: list[str], used: set[str], n: int) -> list[str]:
     return out[:n]
 
 
+def _clean_subs(names: list[str], n: int = 5) -> list[str]:
+    out = []
+    for x in names:
+        x = re.sub(r"^/?r/", "", str(x).strip())
+        if SUBREDDIT_RE.match(x) and x.lower() not in {o.lower() for o in out}:
+            out.append(x)
+    return out[:n]
+
+
 def plan_search(llm: LLM, idea: dict, used: list[str], round_no: int) -> dict:
-    """LLM: search terms only. Used terms are removed by code, so a repeat cannot sneak in."""
+    """LLM: where to search only. Code validates every choice and removes used terms, so a
+    repeat or an invented site cannot sneak in."""
     user = (f"IDEA\nTarget customer: {idea.get('target_customer') or 'unknown'}\n"
-            f"Problem: {idea.get('problem') or 'unknown'}\nSolution: {idea.get('solution') or 'unknown'}\n")
+            f"Problem: {idea.get('problem') or 'unknown'}\nSolution: {idea.get('solution') or 'unknown'}\n"
+            f"\nSTACK EXCHANGE SITES: {', '.join(web.SE_SITES)}\n")
     if used:
         user += f"\nROUND {round_no} (expansion). PREVIOUSLY USED terms:\n" + "\n".join(f"- {u}" for u in used)
     plan = llm.json(SearchPlan, M2_SEARCH_PLAN_SYSTEM, user, purpose="m2_search_plan")
     seen = {u.lower() for u in used}
+    idea_type = plan.idea_type.strip().lower()
     return {"domain": plan.domain.strip()[:200],
+            "idea_type": idea_type if idea_type in IDEA_TYPES else "app",
             "hn_queries": _clean_terms(plan.hn_queries, seen, 5),
             "app_search_terms": _clean_terms(plan.app_search_terms, seen, 4),
-            "app_category": plan.app_category.strip()[:40]}
+            "app_category": plan.app_category.strip()[:40],
+            "subreddits": _clean_subs(plan.subreddits),
+            "stackexchange_sites": [x for x in dict.fromkeys(str(v).strip().lower() for v in plan.stackexchange_sites)
+                                    if x in web.SE_SITES][:3],
+            "web_queries": _clean_terms(plan.web_queries, seen, 4)}
+
+
+def search_terms(q: dict) -> list[str]:
+    """Every term of one round, for the progress view."""
+    return (q.get("hn_queries", []) + q.get("app_search_terms", []) + q.get("web_queries", [])
+            + [f"r/{x}" for x in q.get("subreddits", [])] + [f"{x}.stackexchange" for x in q.get("stackexchange_sites", [])])
 
 
 def find_apps(terms: list[str], category: str, per_store: int, exclude: set[str]) -> tuple[dict, dict]:
@@ -153,35 +197,58 @@ def auto_collect(llm: LLM, db: Database, s: Settings, idea: dict, reason: str = 
     lang = detect_lang(str(idea.get("problem") or idea.get("solution") or ""))   # messages follow the idea
     target = s.autocollect_min_posts
     state = {"reason": reason, "status": "running", "round": 0, "max_rounds": s.autocollect_max_rounds,
-             "target": target, "found": 0, "new_posts": 0, "domain": "", "category": "",
-             "sources": {k: {"found": 0, "new": 0, "errors": 0} for k in SOURCES},
-             "queries": [], "apps": [], "messages": [], "lang": lang}
+             "target": target, "found": 0, "new_posts": 0, "domain": "", "category": "", "idea_type": "",
+             "search_provider": web.search_provider(s), "sources": {}, "skipped": {},
+             "queries": [], "apps": [], "pages": [], "messages": [], "lang": lang}
     found: set[str] = set()
     used: list[str] = []
     seen_apps: set[str] = set()
+    seen_urls: set[str] = set()
 
     def tick(step: str) -> None:
         state["step"] = step
         if progress:
             progress(dict(state))
 
+    def src(name: str) -> dict:
+        return state["sources"].setdefault(name, {"found": 0, "new": 0, "errors": 0})
+
     for rnd in range(1, s.autocollect_max_rounds + 1):
         state["round"] = rnd
         tick("plan")
         plan = plan_search(llm, idea, used, rnd)
+        if not state["idea_type"]:            # round 1 fixes the type and so the source mix
+            state["idea_type"] = plan["idea_type"]
+        mix = SOURCE_MIX[state["idea_type"]]
+        reddit_ok = bool(s.reddit_client_id and s.reddit_client_secret)
+        for name in mix:                       # show every planned source, even before it returns
+            if name != "reddit" or reddit_ok:
+                src(name)
         state["domain"] = state["domain"] or plan["domain"]
         state["category"] = state["category"] or plan["app_category"]
-        used += plan["hn_queries"] + plan["app_search_terms"]
+        used += plan["hn_queries"] + plan["app_search_terms"] + plan["web_queries"]
         state["queries"].append({"round": rnd, **plan})
 
-        tick("find_apps")
-        apps, search_errs = find_apps(plan["app_search_terms"], plan["app_category"] if rnd == 1 else "",
-                                      s.autocollect_apps_per_store, seen_apps)
-        for store, err in search_errs.items():
-            if not apps[store]:          # this store's search failed and found nothing
-                state["sources"][store]["errors"] += 1
-                state["messages"].append(explain(f"search:{store}", err, lang))
-        state["apps"] += [{"store": k, "round": rnd, **a} for k, v in apps.items() for a in v]
+        apps = {"googleplay": [], "appstore": []}
+        if "googleplay" in mix or "appstore" in mix:
+            tick("find_apps")
+            apps, search_errs = find_apps(plan["app_search_terms"], plan["app_category"] if rnd == 1 else "",
+                                          s.autocollect_apps_per_store, seen_apps)
+            for store, err in search_errs.items():
+                if not apps[store]:          # this store's search failed and found nothing
+                    src(store)["errors"] += 1
+                    state["messages"].append(explain(f"search:{store}", err, lang))
+            state["apps"] += [{"store": k, "round": rnd, **a} for k, v in apps.items() for a in v]
+
+        if "reddit" in mix and plan["subreddits"] and not reddit_ok and "reddit" not in state["skipped"]:
+            state["skipped"]["reddit"] = NO_KEY[lang]
+        pages: list[dict] = []
+
+        def run_web():
+            posts, got = web.collect_web(s, plan["web_queries"], s.autocollect_web_results,
+                                         s.autocollect_web_pages, seen_urls, s.autocollect_web_delay)
+            pages.extend(got)
+            return posts
 
         jobs = [("hackernews", ", ".join(plan["hn_queries"]),
                  lambda: col.collect_hn(s, plan["hn_queries"], s.autocollect_hn_per_query)),
@@ -190,9 +257,16 @@ def auto_collect(llm: LLM, db: Database, s: Settings, idea: dict, reason: str = 
                                           s.autocollect_reviews_per_star)),
                 ("appstore", ", ".join(a["app_id"] for a in apps["appstore"]),
                  lambda: col.collect_apple(s, [a["app_id"] for a in apps["appstore"]],
-                                           pages=s.autocollect_apple_pages))]
+                                           pages=s.autocollect_apple_pages)),
+                ("reddit", ", ".join(f"r/{x}" for x in plan["subreddits"]) if reddit_ok else "",
+                 lambda: col.collect_reddit(s, plan["hn_queries"][:3], plan["subreddits"],
+                                            s.autocollect_reddit_per_query)),
+                ("stackexchange", ", ".join(plan["stackexchange_sites"]) if plan["hn_queries"] else "",
+                 lambda: web.collect_stackexchange(s, plan["hn_queries"][:3], plan["stackexchange_sites"],
+                                                   s.autocollect_se_per_query)),
+                ("web", ", ".join(plan["web_queries"]), run_web)]
         for source, target_desc, fn in jobs:
-            if not target_desc:
+            if source not in mix or not target_desc:
                 continue
             tick(f"fetch:{source}")
             before = len(col.FAILURES)
@@ -205,19 +279,22 @@ def auto_collect(llm: LLM, db: Database, s: Settings, idea: dict, reason: str = 
             new = col.save_posts(db, posts)
             ids = {p.item_id for p in posts} - found
             found |= ids
-            src = state["sources"][source]
-            src["found"] += len(ids)
-            src["new"] += new
-            src["errors"] += len(errs)
+            st = src(source)
+            st["found"] += len(ids)
+            st["new"] += new
+            st["errors"] += len(errs)
             state["new_posts"] += new
             state["found"] = len(found)
             if errs and not posts:      # the whole source failed: say why, once per round
                 state["messages"].append(explain(source, errs[0]["error"], lang))
+            if source == "web":
+                state["pages"] += [{"round": rnd, **pg} for pg in pages]
             _record(db, source, target_desc, len(posts), errs)
             tick(f"fetched:{source}")
         if len(found) >= target:
             break
 
+    state["messages"] += list(state["skipped"].values())
     total_errors = sum(v["errors"] for v in state["sources"].values())
     if not found and total_errors:
         state["messages"].append(ALL_FAILED[lang])

@@ -52,6 +52,8 @@ class Settings:
     reddit_client_secret: str = ""
     reddit_user_agent: str = "startup-validator/0.1"
     producthunt_token: str = ""
+    tavily_api_key: str = ""               # optional web search (free tier); DuckDuckGo without it
+    stackexchange_key: str = ""            # optional; raises the Stack Exchange daily quota
 
     # ---- M1 ----
     max_followup_rounds: int = 3           # workflow: follow up 2-3 rounds
@@ -107,6 +109,11 @@ class Settings:
     autocollect_hn_per_query: int = 30
     autocollect_reviews_per_star: int = 40 # Google Play, 1-3 stars
     autocollect_apple_pages: int = 2       # App Store RSS pages of 50
+    autocollect_reddit_per_query: int = 25 # per subreddit and query (needs REDDIT_CLIENT_ID / SECRET)
+    autocollect_se_per_query: int = 30     # Stack Exchange questions per site and query
+    autocollect_web_results: int = 6       # web search results per query
+    autocollect_web_pages: int = 10        # pages read per round
+    autocollect_web_delay: float = 1.0     # seconds between page fetches (politeness)
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -126,6 +133,8 @@ class Settings:
             reddit_client_secret=_s("REDDIT_CLIENT_SECRET", ""),
             reddit_user_agent=_s("REDDIT_USER_AGENT", "startup-validator/0.1"),
             producthunt_token=_s("PRODUCTHUNT_TOKEN", ""),
+            tavily_api_key=_s("TAVILY_API_KEY", ""),
+            stackexchange_key=_s("STACKEXCHANGE_KEY", ""),
             cluster_method=_s("SV_CLUSTER_METHOD", "agglomerative"),
             agglo_distance=_f("SV_AGGLO_DISTANCE", 0.25),
             freq_cap=_i("SV_FREQ_CAP", 100),
@@ -133,4 +142,5 @@ class Settings:
             auto_collect=_s("SV_AUTO_COLLECT", "1") not in ("0", "false", "no"),
             autocollect_min_posts=_i("SV_AUTOCOLLECT_MIN_POSTS", 150),
             autocollect_max_rounds=_i("SV_AUTOCOLLECT_MAX_ROUNDS", 2),
+            autocollect_web_pages=_i("SV_AUTOCOLLECT_WEB_PAGES", 10),
         )
