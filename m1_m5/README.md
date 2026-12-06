@@ -70,6 +70,8 @@ confirm, or stop → generate the M9 landing page and M10 pitch deck, preview th
 | `POST /api/sessions/{id}/validate`, `GET /api/tasks/{id}` | validate the current idea version on a worker thread; poll status and stages |
 | `GET /api/reports/{id}`, `GET /api/reports/{id}/export` | immutable report snapshot (JSON / Markdown download) |
 | POST /api/m11/advice, GET /api/m11/advice/{id}, /api/m11/health, /api/m11/usage | M11 proceed / pivot / drop advice: the router from `../m11/sv11/api.py`, mounted in this app (switch off with M11_ENABLED=0) |
+| `POST /api/reports/{id}/business-model` | M7 (optional, `../m6_m7`): price band from the report's competitor quotes, the four models compared, recommendation, unit economics, benchmark checks; cached per report (`?refresh=true` to redo) |
+| `POST`/`GET /api/reports/{id}/market-size` | M6 (optional): runs on the worker (poll `/api/tasks/{id}`), then GET returns TAM / SAM / SOM with every figure's source or "assumption" label |
 | `POST /api/sessions/{id}/confirm` | lock the idea version + report; refused if the idea changed since the report |
 | `POST /api/generations`, `GET`/`PUT /api/generations/{id}` | M9 `landing` / M10 `pitch` content; edits become new versions |
 | `GET /api/generations/{id}/html` | rendered landing page / browser slide deck (prev / next, full screen, notes, sources) |
@@ -93,6 +95,8 @@ How it works:
   cited ids exist in the report and takes the majority verdict (proceed / pivot / drop). Needs
   `OPENAI_API_KEY`; without it the advice box says it is unavailable and nothing else changes. When the
   founder confirms an idea that M11 advised against, the page says so but does not block.
+- **M6 / M7** (package `../m6_m7`, optional): two buttons on the report. See `../m6_m7/README.md`. Web search
+  and page fetches use the same helpers as M2 (`sv/m2_web.py`: Tavily or DuckDuckGo, robots.txt respected).
 - **Auto-collect on validate** (`sv/m2_autocollect.py`, on by default; `auto_collect: false` in the request
   body or `SV_AUTO_COLLECT=0` turns it off). If the database is empty, or the idea check is not `supported`,
   the LLM proposes where to search only: an idea type (`app`, `b2b`, `local`, `hardware`, `marketplace`),

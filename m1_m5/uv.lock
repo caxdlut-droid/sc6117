@@ -424,6 +424,21 @@ wheels = [
 ]
 
 [[package]]
+name = "m6-m7"
+version = "0.1.0"
+source = { editable = "../m6_m7" }
+dependencies = [
+    { name = "pydantic" },
+    { name = "requests" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "pydantic", specifier = ">=2.7" },
+    { name = "requests", specifier = ">=2.31" },
+]
+
+[[package]]
 name = "m9-m10"
 version = "0.1.0"
 source = { editable = "../m9_m10" }
@@ -907,6 +922,7 @@ dependencies = [
     { name = "fastapi" },
     { name = "fastembed" },
     { name = "google-play-scraper" },
+    { name = "m6-m7" },
     { name = "m9-m10" },
     { name = "markdown" },
     { name = "numpy" },
@@ -940,6 +956,7 @@ requires-dist = [
     { name = "fastapi", specifier = ">=0.115" },
     { name = "fastembed", specifier = ">=0.4" },
     { name = "google-play-scraper", specifier = ">=1.2" },
+    { name = "m6-m7", editable = "../m6_m7" },
     { name = "m9-m10", editable = "../m9_m10" },
     { name = "markdown", specifier = ">=3.5" },
     { name = "numpy", specifier = ">=1.26" },

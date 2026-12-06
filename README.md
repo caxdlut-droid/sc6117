@@ -3,12 +3,13 @@
 帮早期创始人用**真实用户反馈**验证创业想法：先收集公开评论和帖子并做证据评分，再评估创始人是否适合做、扫描竞品，生成可追溯的验证报告并给出继续、转向或放弃的建议，最后生成客户落地页和路演网页。
 
 > 规划和分工见 [`Startup_Validator_Project_Plan.md`](Startup_Validator_Project_Plan.md)。
-> 三个文件夹合成**一个 agent、一个服务器**：
+> 四个文件夹合成**一个 agent、一个服务器**：
 > - [`m1_m5/`](m1_m5/)：主程序。M1–M5 验证、报告、网页和接口，技术细节见 [`m1_m5/README.md`](m1_m5/README.md)
 > - [`m9_m10/`](m9_m10/)：M9 落地页和 M10 路演页（Python 包），说明见 [`m9_m10/README.md`](m9_m10/README.md)
+> - [`m6_m7/`](m6_m7/)：M6 市场规模和 M7 商业模式与定价（选做，Python 包），说明见 [`m6_m7/README.md`](m6_m7/README.md)
 > - [`m11/`](m11/)：M11 继续 / 转向 / 放弃建议（Python 包 `sv11`，gpt-4.1-mini，冻结的提示词 v3），说明见 [`m11/README.md`](m11/README.md)
 >
-> `m1_m5` 通过本地路径依赖安装另外两个包，在同一个进程里调用：M9/M10 由 `/api/generations` 调用，M11 的路由（`/api/m11/*`，定义在 `m11/sv11/api.py`）直接挂在主程序上。`m11/app.py` 仍可单独运行，方便开发。
+> `m1_m5` 通过本地路径依赖安装另外三个包，在同一个进程里调用：M9/M10 由 `/api/generations` 调用，M6/M7 由报告页的两个按钮调用（`/api/reports/{id}/market-size`、`/business-model`），M11 的路由（`/api/m11/*`，定义在 `m11/sv11/api.py`）直接挂在主程序上。`m11/app.py` 仍可单独运行，方便开发。
 
 ## 完成情况
 
@@ -25,10 +26,13 @@
 | | M11 继续 / 转向 / 放弃建议（gpt-4.1-mini，3 次投票，引用必须在报告里；可用 `M11_ENABLED=0` 关闭） | ✅ | `m11/sv11/`，路由 `m11/sv11/api.py` |
 | | 一键转向：M11 建议转向时，可编辑方向后一键生成新版本想法并重新验证，新报告附转向前后对比 | ✅ | `app.py`（`/api/sessions/{id}/pivot`）、`sv/m1_idea.py` |
 | 体验 | 分析中实时显示已确认的痛点；同一搜索 24 小时内复用采集结果；中文想法先翻译成英文再匹配；报告页有两个版本并排对比、另存为 PDF、历史记录、手机端适配 | ✅ | `sv/pipeline.py`、`sv/m2_autocollect.py`、`sv/m1_idea.py`、`static/index.html` |
+| | M7 商业模式与定价（选做）：从 M5 竞品原文价格算价格带，比较订阅、一次性、佣金、Freemium，结合 M3 付费信号推荐；单位经济（CAC、LTV、毛利）；与竞品基准做一致性检查 | ✅ | `m6_m7/m6_m7/pricing.py` |
+| | M6 市场规模（选做）：自下而上（用户数 × 年价格）为主、自上而下交叉验证；TAM → SAM → SOM；数字来自统计局、世界银行、政府公开数据和报告，原文由代码校验，计算全部由 Python 完成，没有出处的数字标为“假设” | ✅ | `m6_m7/m6_m7/sizing.py` |
+| | M8 | ⏸ 暂不做 | |
 | 第三层：生成成果 | M9 客户落地页（编辑预览、报名入口） | ✅ | `m9_m10/m9_m10/landing.py` |
 | | M10 浏览器路演页（6 页，翻页、全屏、查看出处） | ✅ | `m9_m10/m9_m10/pitch.py` |
 | 接口与前端 | FastAPI 接口（规划第 3 节全部接口）和同源网页 | ✅ | `app.py`、`static/index.html` |
-| 测试 | 离线测试，不需要 key 或网络（m1_m5 96 个、m9_m10 5 个、m11 22 个） | ✅ | `m1_m5/tests/`、`m9_m10/tests/`、`m11/tests/` |
+| 测试 | 离线测试，不需要 key 或网络（m1_m5 98 个、m6_m7 8 个、m9_m10 5 个、m11 22 个） | ✅ | `m1_m5/tests/`、`m6_m7/tests/`、`m9_m10/tests/`、`m11/tests/` |
 
 核心原则：**LLM 只做抽取、归类和总结，不凭空生成事实。**
 - 每条痛点都带来源链接和经代码校验的原文引文。
@@ -59,7 +63,7 @@ uv run uvicorn app:create_app --factory --port 8000
 uv run python -m unittest discover -s tests -v
 ```
 
-M9 / M10 和 M11 的测试分别在 `m9_m10/`、`m11/` 里运行（`uv run python -m unittest discover -s tests`）。
+M6 / M7、M9 / M10 和 M11 的测试分别在 `m6_m7/`、`m9_m10/`、`m11/` 里运行（`uv run python -m unittest discover -s tests`）。
 
 M11 需要 OpenAI key：在 `m1_m5/.env` 里加 `OPENAI_API_KEY=...`（不要提交）。没有 key 时建议按钮显示“暂不可用”，其他功能照常。
 

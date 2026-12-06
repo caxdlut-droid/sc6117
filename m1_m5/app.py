@@ -38,6 +38,7 @@ from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse
 from pydantic import BaseModel, Field
 
+import m6_m7
 import m9_m10
 from sv import pipeline
 from sv11.api import make_router as m11_router
@@ -444,6 +445,77 @@ def create_app(settings: Settings | None = None, llm_client=None, m11_settings: 
         title = _html.escape(f"Startup Validator report {rid}")
         return HTMLResponse(PRINT_PAGE.format(title=title, body=body,
                                               script="<script>addEventListener('load',()=>print())</script>" if auto else ""))
+
+    # ---------------------------------------------------------------- M6 / M7 (optional, ../m6_m7)
+    def m67_html(markdown_text: str) -> str:
+        import html as _html
+        import markdown as md_lib
+        return md_lib.markdown(_html.escape(markdown_text, quote=False), extensions=["tables", "sane_lists"])
+
+    def m67_search(query: str, n: int = 8) -> list[dict]:
+        from sv import m2_web as web
+        return web.search_web(s, query, n)
+
+    def m67_fetch(url: str) -> str | None:
+        """Page text for the extractor (JSON answers, e.g. World Bank, are kept as they are)."""
+        from bs4 import BeautifulSoup
+        from sv import m2_web as web
+        raw = web.fetch_html(url, delay=s.autocollect_web_delay)
+        if not raw or raw.lstrip()[:1] in ("[", "{"):
+            return raw
+        soup = BeautifulSoup(raw, "html.parser")
+        for t in soup(["script", "style", "noscript", "nav", "footer", "header"]):
+            t.decompose()
+        return " ".join(soup.get_text(" ").split())
+
+    def business_model_for(rid: str, refresh: bool = False) -> dict:
+        cached = db.get_json("meta", "key", f"m7:{rid}")
+        if cached and not refresh:
+            return cached
+        r = need(store.get_report(rid), "report")
+        out = llm_call(m6_m7.business_model, llm, r["report"])
+        out["markdown"] = m6_m7.pricing_markdown(out)
+        db.put_json("meta", "key", f"m7:{rid}", out)
+        return out
+
+    @app.post("/api/reports/{rid}/business-model")
+    def business_model(rid: str, refresh: bool = False):
+        """M7: price band from the M5 competitor quotes, the four models compared, a recommendation
+        that uses the M3 payment signals, simple unit economics and the benchmark checks."""
+        out = business_model_for(rid, refresh)
+        return {**out, "html": m67_html(out["markdown"])}
+
+    def run_market(task: dict, rid: str) -> None:
+        task["status"] = "running"
+        store.update_task(task)
+        try:
+            pricing = business_model_for(rid)
+            r = store.get_report(rid)
+            out = m6_m7.market_size(llm, r["report"], m67_search, m67_fetch, pricing)
+            out["markdown"] = m6_m7.sizing_markdown(out)
+            db.put_json("meta", "key", f"m6:{rid}", out)
+            task.update(status="done", report_id=rid)
+        except Exception as e:  # noqa: BLE001
+            log.exception("market sizing failed")
+            task.update(status="failed", error=str(e)[:500])
+        store.update_task(task)
+
+    @app.post("/api/reports/{rid}/market-size", status_code=202)
+    def market_size(rid: str, refresh: bool = False):
+        """M6: bottom-up TAM -> SAM -> SOM with a top-down cross-check. Searches and reads pages,
+        so it runs on the worker; poll /api/tasks/{id}, then GET this report's market size."""
+        r = need(store.get_report(rid), "report")
+        if not refresh and db.get_json("meta", "key", f"m6:{rid}"):
+            return {"task": None, "cached": True}
+        task = store.create_task(r["session_id"], "market_size")
+        app.state.executor.submit(run_market, task, rid)
+        return {"task": task, "cached": False}
+
+    @app.get("/api/reports/{rid}/market-size")
+    def get_market_size(rid: str):
+        need(store.get_report(rid), "report")
+        out = need(db.get_json("meta", "key", f"m6:{rid}"), "market size")
+        return {**out, "html": m67_html(out["markdown"])}
 
     @app.post("/api/sessions/{sid}/confirm", status_code=201)
     def confirm(sid: str, body: ConfirmIn):
