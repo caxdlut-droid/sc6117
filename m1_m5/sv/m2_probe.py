@@ -129,6 +129,7 @@ def run_probes(llm: LLM, db: Database, s: Settings,
         q["item_ids"] = sorted(ids)
         q["collected"] = len(ids)
         q["pages"] = [pg for pg in got["pages"] if pg["posts"]]
+        q["reused_at"] = got["reused_at"]
         state["new_posts"] += q["new"]
         state["messages"] += got["messages"]
     if state["status"] == "running":

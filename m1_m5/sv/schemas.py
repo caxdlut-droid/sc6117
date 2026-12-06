@@ -54,6 +54,10 @@ class IdeaExtraction(Strict):
     follow_up_questions: list[str]
 
 
+class Translation(Strict):
+    english: str
+
+
 class IdeaClusterMatch(Strict):
     cluster_id: str
     relation: Literal["same_problem", "related", "unrelated"]

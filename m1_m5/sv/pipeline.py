@@ -68,6 +68,24 @@ def explain_llm_error(err: str) -> str:
     return err
 
 
+def preview(db: Database, top: int = 5) -> dict:
+    """What is already known while the validation runs (shown in the task before the report):
+    accepted pain items, the top pains by evidence score with one verified quote each, and the
+    idea check. Numbers come from the stored stage results, nothing is estimated."""
+    from .m2_extract import accepted_items
+    from .m3_score import load_scores
+    pains = []
+    for sc in load_scores(db)[:top]:
+        ev = (sc.get("evidence") or [{}])[0]
+        pains.append({"cluster_id": sc["cluster_id"], "canonical_pain": sc["canonical_pain"],
+                      "n_authors": sc["n_authors"], "n_platforms": sc["n_platforms"],
+                      "evidence_score": sc["evidence_score"], "emotion": sc["scores"]["emotion"],
+                      "flags": sc.get("flags") or [], "quote": ev.get("quote"), "source_url": ev.get("source_url")})
+    ic = db.get_json("meta", "key", "idea_check") or {}
+    return {"accepted": len(accepted_items(db)), "pains": pains,
+            "idea_check": {k: ic.get(k) for k in ("verdict", "matched_cluster_ids", "matched_authors")} if ic else None}
+
+
 STAGES = ("extract", "cluster", "score", "idea_check", "match", "compete", "report")
 NEEDS_EVIDENCE = ("cluster", "score", "match", "compete")   # skipped when there is no accepted pain item
 
@@ -152,6 +170,11 @@ def validate(llm: LLM, emb: Embedder, db: Database, s: Settings, domain: str = "
             out["ok"] = False
             break
         out["stages"].append({"stage": name, "ok": True, "seconds": round(time.time() - t0, 1), "result": res})
+        if name in ("extract", "score", "idea_check", "match"):
+            try:
+                emit(current=None, preview=preview(db))     # intermediate results, before the report
+            except Exception:  # noqa: BLE001  (a preview must never stop the run)
+                log.exception("preview failed")
         if not auto_collect:
             continue
         if name == "extract" and not accepted_items(db):

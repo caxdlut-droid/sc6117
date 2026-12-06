@@ -114,6 +114,7 @@ class Settings:
     autocollect_web_results: int = 6       # web search results per query
     autocollect_web_pages: int = 10        # pages read per round
     autocollect_web_delay: float = 1.0     # seconds between page fetches (politeness)
+    autocollect_reuse_hours: float = 24.0  # same search within this many hours -> reuse the saved posts (0 = off)
     # ---- Probe (agent step): after the first analysis the LLM asks what is still unknown ----
     probe: bool = True                     # with auto-collect: ask, fetch for each question, re-analyse, answer
     probe_max_questions: int = 2
@@ -146,6 +147,7 @@ class Settings:
             autocollect_min_posts=_i("SV_AUTOCOLLECT_MIN_POSTS", 150),
             autocollect_max_rounds=_i("SV_AUTOCOLLECT_MAX_ROUNDS", 2),
             autocollect_web_pages=_i("SV_AUTOCOLLECT_WEB_PAGES", 10),
+            autocollect_reuse_hours=_f("SV_AUTOCOLLECT_REUSE_HOURS", 24.0),
             probe=_s("SV_PROBE", "1") not in ("0", "false", "no"),
             probe_max_questions=_i("SV_PROBE_MAX_QUESTIONS", 2),
         )

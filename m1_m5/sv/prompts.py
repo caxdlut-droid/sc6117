@@ -289,3 +289,8 @@ M1_PIVOT_SYSTEM = """You rewrite a startup idea for a new direction chosen by th
   Do not add features, prices, numbers or claims that are not in the input.
 - changed: one sentence saying what changed.
 Write in the language of the previous idea. Return json."""
+
+# ---------------- M1 idea check: non-English ideas are matched through an English translation ----------------
+M1_TRANSLATE_SYSTEM = """Translate the text into plain English for a semantic search over English
+complaint summaries. Translate faithfully: keep every detail, add nothing, no explanation.
+Return json {"english": "..."}."""

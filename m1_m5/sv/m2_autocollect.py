@@ -21,10 +21,11 @@ Network failures of a source are recorded with a plain-language message and the 
 sources continue; the stage itself does not fail because a source is unreachable."""
 from __future__ import annotations
 
+import json
 import logging
 import re
 from collections.abc import Callable
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from . import m2_collect as col
 from .config import Settings
@@ -32,6 +33,7 @@ from .db import Database
 from .i18n import detect_lang
 from .llm import LLM
 from .prompts import M2_SEARCH_PLAN_SYSTEM
+from .textutil import sha256_tag
 from .schemas import SearchPlan
 from . import m2_web as web
 
@@ -160,9 +162,42 @@ def search_terms(q: dict) -> list[str]:
             + [f"r/{x}" for x in q.get("subreddits", [])] + [f"{x}.stackexchange" for x in q.get("stackexchange_sites", [])])
 
 
-def find_apps(terms: list[str], category: str, per_store: int, exclude: set[str]) -> tuple[dict, dict]:
+REUSED = {"en": "Reused the posts collected at {at} for the same search (within {h:g} h); nothing was fetched again.",
+          "zh": "{at} 已用相同搜索采集过（{h:g} 小时内），直接复用当时的结果，没有重新抓取。"}
+
+
+def _fresh(db: Database, key: str, s: Settings) -> dict | None:
+    """A saved result for this exact search, if it is recent and its posts are still stored."""
+    if s.autocollect_reuse_hours <= 0:
+        return None
+    saved = db.get_json("meta", "key", key)
+    if not saved:
+        return None
+    age = datetime.now(timezone.utc) - datetime.fromisoformat(saved["at"])
+    return saved if age <= timedelta(hours=s.autocollect_reuse_hours) else None
+
+
+def _cache_key(kind: str, payload) -> str:
+    return f"reuse:{kind}:" + sha256_tag(json.dumps(payload, sort_keys=True, ensure_ascii=False))[7:31]
+
+
+def find_apps(terms: list[str], category: str, per_store: int, exclude: set[str],
+              db: Database | None = None, s: Settings | None = None) -> tuple[dict, dict]:
     """Store search (code): {"googleplay": [{app_id, name, url, term}], "appstore": [...]}.
-    The category is searched as one more term. Returns (apps, {store: first error})."""
+    The category is searched as one more term. Returns (apps, {store: first error}).
+    With db and s, a search for the same terms within the reuse window returns the saved apps."""
+    key = _cache_key("apps", {"terms": terms, "category": category, "per_store": per_store,
+                              "exclude": sorted(exclude)})
+    if db is not None and s is not None and (saved := _fresh(db, key, s)):
+        exclude.update(a["app_id"] for v in saved["apps"].values() for a in v)
+        return saved["apps"], {}
+    apps, errors = _find_apps(terms, category, per_store, exclude)
+    if db is not None and any(apps.values()):
+        db.put_json("meta", "key", key, {"at": datetime.now(timezone.utc).isoformat(), "apps": apps})
+    return apps, errors
+
+
+def _find_apps(terms: list[str], category: str, per_store: int, exclude: set[str]) -> tuple[dict, dict]:
     from . import m5_competitors as m5
     apps: dict[str, list[dict]] = {"googleplay": [], "appstore": []}
     errors: dict[str, str] = {}
@@ -199,7 +234,24 @@ def fetch_round(db: Database, s: Settings, plan: dict, mix: tuple[str, ...], app
     reddit_ok = bool(s.reddit_client_id and s.reddit_client_secret)
     hn = plan.get("hn_queries") or []
     pages: list[dict] = []
-    out = {"sources": {}, "messages": [], "pages": pages}
+    out = {"sources": {}, "messages": [], "pages": pages, "reused_at": None}
+    key = _cache_key("fetch", {
+        "mix": sorted(mix), "reddit": reddit_ok, "apps": {k: sorted(a["app_id"] for a in v) for k, v in apps.items()},
+        **{k: plan.get(k) or [] for k in ("hn_queries", "subreddits", "stackexchange_sites", "web_queries")},
+        "limits": [s.autocollect_hn_per_query, s.autocollect_reviews_per_star, s.autocollect_apple_pages,
+                   s.autocollect_reddit_per_query, s.autocollect_se_per_query, s.autocollect_web_pages]})
+    saved = _fresh(db, key, s)
+    if saved:
+        stored = {r["item_id"] for r in db.query("SELECT item_id FROM raw_posts")}
+        if all(set(v["ids"]) <= stored for v in saved["sources"].values()):
+            for source, v in saved["sources"].items():
+                out["sources"][source] = {"ids": set(v["ids"]), "new": 0, "errors": 0}
+                if on_source:
+                    on_source(source, out["sources"][source])
+            pages.extend(saved.get("pages") or [])
+            seen_urls.update(pg["url"] for pg in pages)
+            out["reused_at"] = saved["at"]
+            return out
 
     def run_web():
         posts, got = web.collect_web(s, plan.get("web_queries") or [], s.autocollect_web_results,
@@ -239,6 +291,9 @@ def fetch_round(db: Database, s: Settings, plan: dict, mix: tuple[str, ...], app
             on_source(source, out["sources"][source])
         if tick:
             tick(f"fetched:{source}")
+    if any(v["ids"] for v in out["sources"].values()):      # failures are not cached: they are retried
+        db.put_json("meta", "key", key, {"at": datetime.now(timezone.utc).isoformat(), "pages": pages,
+                                         "sources": {k: {"ids": sorted(v["ids"])} for k, v in out["sources"].items()}})
     return out
 
 
@@ -285,7 +340,7 @@ def auto_collect(llm: LLM, db: Database, s: Settings, idea: dict, reason: str = 
         if "googleplay" in mix or "appstore" in mix:
             tick("find_apps")
             apps, search_errs = find_apps(plan["app_search_terms"], plan["app_category"] if rnd == 1 else "",
-                                          s.autocollect_apps_per_store, seen_apps)
+                                          s.autocollect_apps_per_store, seen_apps, db, s)
             for store, err in search_errs.items():
                 if not apps[store]:          # this store's search failed and found nothing
                     src(store)["errors"] += 1
@@ -306,11 +361,16 @@ def auto_collect(llm: LLM, db: Database, s: Settings, idea: dict, reason: str = 
             state["found"] = len(found)
 
         got = fetch_round(db, s, plan, mix, apps, seen_urls, lang, tick, add)
+        if got["reused_at"]:
+            state["reused_at"] = state.get("reused_at") or got["reused_at"]
         state["messages"] += got["messages"]
         state["pages"] += [{"round": rnd, **pg} for pg in got["pages"]]
         if len(found) >= target:
             break
 
+    if state.get("reused_at"):
+        state["messages"].insert(0, REUSED[lang].format(at=state["reused_at"][:16].replace("T", " ") + " UTC",
+                                                        h=s.autocollect_reuse_hours))
     state["messages"] += list(state["skipped"].values())
     total_errors = sum(v["errors"] for v in state["sources"].values())
     if not found and total_errors:

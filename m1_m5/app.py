@@ -292,6 +292,8 @@ def create_app(settings: Settings | None = None, llm_client=None, m11_settings: 
                         task["collect"] = info["collect"]
                     if "probe" in info:
                         task["probe"] = info["probe"]
+                    if "preview" in info:
+                        task["preview"] = info["preview"]
                     store.update_task(task)
 
                 res = pipeline.validate(llm, emb, db, s, body.domain, body.top, stages,

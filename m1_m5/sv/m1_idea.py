@@ -20,8 +20,8 @@ from .db import Database
 from .embed import Embedder, cosine_sim
 from .llm import LLM
 from .llm import StructureError
-from .prompts import M1_IDEA_MATCH_SYSTEM, M1_IDEA_SYSTEM, M1_PIVOT_SYSTEM
-from .schemas import IdeaExtraction, IdeaMatch, IdeaPivot
+from .prompts import M1_IDEA_MATCH_SYSTEM, M1_IDEA_SYSTEM, M1_PIVOT_SYSTEM, M1_TRANSLATE_SYSTEM
+from .schemas import IdeaExtraction, IdeaMatch, IdeaPivot, Translation
 
 IDEA_FIELDS = ("target_customer", "problem", "solution")
 
@@ -65,6 +65,24 @@ def idea_query_text(idea: dict) -> str:
     return " ".join(p for p in parts if p).strip()
 
 
+def needs_translation(text: str) -> bool:
+    """True for text that is mostly not Latin script (the evidence and BGE-small are English)."""
+    letters = [ch for ch in text if ch.isalpha()]
+    return bool(letters) and sum(1 for ch in letters if not ch.isascii()) / len(letters) > 0.3
+
+
+def english_query(llm: LLM | None, text: str) -> str | None:
+    """English version of a non-English idea query (LLM, cached), or None when not needed or
+    not possible. Tested on the book-idea data: the Chinese query put the 'duplicate copies'
+    pain outside the top 3 by similarity; its English translation ranked it first (0.82)."""
+    if llm is None or not needs_translation(text):
+        return None
+    try:
+        return llm.json(Translation, M1_TRANSLATE_SYSTEM, text, purpose="m1_translate").english.strip()[:600] or None
+    except Exception:  # noqa: BLE001
+        return None
+
+
 def idea_check(embedder: Embedder, db: Database, s: Settings, llm: LLM | None = None,
                n_similar: int = 15, n_top: int = 10, show: int = 8) -> dict:
     """verdict:
@@ -84,7 +102,8 @@ def idea_check(embedder: Embedder, db: Database, s: Settings, llm: LLM | None = 
     if not scores:
         return {"verdict": "no_scores", "idea_version": idea["version"]}
     q = idea_query_text(idea)
-    emb = embedder.embed([q] + [c["canonical_pain"] for c in scores])
+    q_en = english_query(llm, q)        # the clusters are English: match a translated query
+    emb = embedder.embed([q_en or q] + [c["canonical_pain"] for c in scores])
     sims = {c["cluster_id"]: float(x) for c, x in zip(scores, cosine_sim(emb[0], emb[1:])[0])}
     by_sim = sorted(scores, key=lambda c: -sims[c["cluster_id"]])[:n_similar]
     cands = list({c["cluster_id"]: c for c in by_sim + scores[:n_top]}.values())
@@ -93,7 +112,8 @@ def idea_check(embedder: Embedder, db: Database, s: Settings, llm: LLM | None = 
     if llm is not None:
         listing = "\n".join(f"[{c['cluster_id']}] {c['canonical_pain']}" for c in cands)
         user = (f"IDEA\nTarget customer: {idea.get('target_customer') or 'unknown'}\n"
-                f"Problem: {idea['problem']}\nSolution: {idea.get('solution') or 'unknown'}\n\n"
+                f"Problem: {idea['problem']}\nSolution: {idea.get('solution') or 'unknown'}\n"
+                + (f"(English: {q_en})\n" if q_en else "") + "\n"
                 f"CLUSTERS\n{listing}")
         try:
             out = llm.json(IdeaMatch, M1_IDEA_MATCH_SYSTEM, user, purpose="m1_idea_match")
@@ -120,7 +140,7 @@ def idea_check(embedder: Embedder, db: Database, s: Settings, llm: LLM | None = 
         verdict = "supported"
     else:
         verdict = "weak_evidence"
-    out = {"verdict": verdict, "idea_version": idea["version"], "query": q, "method": method,
+    out = {"verdict": verdict, "idea_version": idea["version"], "query": q, "query_en": q_en, "method": method,
            "threshold": s.idea_match_min, "candidates": len(cands),
            "matched_cluster_ids": [r["cluster_id"] for r in hits],
            "matched_authors": sum(r["n_authors"] for r in hits),
