@@ -14,7 +14,7 @@ Endpoints (plan's interface list, plus what the three layers need):
   GET  /api/tasks/{id}                       task status, per-stage results, collection progress, report id
   GET  /api/reports/{id}                     report snapshot (JSON)
   GET  /api/reports/{id}/export              the same snapshot as a Markdown download
-  POST /api/reports/{id}/advice              M11 Kill / Pivot advice (optional feature)
+  POST /api/m11/advice                       M11 kill / pivot advice on a report (package ../m11, same process)
   POST /api/sessions/{id}/confirm            lock the idea version + report for generation
   POST /api/generations                      M9 landing or M10 pitch from a confirmation
   GET  /api/generations/{id}                 generated content (latest or ?version=)
@@ -37,7 +37,9 @@ from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse
 from pydantic import BaseModel, Field
 
 import m9_m10
-from sv import deliverables as dv, pipeline
+from sv import pipeline
+from sv11.api import make_router as m11_router
+from sv11.config import Settings as M11Settings
 from sv.config import Settings
 from sv.db import Database
 from sv.embed import Embedder
@@ -97,11 +99,14 @@ class SignupIn(BaseModel):
 _EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
-def create_app(settings: Settings | None = None, llm_client=None) -> FastAPI:
+def create_app(settings: Settings | None = None, llm_client=None, m11_settings: M11Settings | None = None,
+               m11_client=None) -> FastAPI:
     s = settings or Settings.from_env()
     db = Database(s.db_path)
     llm, emb, store = LLM(s, db, llm_client), Embedder(s, db), Store(db)
     app = FastAPI(title="Startup Validator", version="1.0")
+    m11_s = m11_settings or M11Settings.from_env()
+    app.include_router(m11_router(m11_s, m11_client))     # M11 (../m11): same server, same page
     # Validation runs on its own worker thread, so the HTTP request ends at once (202) and
     # clients poll /api/tasks/{id}. One worker: runs are serialised (shared workspace).
     app.state.executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="validate")
@@ -134,7 +139,8 @@ def create_app(settings: Settings | None = None, llm_client=None) -> FastAPI:
 
     @app.get("/api/health")
     def health():
-        return {"ok": True, "m11_enabled": s.m11_enabled, "model": s.model_main}
+        return {"ok": True, "model": s.model_main, "m11": {"enabled": m11_s.enabled, "model": m11_s.model,
+                                                             "key_set": bool(m11_s.openai_api_key or m11_client)}}
 
     # ---------------------------------------------------------------- layer 1: conversation
     @app.post("/api/sessions", status_code=201)
@@ -335,16 +341,6 @@ def create_app(settings: Settings | None = None, llm_client=None) -> FastAPI:
         r = need(store.get_report(rid), "report")
         return PlainTextResponse(r["markdown"], media_type="text/markdown; charset=utf-8",
                                  headers={"Content-Disposition": f'attachment; filename="report_{rid}.md"'})
-
-    @app.post("/api/reports/{rid}/advice")
-    def advice(rid: str, refresh: bool = False):
-        if not s.m11_enabled:
-            raise HTTPException(404, "M11 advice is switched off (SV_M11_ENABLED=0); save / continue / "
-                                     "stop are unaffected")
-        r = need(store.get_report(rid), "report")
-        if not refresh and (cached := store.get_advice(rid)):
-            return cached
-        return store.save_advice(rid, {"report_id": rid, **llm_call(dv.advise, llm, r["report"])})
 
     @app.post("/api/sessions/{sid}/confirm", status_code=201)
     def confirm(sid: str, body: ConfirmIn):

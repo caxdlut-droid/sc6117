@@ -910,6 +910,7 @@ dependencies = [
     { name = "requests" },
     { name = "scikit-learn" },
     { name = "scipy" },
+    { name = "startup-validator-m11" },
     { name = "uvicorn" },
 ]
 
@@ -941,6 +942,7 @@ requires-dist = [
     { name = "requests", specifier = ">=2.31" },
     { name = "scikit-learn", specifier = ">=1.4" },
     { name = "scipy", specifier = ">=1.11" },
+    { name = "startup-validator-m11", editable = "../m11" },
     { name = "uvicorn", specifier = ">=0.30" },
 ]
 
@@ -949,6 +951,33 @@ dev = [{ name = "httpx", specifier = ">=0.27" }]
 trends = [
     { name = "pandas", specifier = ">=2.0" },
     { name = "pytrends", specifier = ">=4.9" },
+]
+
+[[package]]
+name = "startup-validator-m11"
+version = "0.1.0"
+source = { editable = "../m11" }
+dependencies = [
+    { name = "fastapi" },
+    { name = "openai" },
+    { name = "pydantic" },
+    { name = "python-dotenv" },
+    { name = "uvicorn" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "fastapi", specifier = ">=0.115" },
+    { name = "openai", specifier = ">=1.60" },
+    { name = "pydantic", specifier = ">=2.7" },
+    { name = "python-dotenv", specifier = ">=1.0" },
+    { name = "uvicorn", specifier = ">=0.30" },
+]
+
+[package.metadata.requires-dev]
+dev = [
+    { name = "httpx", specifier = ">=0.27" },
+    { name = "requests", specifier = ">=2.34.2" },
 ]
 
 [[package]]

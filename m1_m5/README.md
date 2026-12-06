@@ -69,7 +69,7 @@ confirm, or stop → generate the M9 landing page and M10 pitch deck, preview th
 | `PATCH /api/sessions/{id}/profile` | edit profile fields (unknown fields rejected) |
 | `POST /api/sessions/{id}/validate`, `GET /api/tasks/{id}` | validate the current idea version on a worker thread; poll status and stages |
 | `GET /api/reports/{id}`, `GET /api/reports/{id}/export` | immutable report snapshot (JSON / Markdown download) |
-| POST /api/reports/{id}/advice | M11 Kill / Pivot advice (switch off with SV_M11_ENABLED=0) |
+| POST /api/m11/advice, GET /api/m11/advice/{id}, /api/m11/health, /api/m11/usage | M11 proceed / pivot / drop advice: the router from `../m11/sv11/api.py`, mounted in this app (switch off with M11_ENABLED=0) |
 | `POST /api/sessions/{id}/confirm` | lock the idea version + report; refused if the idea changed since the report |
 | `POST /api/generations`, `GET`/`PUT /api/generations/{id}` | M9 `landing` / M10 `pitch` content; edits become new versions |
 | `GET /api/generations/{id}/html` | rendered landing page / browser slide deck (prev / next, full screen, notes, sources) |
@@ -87,10 +87,12 @@ How it works:
   workspace under one lock and saves the report as a snapshot with its idea version, so later runs never
   change an earlier report. The evidence base (posts, clusters) is shared; validation re-runs M3 scoring
   (cheap, cached) and the idea stages, and re-runs M2 only on the first run or with `refresh_evidence`.
-- **M11** (`sv/deliverables.py`): rule gate first (idea-check verdict, payment evidence of the matched
-  clusters), then a devil's-advocate prompt. Code removes cited ids that are not in the report, refuses
-  `continue` when the gate does not allow it or no supporting evidence is cited, and clears the pivot text
-  unless the verdict is pivot. Advice never blocks saving, changing or confirming.
+- **M11** (package `../m11/sv11`, installed by `uv sync` as a local editable path dependency, like M9/M10):
+  its router is mounted in this app, so the page calls `/api/m11/advice` on the same server. It converts the
+  report into evidence items, asks gpt-4.1-mini three times with the frozen prompt v3, keeps only runs whose
+  cited ids exist in the report and takes the majority verdict (proceed / pivot / drop). Needs
+  `OPENAI_API_KEY`; without it the advice box says it is unavailable and nothing else changes. When the
+  founder confirms an idea that M11 advised against, the page says so but does not block.
 - **Auto-collect on validate** (`sv/m2_autocollect.py`, on by default; `auto_collect: false` in the request
   body or `SV_AUTO_COLLECT=0` turns it off). If the database is empty, or the idea check is not `supported`,
   the LLM proposes search terms only (Hacker News queries, app-store terms, an app category); code searches

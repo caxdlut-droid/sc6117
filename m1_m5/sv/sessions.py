@@ -24,7 +24,6 @@ CREATE TABLE IF NOT EXISTS tasks(id TEXT PRIMARY KEY, session_id TEXT, kind TEXT
   created_at TEXT, updated_at TEXT, data TEXT);
 CREATE TABLE IF NOT EXISTS reports(id TEXT PRIMARY KEY, session_id TEXT, idea_version INTEGER,
   created_at TEXT, data TEXT, markdown TEXT);
-CREATE TABLE IF NOT EXISTS advice(report_id TEXT PRIMARY KEY, created_at TEXT, data TEXT);
 CREATE TABLE IF NOT EXISTS confirmations(id TEXT PRIMARY KEY, session_id TEXT, idea_version INTEGER,
   report_id TEXT, created_at TEXT, data TEXT);
 CREATE TABLE IF NOT EXISTS generations(id TEXT PRIMARY KEY, confirmed_id TEXT, kind TEXT,
@@ -115,16 +114,6 @@ class Store:
     def list_reports(self, sid: str) -> list[dict]:
         return self.db.query("SELECT id, idea_version, created_at FROM reports WHERE session_id=? "
                              "ORDER BY created_at", (sid,))
-
-    # ---------------- advice
-    def get_advice(self, rid: str) -> dict | None:
-        rows = self.db.query("SELECT data FROM advice WHERE report_id=?", (rid,))
-        return json.loads(rows[0]["data"]) if rows else None
-
-    def save_advice(self, rid: str, data: dict) -> dict:
-        self.db.execute("INSERT OR REPLACE INTO advice(report_id, created_at, data) VALUES (?,?,?)",
-                        (rid, now(), json.dumps(data, ensure_ascii=False)))
-        return data
 
     # ---------------- confirmations
     def confirm(self, session: dict, report: dict) -> dict:
