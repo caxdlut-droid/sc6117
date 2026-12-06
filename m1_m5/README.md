@@ -139,8 +139,15 @@ How it works:
   clusters (adjusted Rand index 0.33 against BGE-small at the tuned distance) and still ranked that pain lower.
 - **Report views.** Side-by-side comparison of two
   report versions with the differences highlighted; "Save as PDF" (`GET /api/reports/{id}/print`, a clean A4
-  page that opens the print dialog); history of sessions opened in this browser; phone layout (one column,
-  no horizontal scrolling at 390 px).
+  page that opens the print dialog); history of sessions opened in this browser.
+- **Two layouts, one page** (`static/index.html`, switched by screen width at 900 px):
+  - PC: a left sidebar with the five steps (chat, profile, validate, report, generate) that scrolls to each
+    step and follows the scroll position; chat and profile side by side; the report has a sticky action panel
+    on the right (decide / analyse further / save).
+  - Phone: one step per screen with a bottom tab bar (safe-area aware); the report's actions are a sticky,
+    horizontally scrolling bar with "Confirm" first; history opens full screen; no horizontal page scroll at 390 px.
+  - Both: finished steps get a check mark, unavailable steps are greyed out, and the page moves to the next
+    step by itself (validation started → validate, report ready → report, confirmed → generate).
 - **Pivot in one click** (`POST /api/sessions/{id}/pivot`): when M11 advises `pivot`, the page offers its
   direction in an editable box. The direction becomes a new idea version (problem = the direction; customer
   kept unless the direction names another; solution adapted minimally, `sv/m1_idea.pivot_idea`; if the model

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Startup Validator</title>
 <style>
 :root{--bg:#f7f6f2;--fg:#1d1d1f;--muted:#5f6368;--card:#fff;--line:#e3e1da;--accent:#3d5afe;--ok:#2e7d32;--warn:#b26a00;--bad:#c62828}
@@ -57,13 +57,77 @@ header .grow{flex:1}
 .cmp .diff{background:color-mix(in srgb,var(--accent) 14%,transparent);border-radius:4px;padding:0 3px}
 #history ul{list-style:none;padding:0;margin:0}#history li{display:flex;gap:8px;align-items:center;border-top:1px solid var(--line);padding:6px 0}
 #history li button.open{flex:1;text-align:left;background:none;border:0;padding:2px 0}
-@media (max-width:600px){
-  main{padding:10px;gap:10px}.card{padding:12px;border-radius:10px}header{padding:10px 12px}
-  header .muted.sub{display:none}#chat{height:240px}
+/* ================= shared: step navigation and report actions */
+:root{--hh:56px}
+header{min-height:var(--hh)}
+#nav button{display:flex;align-items:center;gap:10px;background:none;border:0;border-radius:10px;color:var(--fg);text-align:left;position:relative}
+#nav .ic{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;border:1px solid var(--line);font-size:12px;font-weight:600;flex:none}
+#nav .lb small{display:block;color:var(--muted);font-size:12px;line-height:1.3}
+#nav button.on{background:color-mix(in srgb,var(--accent) 12%,transparent);color:var(--accent)}
+#nav button.on .ic{background:var(--accent);border-color:var(--accent);color:#fff}
+#nav button.done .ic{border-color:var(--ok);color:var(--ok)}
+#nav button.on .ic{background:var(--accent);border-color:var(--accent);color:#fff}
+#nav button.done:not(.on) .ic::after{content:"✓"}#nav button.done:not(.on) .ic span{display:none}
+#nav button:disabled{opacity:.4}
+#nav button.new::after{content:"";position:absolute;width:8px;height:8px;border-radius:50%;background:var(--bad)}
+.rep-actions{display:flex;flex-direction:column;gap:6px}
+.rep-actions .grp{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin-top:6px}
+.rep-actions a.tag{font-size:14px;padding:6px 10px;border-radius:8px;text-align:center;text-decoration:none;color:var(--fg)}
+.histclose{float:right}
+
+/* ================= PC: left step sidebar, wide two-column work area, report with an action panel */
+@media (min-width:900px){
+  .shell{display:grid;grid-template-columns:230px minmax(0,1fr);max-width:1440px;margin:0 auto}
+  #nav{position:sticky;top:var(--hh);align-self:start;height:calc(100vh - var(--hh));padding:16px 10px;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:4px}
+  #nav button{padding:8px 10px;width:100%}
+  #nav button:not(:disabled):not(.on):hover{background:var(--card)}
+  #nav button.new::after{right:10px;top:50%;margin-top:-4px}
+  #nav .navfoot{margin-top:auto;font-size:12px;color:var(--muted);padding:8px 10px;word-break:break-all}
+  main{max-width:none;margin:0;padding:20px 24px;grid-template-columns:minmax(0,3fr) minmax(0,2fr)}
+  main>section{scroll-margin-top:calc(var(--hh) + 12px)}
+  #chat{height:420px}
+  .histclose{display:none}
+  .rep{display:grid;grid-template-columns:minmax(0,1fr) 230px;gap:20px;align-items:start}
+  .rep-actions{position:sticky;top:calc(var(--hh) + 16px);border-left:1px solid var(--line);padding-left:16px}
+  .rep-actions .grp:first-child{margin-top:0}
+  .rep-actions button{text-align:left}
+}
+@media (min-width:900px) and (max-width:1199px){
+  .rep{grid-template-columns:1fr}
+  .rep-actions{position:static;border:0;padding:0;flex-direction:row;flex-wrap:wrap;order:-1}
+  .rep-actions .grp{display:none}
+}
+
+/* ================= phone: one step per screen, bottom tab bar, sticky report actions */
+@media (max-width:899px){
+  :root{--hh:50px}
+  body{padding-bottom:calc(64px + env(safe-area-inset-bottom))}
+  header{padding:8px 12px;gap:8px;align-items:center}header h1{font-size:16px}
+  header .muted.sub,#sid{display:none}
+  main{grid-template-columns:1fr;padding:10px;gap:10px}
+  body.tabbed main>section[data-tab]:not(.on){display:none}
+  .card{padding:12px;border-radius:10px}
+  #nav{position:fixed;left:0;right:0;bottom:0;z-index:10;display:flex;background:var(--card);border-top:1px solid var(--line);
+       padding:4px 4px calc(4px + env(safe-area-inset-bottom))}
+  #nav button{flex:1;flex-direction:column;gap:2px;padding:6px 2px;font-size:11px;text-align:center;min-width:0}
+  #nav .lb small,#nav .navfoot{display:none}
+  #nav .lb{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+  #nav button.new::after{top:4px;left:calc(50% + 8px)}
+  #chat{height:max(200px,calc(100dvh - 450px))}
+  #text{min-height:0}
   .row>button,.row>a.tag{flex:1 1 auto;text-align:center}
+  #validate{width:100%;padding:11px}
   dl{grid-template-columns:1fr}dt{margin-top:4px}
   .cmp{grid-template-columns:1fr}
   .msg{max-width:100%}
+  #history{position:fixed;inset:var(--hh) 0 0 0;z-index:20;overflow:auto;border-radius:0;margin:0}
+  .rep{display:flex;flex-direction:column}
+  .rep-actions{order:-1;position:sticky;top:var(--hh);z-index:3;background:var(--card);flex-direction:row;overflow-x:auto;
+               margin:0 -12px 8px;padding:8px 12px;border-bottom:1px solid var(--line);scrollbar-width:none}
+  .rep-actions::-webkit-scrollbar{display:none}
+  .rep-actions .grp{display:none}
+  .rep-actions>*{flex:none;white-space:nowrap}
+  .rep-actions #confirmBtn{order:-1}
 }
 pre{white-space:pre-wrap;word-break:break-word;font-size:13px}
 </style>
@@ -72,10 +136,19 @@ pre{white-space:pre-wrap;word-break:break-word;font-size:13px}
 <header><span class="brand" aria-hidden="true">SV</span><h1>Startup Validator</h1>
 <span class="muted sub">M1–M5 validation · M11 advice · M9 landing page · M10 pitch</span>
 <span class="grow"></span><span class="muted" id="sid"></span><button id="historyBtn" aria-expanded="false">History</button></header>
+<div class="shell">
+<nav id="nav" aria-label="Steps">
+  <button data-go="chat"><span class="ic"><span>1</span></span><span class="lb">Chat<small>Profile and idea by conversation</small></span></button>
+  <button data-go="profile"><span class="ic"><span>2</span></span><span class="lb">Profile<small>Check and edit the details</small></span></button>
+  <button data-go="validate"><span class="ic"><span>3</span></span><span class="lb">Validate<small>Collect and analyse evidence</small></span></button>
+  <button data-go="report" disabled><span class="ic"><span>4</span></span><span class="lb">Report<small>Evidence, advice, M6 / M7</small></span></button>
+  <button data-go="generate" disabled><span class="ic"><span>5</span></span><span class="lb">Generate<small>Landing page and pitch</small></span></button>
+  <div class="navfoot" id="navSid"></div>
+</nav>
 <main>
-  <section class="card full hidden" id="history"><h2>History (this browser)</h2><ul id="historyList"></ul></section>
+  <section class="card full hidden" id="history"><h2>History (this browser) <button class="histclose" id="histClose" aria-label="Close history">×</button></h2><ul id="historyList"></ul></section>
   <!-- Layer 1 -->
-  <section class="card">
+  <section class="card" data-tab="chat" id="chatCard">
     <h2>1 · Conversation</h2>
     <div id="chat"></div>
     <div class="row">
@@ -91,8 +164,8 @@ pre{white-space:pre-wrap;word-break:break-word;font-size:13px}
       <button id="upload">Upload</button></div>
   </section>
 
-  <section class="card">
-    <h2>Profile &amp; idea</h2>
+  <section class="card" data-tab="profile" id="profileCard">
+    <h2>2 · Profile &amp; idea</h2>
     <div id="profile" class="muted">No profile yet.</div>
     <div class="row"><select id="editField"></select><input id="editValue" placeholder="new value (lists: comma separated)">
       <button id="editBtn">Edit profile</button></div>
@@ -100,42 +173,50 @@ pre{white-space:pre-wrap;word-break:break-word;font-size:13px}
   </section>
 
   <!-- Layer 1 -> 2 -->
-  <section class="card full">
-    <h2>2 · Validate the current idea</h2>
+  <section class="card full" data-tab="validate" id="validateCard">
+    <h2>3 · Validate the current idea</h2>
     <div class="row"><input id="domain" placeholder="domain focus, e.g. shared living expenses" style="flex:1;min-width:200px">
       <label class="muted"><input type="checkbox" id="refresh"> re-run evidence (slow)</label>
       <button class="primary" id="validate">Validate</button></div>
     <div id="task" class="muted"></div>
   </section>
 
-  <section class="card full hidden" id="reportCard">
-    <h2>Report</h2>
+  <section class="card full hidden" id="reportCard" data-tab="report">
+    <h2>4 · Report</h2>
     <div class="row" id="reportBar"></div>
     <div id="compare" class="hidden"></div>
-    <div id="report"></div>
-    <div class="row">
-      <a id="download" class="tag" href="#">Save report (Markdown)</a>
-      <a id="pdf" class="tag" href="#" target="_blank" rel="noopener">Save as PDF</a>
-      <button id="adviceBtn">Advice (M11)</button>
-      <button id="m7Btn">Business model (M7)</button>
-      <button id="m6Btn">Market size (M6)</button>
-      <button id="backBtn">Change the idea</button>
-      <button class="primary" id="confirmBtn">Confirm this idea → generate</button>
-      <button id="stopBtn">Stop here</button>
+    <div class="rep">
+      <div class="rep-main">
+        <div id="report"></div>
+        <div id="advice"></div>
+        <div id="m67" class="m67"></div>
+      </div>
+      <aside class="rep-actions" aria-label="Report actions">
+        <div class="grp">Decide</div>
+        <button class="primary" id="confirmBtn">Confirm this idea → generate</button>
+        <button id="backBtn">Change the idea</button>
+        <button id="stopBtn">Stop here</button>
+        <div class="grp">Analyse further</div>
+        <button id="adviceBtn">Advice (M11)</button>
+        <button id="m7Btn">Business model (M7)</button>
+        <button id="m6Btn">Market size (M6)</button>
+        <div class="grp">Save</div>
+        <a id="download" class="tag" href="#">Markdown</a>
+        <a id="pdf" class="tag" href="#" target="_blank" rel="noopener">PDF</a>
+      </aside>
     </div>
-    <div id="advice"></div>
-    <div id="m67" class="m67"></div>
   </section>
 
   <!-- Layer 3 -->
-  <section class="card full hidden" id="genCard">
-    <h2>3 · Generate</h2>
+  <section class="card full hidden" id="genCard" data-tab="generate">
+    <h2>5 · Generate</h2>
     <p class="muted" id="confInfo"></p>
     <div class="row"><button class="primary" data-kind="landing">Landing page (M9)</button>
       <button class="primary" data-kind="pitch">Pitch deck (M10)</button></div>
     <div id="gens"></div>
   </section>
 </main>
+</div>
 
 <script src="/api/m11/static/m11-advice.js"></script>
 <script>
@@ -157,13 +238,49 @@ function busy(btn, on) { btn.disabled = on; }
 
 PROFILE_FIELDS.forEach(f => $('editField').add(new Option(f, f)));
 
+// ---------------- layout: PC = sidebar that scrolls to a step; phone = one step per screen with a bottom tab bar
+const PHONE = matchMedia('(max-width: 899px)');
+let TAB = 'chat';
+const section = t => document.querySelector(`main [data-tab="${t}"]`);
+const navBtn = t => document.querySelector(`#nav [data-go="${t}"]`);
+function highlight(tab) {
+  TAB = tab;
+  document.querySelectorAll('main [data-tab]').forEach(x => x.classList.toggle('on', x.dataset.tab === tab));
+  document.querySelectorAll('#nav [data-go]').forEach(b => {
+    const on = b.dataset.go === tab; b.classList.toggle('on', on);
+    if (on) { b.setAttribute('aria-current', 'step'); b.classList.remove('new'); } else b.removeAttribute('aria-current');
+  });
+}
+function go(tab) {
+  const sec = section(tab); if (!sec || sec.classList.contains('hidden')) return;
+  highlight(tab);
+  if (PHONE.matches) window.scrollTo(0, 0); else sec.scrollIntoView({behavior: 'smooth', block: 'start'});
+}
+function flag(tab) { if (tab !== TAB) navBtn(tab)?.classList.add('new'); }   // something new on another step
+function mark(tab, done) { navBtn(tab)?.classList.toggle('done', !!done); }
+function syncNav() {
+  ['report', 'generate'].forEach(t => { navBtn(t).disabled = section(t).classList.contains('hidden'); });
+  if (section(TAB).classList.contains('hidden')) highlight('chat');
+}
+document.querySelectorAll('#nav [data-go]').forEach(b => b.onclick = () => go(b.dataset.go));
+['reportCard', 'genCard'].forEach(id => new MutationObserver(syncNav).observe($(id), {attributes: true, attributeFilter: ['class']}));
+function applyLayout() { document.body.classList.toggle('tabbed', PHONE.matches); highlight(TAB); }
+PHONE.addEventListener('change', applyLayout); applyLayout();
+// PC: the sidebar follows the scroll position
+const SPY = new IntersectionObserver(es => {
+  if (PHONE.matches) return;
+  const vis = es.filter(e => e.isIntersecting).map(e => e.target.dataset.tab);
+  if (vis.length) highlight(vis[0]);
+}, {rootMargin: '-30% 0px -60% 0px'});
+document.querySelectorAll('main [data-tab]').forEach(x => SPY.observe(x));
+
 async function start(sid) {
   $('chat').innerHTML = '';
   if (sid) { SID = sid; } else {
     const r = await api('POST', '/api/sessions'); SID = r.session_id; r.questions.forEach(q => say(q, 'q'));
   }
   try { localStorage.setItem('sv_session', SID); } catch (e) {}
-  $('sid').textContent = 'session ' + SID;
+  $('sid').textContent = 'session ' + SID; $('navSid').textContent = 'Session ' + SID;
   await refresh();
 }
 async function refresh() {
@@ -181,6 +298,8 @@ async function refresh() {
       <dl><dt>customer</dt><dd>${esc(idea.target_customer || '—')}</dd><dt>problem</dt><dd>${esc(idea.problem || '—')}</dd>
       <dt>solution</dt><dd>${esc(idea.solution || '—')}</dd></dl>`;
   }
+  mark('chat', s.stage === 'ready' || (s.idea && !s.idea.missing.length)); mark('profile', !!s.profile);
+  mark('validate', !!s.reports?.length);
   if (!$('chat').children.length && s.pending?.length) s.pending.forEach(q => say(q, 'q'));
   if (s.idea) remember(s);
   if (s.reports?.length && !REPORT) await showReport(s.reports[s.reports.length - 1].id);
@@ -193,7 +312,7 @@ $('send').onclick = async () => {
   try {
     const r = await api('POST', `/api/sessions/${SID}/messages`, {text, about: $('about').value});
     r.questions.forEach(q => say(q, 'q'));
-    if (!r.questions.length && r.stage === 'ready') say('Profile and idea recorded. You can validate the idea now.', 'q');
+    if (!r.questions.length && r.stage === 'ready') { say('Profile and idea recorded. You can validate the idea now.', 'q'); flag('validate'); }
     await refresh();
   } catch (e) { say('Error: ' + e.message, 'q'); }
   busy($('send'), false);
@@ -211,13 +330,13 @@ $('upload').onclick = async () => {
     if (d.dropped.length) m += '\nNot used (the quote is not in the document): ' + d.dropped.map(x => x.field).join(', ');
     say(m, 'q');
     d.questions.forEach(q => say(q, 'q'));
-    if (!d.questions.length && d.stage === 'ready') say('Profile and idea recorded from the document. You can validate the idea now.', 'q');
+    if (!d.questions.length && d.stage === 'ready') { say('Profile and idea recorded from the document. You can validate the idea now.', 'q'); flag('validate'); }
     $('docFile').value = ''; await refresh();
   } catch (e) { say('Could not use the file: ' + e.message, 'q'); }
   busy($('upload'), false);
 };
 $('text').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) $('send').click(); });
-$('newSession').onclick = () => { REPORT = CONF = null; $('reportCard').classList.add('hidden'); $('genCard').classList.add('hidden'); start(); };
+$('newSession').onclick = () => { go('chat'); mark('report', false); REPORT = CONF = null; $('reportCard').classList.add('hidden'); $('genCard').classList.add('hidden'); start(); };
 
 $('editBtn').onclick = async () => {
   const f = $('editField').value; let v = $('editValue').value.trim();
@@ -233,7 +352,7 @@ $('validate').onclick = async () => {
   try {
     const r = await api('POST', `/api/sessions/${SID}/validate`,
       {domain: $('domain').value, refresh_evidence: $('refresh').checked});
-    poll(r.task.id);
+    go('validate'); poll(r.task.id);
   } catch (e) { $('task').textContent = 'Cannot validate: ' + e.message; }
 };
 const STEP_ORDER = ['collect', 'extract', 'cluster', 'score', 'idea_check', 'probe', 'probe_answer', 'match', 'compete', 'report'];
@@ -294,7 +413,7 @@ async function poll(tid) {
     try { t = await api('GET', `/api/tasks/${tid}`); }
     catch (e) { $('task').innerHTML = `<p class="bad">Cannot reach the server (${esc(e.message)}); retrying…</p>`; await new Promise(r => setTimeout(r, 5000)); continue; }
     renderTask(t);
-    if (t.status === 'done') { await showReport(t.report_id); break; }
+    if (t.status === 'done') { await showReport(t.report_id); go('report'); break; }
     if (t.status === 'failed') break;
     await new Promise(r => setTimeout(r, 2000));
   }
@@ -305,6 +424,7 @@ async function poll(tid) {
 const verdictTag = v => `<span class="tag ${v === 'supported' ? 'good' : v === 'weak_evidence' ? 'warn' : 'bad'}">${esc(v)}</span>`;
 async function showReport(rid) {
   const r = await api('GET', `/api/reports/${rid}`); REPORT = r; const rep = r.report;
+  mark('validate', true);
   $('reportCard').classList.remove('hidden'); $('advice').innerHTML = ''; $('m67').innerHTML = ''; ADVICE = null;
   $('download').href = `/api/reports/${rid}/export`;
   $('pdf').href = `/api/reports/${rid}/print`;
@@ -410,6 +530,7 @@ $('historyBtn').onclick = () => {
   $('historyBtn').setAttribute('aria-expanded', String(open));
   if (open) drawHistory();
 };
+$('histClose').onclick = () => { $('history').classList.add('hidden'); $('historyBtn').setAttribute('aria-expanded', 'false'); };
 let ADVICE = null;    // latest M11 advice for this report (M11 package ../m11, same server)
 $('adviceBtn').onclick = async () => {
   busy($('adviceBtn'), true); $('advice').textContent = 'Asking M11…';
@@ -463,17 +584,17 @@ function pivotBox() {
     try {
       const r = await api('POST', `/api/sessions/${SID}/pivot`, {report_id: REPORT.id, direction: $('pivotText').value, quotes, advice_id: ADVICE.advice_id});
       say(`New idea version v${r.idea.version} (pivot): ${r.idea.problem}`, 'q');
-      if (r.task) { $('task').scrollIntoView({behavior: 'smooth'}); poll(r.task.id); }
+      if (r.task) { go('validate'); poll(r.task.id); }
     } catch (e) { alert(e.message); }
     busy($('pivotBtn'), false);
   };
 }
-$('backBtn').onclick = () => { $('about').value = 'idea'; $('text').focus(); say('Tell me what to change in the idea (customer, problem or solution).', 'q'); };
+$('backBtn').onclick = () => { go('chat'); $('about').value = 'idea'; $('text').focus(); say('Tell me what to change in the idea (customer, problem or solution).', 'q'); };
 $('stopBtn').onclick = () => { say('Stopped here. You can still download the report above.', 'q'); };
 $('confirmBtn').onclick = async () => {
   const warn = ADVICE && ADVICE.verdict !== 'proceed' ? `\n\nM11 advised "${ADVICE.verdict}" (${ADVICE.confidence} confidence). You can still go ahead.` : '';
   if (!confirm('Confirm this idea version and report for generating the landing page and pitch?' + warn)) return;
-  try { CONF = await api('POST', `/api/sessions/${SID}/confirm`, {report_id: REPORT.id}); showGen(); }
+  try { CONF = await api('POST', `/api/sessions/${SID}/confirm`, {report_id: REPORT.id}); showGen(); mark('report', true); go('generate'); }
   catch (e) { alert(e.message); }
 };
 
