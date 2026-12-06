@@ -15,6 +15,7 @@ Endpoints (plan's interface list, plus what the three layers need):
   GET  /api/tasks/{id}                       task status, per-stage results, collection and probe progress, report id
   GET  /api/reports/{id}                     report snapshot (JSON)
   GET  /api/reports/{id}/export              the same snapshot as a Markdown download
+  GET  /api/reports/{id}/print               the report as a printable page (browser "Save as PDF")
   POST /api/m11/advice                       M11 kill / pivot advice on a report (package ../m11, same process)
   POST /api/sessions/{id}/confirm            lock the idea version + report for generation
   POST /api/generations                      M9 landing or M10 pitch from a confirmation
@@ -75,6 +76,21 @@ class ValidateIn(BaseModel):
     top: int = Field(3, ge=1, le=5)
     auto_collect: bool | None = None  # fetch evidence when the database does not cover the idea
                                       # (None = the SV_AUTO_COLLECT setting, on by default)
+
+
+PRINT_PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>{title}</title>
+<style>
+@page{{size:A4;margin:16mm 14mm}}
+body{{font:11pt/1.5 Georgia,"Times New Roman",serif;color:#1d1d1f;max-width:780px;margin:24px auto;padding:0 16px;background:#fff}}
+h1{{font:600 20pt/1.2 system-ui,sans-serif;margin:0 0 4px}}h2{{font:600 13pt/1.3 system-ui,sans-serif;margin:22px 0 6px;
+border-bottom:1px solid #ccc;padding-bottom:3px;break-after:avoid}}h3{{font:600 11.5pt system-ui,sans-serif;break-after:avoid}}
+table{{border-collapse:collapse;font-size:9pt;margin:6px 0;width:100%;break-inside:avoid}}td,th{{border:1px solid #bbb;padding:3px 6px;
+text-align:left;vertical-align:top}}th{{background:#f0f0f0}}a{{color:#1d4ed8;word-break:break-all}}
+blockquote{{margin:6px 0;padding-left:10px;border-left:3px solid #ccc;color:#444}}li{{margin:2px 0}}
+code{{font-size:9pt;background:#f3f3f3;padding:0 3px}}
+@media print{{body{{margin:0;max-width:none}}a{{color:#1d1d1f}}}}
+</style></head><body>{body}{script}</body></html>"""
 
 
 class PivotIn(BaseModel):
@@ -416,6 +432,18 @@ def create_app(settings: Settings | None = None, llm_client=None, m11_settings: 
         r = need(store.get_report(rid), "report")
         return PlainTextResponse(r["markdown"], media_type="text/markdown; charset=utf-8",
                                  headers={"Content-Disposition": f'attachment; filename="report_{rid}.md"'})
+
+    @app.get("/api/reports/{rid}/print", response_class=HTMLResponse)
+    def print_report(rid: str, auto: bool = True):
+        """The Markdown report as a clean A4 page; opens the print dialog so it can be saved as PDF.
+        Raw HTML in the Markdown is escaped (quotes come from public posts)."""
+        import html as _html
+        import markdown as md_lib
+        r = need(store.get_report(rid), "report")
+        body = md_lib.markdown(_html.escape(r["markdown"], quote=False), extensions=["tables", "sane_lists"])
+        title = _html.escape(f"Startup Validator report {rid}")
+        return HTMLResponse(PRINT_PAGE.format(title=title, body=body,
+                                              script="<script>addEventListener('load',()=>print())</script>" if auto else ""))
 
     @app.post("/api/sessions/{sid}/confirm", status_code=201)
     def confirm(sid: str, body: ConfirmIn):

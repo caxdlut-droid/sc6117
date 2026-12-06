@@ -223,7 +223,14 @@ def report_json(db: Database) -> dict:
         scan, comps = load_scan(db, f["cluster_id"])
         ideas.append({"fit": f, "score": sc, "competitor_scan": scan, "competitors": comps,
                       "counter_evidence": counter_evidence(f, sc, scan)})
-    return {"idea": latest_idea(db), "profile": prof, "traceability": traceability(db),
+    from .m3_score import load_scores
+    ic = db.get_json("meta", "key", "idea_check") or {}
+    matched = set(ic.get("matched_cluster_ids") or [])
+    pain_map = [{"cluster_id": sc["cluster_id"], "canonical_pain": sc["canonical_pain"], "n_authors": sc["n_authors"],
+                 "n_platforms": sc["n_platforms"], "emotion": sc["scores"]["emotion"],
+                 "evidence_score": sc["evidence_score"], "matches_idea": sc["cluster_id"] in matched}
+                for i, sc in enumerate(load_scores(db)) if i < 20 or sc["cluster_id"] in matched]   # top 20 + the idea's own
+    return {"idea": latest_idea(db), "profile": prof, "traceability": traceability(db), "pain_map": pain_map,
             "idea_check": db.get_json("meta", "key", "idea_check"),
             "evidence_coverage": db.get_json("meta", "key", "evidence_coverage"),
             "probes": db.get_json("meta", "key", "probes"),

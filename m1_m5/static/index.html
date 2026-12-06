@@ -38,13 +38,49 @@ ol.stages{padding-left:20px;margin:6px 0}
 .bar{height:8px;background:#eee;border-radius:4px;overflow:hidden;margin:4px 0}.bar>i{display:block;height:100%;background:#2563eb}
 table.src{border-collapse:collapse;font-size:13px;margin:4px 0}table.src td,table.src th{border:1px solid #ddd;padding:3px 8px;text-align:left}
 .hidden{display:none}
+header{position:sticky;top:0;z-index:5;background:var(--bg)}
+header .grow{flex:1}
+.brand{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:7px;background:var(--accent);color:#fff;font-weight:700;font-size:14px;align-self:center}
+.card{box-shadow:0 1px 2px rgba(0,0,0,.04)}
+.scroll{overflow-x:auto;max-width:100%}
+.live{border:1px dashed var(--line);border-radius:10px;padding:10px;margin:8px 0}
+.live .pv{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px;margin-top:6px}
+.live .pv div{background:var(--bg);border-radius:8px;padding:8px;font-size:13px}
+.live .pv b{display:block;font-size:13.5px;line-height:1.35}
+.pulse{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--accent);margin-right:6px;animation:pulse 1.2s infinite}
+@keyframes pulse{50%{opacity:.25}}
+@media (prefers-reduced-motion:reduce){.pulse{animation:none}}
+.cmp{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.cmp>div{background:var(--bg);border-radius:10px;padding:10px;min-width:0}
+.cmp h3{font-size:14px;margin:0 0 6px}
+.cmp .diff{background:color-mix(in srgb,var(--accent) 14%,transparent);border-radius:4px;padding:0 3px}
+#history ul{list-style:none;padding:0;margin:0}#history li{display:flex;gap:8px;align-items:center;border-top:1px solid var(--line);padding:6px 0}
+#history li button.open{flex:1;text-align:left;background:none;border:0;padding:2px 0}
+/* bubble chart (data-viz palette: series 1 blue, series 2 orange; validated all-pairs for 3 slots) */
+.viz-root{--surface-1:var(--card);--text-primary:var(--fg);--text-secondary:var(--muted);--grid:var(--line);--series-1:#257de0;--series-2:#f47230;position:relative}
+@media (prefers-color-scheme:dark){:root:where(:not([data-theme="light"])) .viz-root{--series-1:#338ced;--series-2:#e76624}}
+:root[data-theme="dark"] .viz-root{--series-1:#338ced;--series-2:#e76624}
+.viz-root svg{width:100%;height:auto;display:block;overflow:visible}
+.viz-root .tip{position:absolute;pointer-events:none;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 8px;font-size:12.5px;max-width:260px;box-shadow:0 2px 8px rgba(0,0,0,.12);display:none;z-index:3}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);margin:4px 0}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+@media (max-width:600px){
+  main{padding:10px;gap:10px}.card{padding:12px;border-radius:10px}header{padding:10px 12px}
+  header .muted.sub{display:none}#chat{height:240px}
+  .row>button,.row>a.tag{flex:1 1 auto;text-align:center}
+  dl{grid-template-columns:1fr}dt{margin-top:4px}
+  .cmp{grid-template-columns:1fr}
+  .msg{max-width:100%}
+}
 pre{white-space:pre-wrap;word-break:break-word;font-size:13px}
 </style>
 </head>
 <body>
-<header><h1>Startup Validator</h1><span class="muted">M1–M5 validation · M11 advice · M9 landing page · M10 pitch</span>
-<span class="muted" id="sid"></span></header>
+<header><span class="brand" aria-hidden="true">SV</span><h1>Startup Validator</h1>
+<span class="muted sub">M1–M5 validation · M11 advice · M9 landing page · M10 pitch</span>
+<span class="grow"></span><span class="muted" id="sid"></span><button id="historyBtn" aria-expanded="false">History</button></header>
 <main>
+  <section class="card full hidden" id="history"><h2>History (this browser)</h2><ul id="historyList"></ul></section>
   <!-- Layer 1 -->
   <section class="card">
     <h2>1 · Conversation</h2>
@@ -82,9 +118,11 @@ pre{white-space:pre-wrap;word-break:break-word;font-size:13px}
   <section class="card full hidden" id="reportCard">
     <h2>Report</h2>
     <div class="row" id="reportBar"></div>
+    <div id="compare" class="hidden"></div>
     <div id="report"></div>
     <div class="row">
       <a id="download" class="tag" href="#">Save report (Markdown)</a>
+      <a id="pdf" class="tag" href="#" target="_blank" rel="noopener">Save as PDF</a>
       <button id="adviceBtn">Advice (M11)</button>
       <button id="backBtn">Change the idea</button>
       <button class="primary" id="confirmBtn">Confirm this idea → generate</button>
@@ -148,6 +186,7 @@ async function refresh() {
       <dt>solution</dt><dd>${esc(idea.solution || '—')}</dd></dl>`;
   }
   if (!$('chat').children.length && s.pending?.length) s.pending.forEach(q => say(q, 'q'));
+  if (s.idea) remember(s);
   if (s.reports?.length && !REPORT) await showReport(s.reports[s.reports.length - 1].id);
   if (s.active_task && ['queued','running'].includes(s.active_task.status)) poll(s.active_task.id);
 }
@@ -222,13 +261,14 @@ function renderTask(t) {
     h += `<div><b>Collecting evidence</b> (${esc(c.reason || '')}) · round ${c.round}/${c.max_rounds}` +
       (c.step && c.status === 'running' ? ` · ${esc(STEP_TEXT[c.step] || c.step)}` : '') +
       ` · ${c.found} / ${c.target} posts found, ${c.new_posts} new</div><div class="bar"><i style="width:${pct}%"></i></div>` +
-      '<table class="src"><tr><th>source</th><th>found</th><th>new</th><th>failed requests</th></tr>' +
-      Object.entries(c.sources || {}).map(([k, v]) => `<tr><td>${esc(k)}</td><td>${v.found}</td><td>${v.new}</td><td>${v.errors ? `<span class="bad">${v.errors}</span>` : 0}</td></tr>`).join('') + '</table>';
+      '<div class="scroll"><table class="src"><tr><th>source</th><th>found</th><th>new</th><th>failed requests</th></tr>' +
+      Object.entries(c.sources || {}).map(([k, v]) => `<tr><td>${esc(k)}</td><td>${v.found}</td><td>${v.new}</td><td>${v.errors ? `<span class="bad">${v.errors}</span>` : 0}</td></tr>`).join('') + '</table></div>';
     if (c.idea_type) h += `<p class="muted">Idea type: <b>${esc(c.idea_type)}</b> (decides which sources are searched)</p>`;
     if ((c.queries || []).length) h += `<p class="muted">Search terms: ${c.queries.map(q => esc([...q.hn_queries, ...q.app_search_terms, ...(q.web_queries || []), ...(q.subreddits || []).map(x => 'r/' + x), ...(q.stackexchange_sites || [])].join(', '))).join(' | ')}</p>`;
     (c.messages || []).forEach(m => { h += `<p class="warn">${esc(m)}</p>`; });
     if (c.status === 'insufficient' && c.note) h += `<p class="warn"><b>${esc(c.note)}</b></p>`;
   }
+  if (t.preview && t.status === 'running') h += previewHtml(t.preview);
   const pr = t.probe;
   if (pr) {
     h += `<div><b>Follow-up questions</b> (the agent asks what the first analysis left open, then searches for each)` +
@@ -240,6 +280,16 @@ function renderTask(t) {
   t.stages.filter(x => !x.ok).forEach(x => { h += `<p class="bad">${esc(x.stage)} failed: ${esc(x.error || '')}</p>`; });
   if (t.error && !t.stages.some(x => !x.ok)) h += `<p class="bad">${esc(t.error)}</p>`;
   $('task').innerHTML = h;
+}
+function previewHtml(pv) {
+  const ic = pv.idea_check;
+  let h = `<div class="live"><span class="pulse"></span><b>What we know so far</b> <span class="muted">· ${pv.accepted} pain items passed the quote check` +
+    (ic && ic.verdict ? ` · evidence check ${verdictTag(ic.verdict)} ${ic.matched_authors ?? 0} authors` : '') + '</span>';
+  if ((pv.pains || []).length) h += '<div class="pv">' + pv.pains.map((p, i) =>
+    `<div><b>#${i + 1} ${esc(p.canonical_pain)}</b><span class="muted">${p.n_authors} author${p.n_authors === 1 ? '' : 's'} · ${p.n_platforms} platform${p.n_platforms === 1 ? '' : 's'} · score ${p.evidence_score}</span>` +
+    (p.quote ? `<blockquote>"${esc(p.quote)}" <a href="${esc(p.source_url)}" target="_blank" rel="noopener">source</a></blockquote>` : '') + '</div>').join('') + '</div>';
+  else h += '<p class="muted">Pains appear here as soon as they are scored; the full report follows.</p>';
+  return h + '</div>';
 }
 async function poll(tid) {
   busy($('validate'), true);
@@ -261,9 +311,13 @@ async function showReport(rid) {
   const r = await api('GET', `/api/reports/${rid}`); REPORT = r; const rep = r.report;
   $('reportCard').classList.remove('hidden'); $('advice').innerHTML = ''; ADVICE = null;
   $('download').href = `/api/reports/${rid}/export`;
+  $('pdf').href = `/api/reports/${rid}/print`;
   const s = await api('GET', `/api/sessions/${SID}`);
   $('reportBar').innerHTML = 'Reports: ' + s.reports.map(x => `<button data-rid="${esc(x.id)}" ${x.id === rid ? 'class="primary"' : ''}>v${x.idea_version} · ${esc(x.created_at.slice(0,16))}</button>`).join(' ');
-  $('reportBar').querySelectorAll('button').forEach(b => b.onclick = () => showReport(b.dataset.rid));
+  if (s.reports.length >= 2) $('reportBar').innerHTML += ' <button id="cmpBtn">Compare versions</button>';
+  $('reportBar').querySelectorAll('button[data-rid]').forEach(b => b.onclick = () => showReport(b.dataset.rid));
+  if ($('cmpBtn')) $('cmpBtn').onclick = () => openCompare(s.reports, rid);
+  remember(s);
   const ic = rep.idea_check || {};
   let h = `<p>Report <b>${esc(rid)}</b> for idea v${r.idea_version}. Evidence check: ${verdictTag(ic.verdict)} · ${ic.matched_authors ?? 0} authors state this problem.</p>`;
   const cov = rep.evidence_coverage;
@@ -289,6 +343,7 @@ async function showReport(rid) {
   const stale = s.idea && s.idea.version !== r.idea_version;
   if (stale) h += `<p class="warn">The idea changed since this report (now v${s.idea.version}); validate again before confirming.</p>`;
   $('confirmBtn').disabled = !!stale;
+  if ((rep.pain_map || []).length) h += `<div class="pain"><h3>Pain map</h3>${bubbleChart(rep.pain_map)}</div>`;
   for (const p of rep.pains) {
     const f = p.fit, sc = p.score || {}, scan = p.competitor_scan || {};
     const pb = sc.payment_breakdown || {};
@@ -303,7 +358,109 @@ async function showReport(rid) {
     </div>`;
   }
   $('report').innerHTML = h;
+  wireBubbles($('report'));
 }
+
+// ---------------- pain map: bubble chart (x = authors, y = emotion intensity, area = evidence score)
+function bubbleChart(map) {
+  const W = 640, H = 310, m = {l: 44, r: 16, t: 34, b: 38};
+  const xmax = Math.max(5, ...map.map(d => d.n_authors)) * 1.1;
+  const x = v => m.l + (W - m.l - m.r) * v / xmax, y = v => H - m.b - (H - m.t - m.b) * v;
+  const r = s => 5 + 15 * Math.sqrt(Math.max(0, s) / 100);
+  const xt = niceTicks(xmax), yt = [0, .25, .5, .75, 1];
+  let g = yt.map(v => `<line x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)" stroke-width="1"/>` +
+    `<text x="${m.l - 6}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="var(--text-secondary)">${v}</text>`).join('');
+  g += xt.map(v => `<text x="${x(v)}" y="${H - m.b + 16}" text-anchor="middle" font-size="11" fill="var(--text-secondary)">${v}</text>`).join('');
+  g += `<text x="${(W + m.l) / 2}" y="${H - 4}" text-anchor="middle" font-size="11.5" fill="var(--text-secondary)">independent authors (frequency) →</text>`;
+  g += `<text transform="translate(12 ${(H - m.b + m.t) / 2}) rotate(-90)" text-anchor="middle" font-size="11.5" fill="var(--text-secondary)">emotion intensity →</text>`;
+  const order = map.map((d, i) => ({...d, i})).sort((a, b) => b.evidence_score - a.evidence_score);   // big first, small on top
+  g += order.map(d => `<circle data-i="${d.i}" cx="${x(d.n_authors)}" cy="${y(d.emotion)}" r="${r(d.evidence_score)}"
+      fill="${d.matches_idea ? 'var(--series-2)' : 'var(--series-1)'}" fill-opacity=".72" stroke="var(--surface-1)" stroke-width="2" tabindex="0"
+      aria-label="${esc(d.canonical_pain)}: ${d.n_authors} authors, emotion ${d.emotion}, score ${d.evidence_score}"/>`).join('');
+  g += map.slice(0, 3).map((d, i) => `<text x="${x(d.n_authors)}" y="${y(d.emotion) - r(d.evidence_score) - 4}" text-anchor="middle" font-size="11" font-weight="600" fill="var(--text-primary)">#${i + 1}</text>`).join('');
+  const rows = map.map((d, i) => `<tr><td>#${i + 1}</td><td>${esc(d.canonical_pain)}</td><td>${d.n_authors}</td><td>${d.emotion}</td><td>${d.evidence_score}</td><td>${d.matches_idea ? 'yes' : ''}</td></tr>`).join('');
+  return `<div class="viz-root" data-map='${esc(JSON.stringify(map))}'>
+    <div class="legend">${map.some(d => d.matches_idea) ? '<span><i style="background:var(--series-2)"></i>matches your idea</span><span><i style="background:var(--series-1)"></i>other pains</span>'
+      : '<span><i style="background:var(--series-1)"></i>top pains (none of them matches your idea)</span>'}<span>bubble size = evidence score · #n = rank</span></div>
+    <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Pain map: authors against emotion intensity">${g}</svg><div class="tip"></div>
+    <details><summary class="muted">Table view</summary><div class="scroll"><table class="src"><tr><th>rank</th><th>pain</th><th>authors</th><th>emotion</th><th>evidence score</th><th>matches idea</th></tr>${rows}</table></div></details></div>`;
+}
+function niceTicks(max) {
+  const step = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500].find(s => max / s <= 6) || Math.ceil(max / 5);
+  const out = []; for (let v = 0; v <= max; v += step) out.push(v); return out;
+}
+function wireBubbles(root) {
+  root.querySelectorAll('.viz-root').forEach(v => {
+    const map = JSON.parse(v.dataset.map), tip = v.querySelector('.tip');
+    const show = (c, ev) => {
+      const d = map[+c.dataset.i];
+      tip.innerHTML = `<b>#${+c.dataset.i + 1} ${esc(d.canonical_pain)}</b><br>${d.n_authors} author${d.n_authors === 1 ? '' : 's'} · ${d.n_platforms} platform${d.n_platforms === 1 ? '' : 's'}<br>emotion ${d.emotion} · evidence score ${d.evidence_score}${d.matches_idea ? '<br>matches your idea' : ''}`;
+      tip.style.display = 'block';
+      const box = v.getBoundingClientRect(), cb = c.getBoundingClientRect();
+      const left = Math.min(box.width - tip.offsetWidth, Math.max(0, cb.left - box.left + cb.width / 2 - tip.offsetWidth / 2));
+      tip.style.left = left + 'px'; tip.style.top = Math.max(0, cb.top - box.top - tip.offsetHeight - 6) + 'px';
+      v.querySelectorAll('circle').forEach(o => o.setAttribute('fill-opacity', o === c ? '.95' : '.35'));
+    };
+    const hide = () => { tip.style.display = 'none'; v.querySelectorAll('circle').forEach(o => o.setAttribute('fill-opacity', '.72')); };
+    v.querySelectorAll('circle').forEach(c => { c.onmouseenter = e => show(c, e); c.onfocus = e => show(c, e); c.onmouseleave = hide; c.onblur = hide; });
+  });
+}
+
+// ---------------- compare two versions side by side
+async function openCompare(reports, current) {
+  const box = $('compare'); box.classList.remove('hidden');
+  const opts = sel => reports.map(x => `<option value="${esc(x.id)}" ${x.id === sel ? 'selected' : ''}>v${x.idea_version} · ${esc(x.created_at.slice(0, 16))}</option>`).join('');
+  const other = (reports.filter(x => x.id !== current).slice(-1)[0] || reports[0]).id;
+  box.innerHTML = `<div class="row"><b>Compare</b><select id="cmpA">${opts(other)}</select><span class="muted">with</span><select id="cmpB">${opts(current)}</select><button id="cmpClose">Close</button></div><div id="cmpBody" class="muted">Loading…</div>`;
+  $('cmpClose').onclick = () => box.classList.add('hidden');
+  const draw = async () => {
+    const [a, b] = await Promise.all([$('cmpA').value, $('cmpB').value].map(id => api('GET', `/api/reports/${id}`)));
+    const val = r => { const rep = r.report, ic = rep.idea_check || {}, i = rep.idea || {};
+      return {'customer': i.target_customer, 'problem': i.problem, 'solution': i.solution, 'evidence check': ic.verdict,
+              'authors stating the problem': ic.matched_authors ?? 0, 'evidence coverage': rep.evidence_coverage?.status || '-',
+              'top pains': (rep.pains || []).map(p => `#${p.fit.rank} ${p.fit.canonical_pain} (combined ${p.fit.combined}, ${p.score?.n_authors ?? '?'} authors)`),
+              'follow-up answers': (rep.probes?.questions || []).map(q => `${q.id} ${q.status}: ${q.question}`)}; };
+    const A = val(a), B = val(b);
+    const col = (r, V, O) => `<div><h3>Idea v${r.idea_version} <span class="muted">· ${esc(r.id)}</span></h3><dl>` + Object.keys(V).map(k => {
+      const v = V[k], same = JSON.stringify(v) === JSON.stringify(O[k]);
+      const shown = Array.isArray(v) ? (v.length ? '<ul style="margin:0;padding-left:18px">' + v.map(x => `<li>${esc(x)}</li>`).join('') + '</ul>' : '—')
+        : k === 'evidence check' ? verdictTag(v) : esc(v ?? '—');
+      return `<dt>${esc(k)}</dt><dd>${same ? shown : `<span class="diff">${shown}</span>`}</dd>`; }).join('') + '</dl></div>';
+    $('cmpBody').className = '';
+    $('cmpBody').innerHTML = `<p class="muted">Highlighted values differ between the two versions.</p><div class="cmp">${col(a, A, B)}${col(b, B, A)}</div>`;
+  };
+  $('cmpA').onchange = $('cmpB').onchange = () => draw().catch(e => { $('cmpBody').textContent = e.message; });
+  draw().catch(e => { $('cmpBody').textContent = e.message; });
+}
+
+// ---------------- history (sessions opened in this browser)
+function histList() { try { return JSON.parse(localStorage.getItem('sv_history') || '[]'); } catch (e) { return []; } }
+function remember(s) {
+  const list = histList().filter(x => x.sid !== s.id);
+  list.unshift({sid: s.id, title: s.idea?.problem || 'Untitled idea', versions: s.idea?.version || 0,
+                reports: (s.reports || []).length, at: new Date().toISOString()});
+  try { localStorage.setItem('sv_history', JSON.stringify(list.slice(0, 20))); } catch (e) {}
+}
+function drawHistory() {
+  const list = histList();
+  $('historyList').innerHTML = list.length ? list.map(x => `<li><button class="open" data-sid="${esc(x.sid)}"><b>${esc(x.title)}</b><br>
+    <span class="muted">${esc(x.at.slice(0, 16).replace('T', ' '))} · idea v${x.versions} · ${x.reports} report(s)${x.sid === SID ? ' · open now' : ''}</span></button>
+    <button data-del="${esc(x.sid)}" aria-label="Remove from history">×</button></li>`).join('') : '<li class="muted">No sessions yet.</li>';
+  $('historyList').querySelectorAll('[data-sid]').forEach(b => b.onclick = async () => {
+    REPORT = CONF = null; $('reportCard').classList.add('hidden'); $('genCard').classList.add('hidden'); $('compare').classList.add('hidden');
+    try { await start(b.dataset.sid); $('history').classList.add('hidden'); $('historyBtn').setAttribute('aria-expanded', 'false'); }
+    catch (e) { alert('This session is no longer on the server.'); }
+  });
+  $('historyList').querySelectorAll('[data-del]').forEach(b => b.onclick = () => {
+    try { localStorage.setItem('sv_history', JSON.stringify(histList().filter(x => x.sid !== b.dataset.del))); } catch (e) {}
+    drawHistory();
+  });
+}
+$('historyBtn').onclick = () => {
+  const open = $('history').classList.toggle('hidden') === false;
+  $('historyBtn').setAttribute('aria-expanded', String(open));
+  if (open) drawHistory();
+};
 let ADVICE = null;    // latest M11 advice for this report (M11 package ../m11, same server)
 $('adviceBtn').onclick = async () => {
   busy($('adviceBtn'), true); $('advice').textContent = 'Asking M11…';

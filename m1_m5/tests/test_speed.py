@@ -118,5 +118,42 @@ class PreviewTest(Base):
         self.assertLess(first_preview, report_start)
 
 
+class ReportViewTest(Base):
+    def test_pain_map_and_printable_report(self):
+        from fastapi.testclient import TestClient
+        from app import create_app
+        save_posts(self.db, posts())
+        self.profile_and_idea()
+        validate(self.llm, self.emb, self.db, self.s)
+        rep = report_json(self.db)
+        self.assertTrue(rep["pain_map"])
+        self.assertTrue(all({"n_authors", "emotion", "evidence_score", "matches_idea"} <= set(d) for d in rep["pain_map"]))
+        matched = set(rep["idea_check"]["matched_cluster_ids"])
+        self.assertTrue(matched <= {d["cluster_id"] for d in rep["pain_map"]})   # the idea's pains are always shown
+
+        c = TestClient(create_app(self.s, self.client))
+        sid = c.post("/api/sessions").json()["session_id"]
+        for text in ("I like personal finance and know Python.",
+                     "About 12 hours per week, S$800 budget, I live in NTU hall.",
+                     "Flatmates sharing a flat; a web app that splits shared bills.",
+                     "We keep arguing about who owes what every month."):
+            c.post(f"/api/sessions/{sid}/messages", json={"text": text})
+        import time
+        tid = c.post(f"/api/sessions/{sid}/validate", json={}).json()["task"]["id"]
+        for _ in range(300):
+            task = c.get(f"/api/tasks/{tid}").json()
+            if task["status"] in ("done", "failed"):
+                break
+            time.sleep(0.05)
+        self.assertEqual(task["status"], "done", task)
+        page = c.get(f"/api/reports/{task['report_id']}/print")
+        self.assertEqual(page.status_code, 200)
+        self.assertIn("<h1>Startup Validator report", page.text)
+        self.assertIn("<table>", page.text)
+        self.assertIn("print()", page.text)
+        self.assertNotIn("print()", c.get(f"/api/reports/{task['report_id']}/print?auto=false").text)
+        self.assertEqual(c.get("/api/reports/rep_nope/print").status_code, 404)
+
+
 if __name__ == "__main__":
     unittest.main()

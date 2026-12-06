@@ -124,6 +124,20 @@ How it works:
   cite only those ids (others are dropped; none left -> "inconclusive"). M4, M5 and the report use the
   evidence after the probe; the report has a "Follow-up questions (agent step)" section and the task shows
   the questions while it runs. A planning failure never fails the validation.
+- **Speed and live results.** While a validation runs the task carries a `preview` after extract, score,
+  the idea check and match (accepted items, the top pains with one verified quote each, the idea check), shown
+  in the page as "What we know so far". The same search within `SV_AUTOCOLLECT_REUSE_HOURS` (24; 0 = off)
+  reuses the saved posts and apps (auto-collect rounds and probe questions; failed searches are retried).
+  A mostly non-Latin idea (e.g. Chinese) is translated to English (LLM, cached) before the embedding match in
+  the idea check, and the judge sees both: on the book-idea data the Chinese query missed the matching
+  "duplicate copies" pain in the top 3 while the English one ranked it first. A multilingual embedding model
+  (paraphrase-multilingual-MiniLM; bge-m3 is not in fastembed) was tested and not adopted: it changed the
+  clusters (adjusted Rand index 0.33 against BGE-small at the tuned distance) and still ranked that pain lower.
+- **Report views.** Pain map (bubble chart: independent authors × emotion intensity, area = evidence score,
+  the idea's matching pains highlighted, hover details and a table view); side-by-side comparison of two
+  report versions with the differences highlighted; "Save as PDF" (`GET /api/reports/{id}/print`, a clean A4
+  page that opens the print dialog); history of sessions opened in this browser; phone layout (one column,
+  no horizontal scrolling at 390 px).
 - **Pivot in one click** (`POST /api/sessions/{id}/pivot`): when M11 advises `pivot`, the page offers its
   direction in an editable box. The direction becomes a new idea version (problem = the direction; customer
   kept unless the direction names another; solution adapted minimally, `sv/m1_idea.pivot_idea`; if the model
