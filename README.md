@@ -24,7 +24,7 @@
 | 第二层：用户决策 | 报告快照与 Markdown 下载、返回修改、确认想法、停在这里 | ✅ | `app.py`、`sv/sessions.py` |
 | | M11 继续 / 转向 / 放弃建议（gpt-4.1-mini，3 次投票，引用必须在报告里；可用 `M11_ENABLED=0` 关闭） | ✅ | `m11/sv11/`，路由 `m11/sv11/api.py` |
 | | 一键转向：M11 建议转向时，可编辑方向后一键生成新版本想法并重新验证，新报告附转向前后对比 | ✅ | `app.py`（`/api/sessions/{id}/pivot`）、`sv/m1_idea.py` |
-| 体验 | 分析中实时显示已确认的痛点；同一搜索 24 小时内复用采集结果；中文想法先翻译成英文再匹配；报告页有痛点气泡图、两个版本并排对比、另存为 PDF、历史记录、手机端适配 | ✅ | `sv/pipeline.py`、`sv/m2_autocollect.py`、`sv/m1_idea.py`、`static/index.html` |
+| 体验 | 分析中实时显示已确认的痛点；同一搜索 24 小时内复用采集结果；中文想法先翻译成英文再匹配；报告页有两个版本并排对比、另存为 PDF、历史记录、手机端适配 | ✅ | `sv/pipeline.py`、`sv/m2_autocollect.py`、`sv/m1_idea.py`、`static/index.html` |
 | 第三层：生成成果 | M9 客户落地页（编辑预览、报名入口） | ✅ | `m9_m10/m9_m10/landing.py` |
 | | M10 浏览器路演页（6 页，翻页、全屏、查看出处） | ✅ | `m9_m10/m9_m10/pitch.py` |
 | 接口与前端 | FastAPI 接口（规划第 3 节全部接口）和同源网页 | ✅ | `app.py`、`static/index.html` |

@@ -119,18 +119,9 @@ class PreviewTest(Base):
 
 
 class ReportViewTest(Base):
-    def test_pain_map_and_printable_report(self):
+    def test_printable_report(self):
         from fastapi.testclient import TestClient
         from app import create_app
-        save_posts(self.db, posts())
-        self.profile_and_idea()
-        validate(self.llm, self.emb, self.db, self.s)
-        rep = report_json(self.db)
-        self.assertTrue(rep["pain_map"])
-        self.assertTrue(all({"n_authors", "emotion", "evidence_score", "matches_idea"} <= set(d) for d in rep["pain_map"]))
-        matched = set(rep["idea_check"]["matched_cluster_ids"])
-        self.assertTrue(matched <= {d["cluster_id"] for d in rep["pain_map"]})   # the idea's pains are always shown
-
         c = TestClient(create_app(self.s, self.client))
         sid = c.post("/api/sessions").json()["session_id"]
         for text in ("I like personal finance and know Python.",

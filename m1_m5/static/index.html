@@ -56,14 +56,6 @@ header .grow{flex:1}
 .cmp .diff{background:color-mix(in srgb,var(--accent) 14%,transparent);border-radius:4px;padding:0 3px}
 #history ul{list-style:none;padding:0;margin:0}#history li{display:flex;gap:8px;align-items:center;border-top:1px solid var(--line);padding:6px 0}
 #history li button.open{flex:1;text-align:left;background:none;border:0;padding:2px 0}
-/* bubble chart (data-viz palette: series 1 blue, series 2 orange; validated all-pairs for 3 slots) */
-.viz-root{--surface-1:var(--card);--text-primary:var(--fg);--text-secondary:var(--muted);--grid:var(--line);--series-1:#257de0;--series-2:#f47230;position:relative}
-@media (prefers-color-scheme:dark){:root:where(:not([data-theme="light"])) .viz-root{--series-1:#338ced;--series-2:#e76624}}
-:root[data-theme="dark"] .viz-root{--series-1:#338ced;--series-2:#e76624}
-.viz-root svg{width:100%;height:auto;display:block;overflow:visible}
-.viz-root .tip{position:absolute;pointer-events:none;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 8px;font-size:12.5px;max-width:260px;box-shadow:0 2px 8px rgba(0,0,0,.12);display:none;z-index:3}
-.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);margin:4px 0}
-.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
 @media (max-width:600px){
   main{padding:10px;gap:10px}.card{padding:12px;border-radius:10px}header{padding:10px 12px}
   header .muted.sub{display:none}#chat{height:240px}
@@ -343,7 +335,6 @@ async function showReport(rid) {
   const stale = s.idea && s.idea.version !== r.idea_version;
   if (stale) h += `<p class="warn">The idea changed since this report (now v${s.idea.version}); validate again before confirming.</p>`;
   $('confirmBtn').disabled = !!stale;
-  if ((rep.pain_map || []).length) h += `<div class="pain"><h3>Pain map</h3>${bubbleChart(rep.pain_map)}</div>`;
   for (const p of rep.pains) {
     const f = p.fit, sc = p.score || {}, scan = p.competitor_scan || {};
     const pb = sc.payment_breakdown || {};
@@ -358,52 +349,6 @@ async function showReport(rid) {
     </div>`;
   }
   $('report').innerHTML = h;
-  wireBubbles($('report'));
-}
-
-// ---------------- pain map: bubble chart (x = authors, y = emotion intensity, area = evidence score)
-function bubbleChart(map) {
-  const W = 640, H = 310, m = {l: 44, r: 16, t: 34, b: 38};
-  const xmax = Math.max(5, ...map.map(d => d.n_authors)) * 1.1;
-  const x = v => m.l + (W - m.l - m.r) * v / xmax, y = v => H - m.b - (H - m.t - m.b) * v;
-  const r = s => 5 + 15 * Math.sqrt(Math.max(0, s) / 100);
-  const xt = niceTicks(xmax), yt = [0, .25, .5, .75, 1];
-  let g = yt.map(v => `<line x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)" stroke-width="1"/>` +
-    `<text x="${m.l - 6}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="var(--text-secondary)">${v}</text>`).join('');
-  g += xt.map(v => `<text x="${x(v)}" y="${H - m.b + 16}" text-anchor="middle" font-size="11" fill="var(--text-secondary)">${v}</text>`).join('');
-  g += `<text x="${(W + m.l) / 2}" y="${H - 4}" text-anchor="middle" font-size="11.5" fill="var(--text-secondary)">independent authors (frequency) →</text>`;
-  g += `<text transform="translate(12 ${(H - m.b + m.t) / 2}) rotate(-90)" text-anchor="middle" font-size="11.5" fill="var(--text-secondary)">emotion intensity →</text>`;
-  const order = map.map((d, i) => ({...d, i})).sort((a, b) => b.evidence_score - a.evidence_score);   // big first, small on top
-  g += order.map(d => `<circle data-i="${d.i}" cx="${x(d.n_authors)}" cy="${y(d.emotion)}" r="${r(d.evidence_score)}"
-      fill="${d.matches_idea ? 'var(--series-2)' : 'var(--series-1)'}" fill-opacity=".72" stroke="var(--surface-1)" stroke-width="2" tabindex="0"
-      aria-label="${esc(d.canonical_pain)}: ${d.n_authors} authors, emotion ${d.emotion}, score ${d.evidence_score}"/>`).join('');
-  g += map.slice(0, 3).map((d, i) => `<text x="${x(d.n_authors)}" y="${y(d.emotion) - r(d.evidence_score) - 4}" text-anchor="middle" font-size="11" font-weight="600" fill="var(--text-primary)">#${i + 1}</text>`).join('');
-  const rows = map.map((d, i) => `<tr><td>#${i + 1}</td><td>${esc(d.canonical_pain)}</td><td>${d.n_authors}</td><td>${d.emotion}</td><td>${d.evidence_score}</td><td>${d.matches_idea ? 'yes' : ''}</td></tr>`).join('');
-  return `<div class="viz-root" data-map='${esc(JSON.stringify(map))}'>
-    <div class="legend">${map.some(d => d.matches_idea) ? '<span><i style="background:var(--series-2)"></i>matches your idea</span><span><i style="background:var(--series-1)"></i>other pains</span>'
-      : '<span><i style="background:var(--series-1)"></i>top pains (none of them matches your idea)</span>'}<span>bubble size = evidence score · #n = rank</span></div>
-    <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Pain map: authors against emotion intensity">${g}</svg><div class="tip"></div>
-    <details><summary class="muted">Table view</summary><div class="scroll"><table class="src"><tr><th>rank</th><th>pain</th><th>authors</th><th>emotion</th><th>evidence score</th><th>matches idea</th></tr>${rows}</table></div></details></div>`;
-}
-function niceTicks(max) {
-  const step = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500].find(s => max / s <= 6) || Math.ceil(max / 5);
-  const out = []; for (let v = 0; v <= max; v += step) out.push(v); return out;
-}
-function wireBubbles(root) {
-  root.querySelectorAll('.viz-root').forEach(v => {
-    const map = JSON.parse(v.dataset.map), tip = v.querySelector('.tip');
-    const show = (c, ev) => {
-      const d = map[+c.dataset.i];
-      tip.innerHTML = `<b>#${+c.dataset.i + 1} ${esc(d.canonical_pain)}</b><br>${d.n_authors} author${d.n_authors === 1 ? '' : 's'} · ${d.n_platforms} platform${d.n_platforms === 1 ? '' : 's'}<br>emotion ${d.emotion} · evidence score ${d.evidence_score}${d.matches_idea ? '<br>matches your idea' : ''}`;
-      tip.style.display = 'block';
-      const box = v.getBoundingClientRect(), cb = c.getBoundingClientRect();
-      const left = Math.min(box.width - tip.offsetWidth, Math.max(0, cb.left - box.left + cb.width / 2 - tip.offsetWidth / 2));
-      tip.style.left = left + 'px'; tip.style.top = Math.max(0, cb.top - box.top - tip.offsetHeight - 6) + 'px';
-      v.querySelectorAll('circle').forEach(o => o.setAttribute('fill-opacity', o === c ? '.95' : '.35'));
-    };
-    const hide = () => { tip.style.display = 'none'; v.querySelectorAll('circle').forEach(o => o.setAttribute('fill-opacity', '.72')); };
-    v.querySelectorAll('circle').forEach(c => { c.onmouseenter = e => show(c, e); c.onfocus = e => show(c, e); c.onmouseleave = hide; c.onblur = hide; });
-  });
 }
 
 // ---------------- compare two versions side by side

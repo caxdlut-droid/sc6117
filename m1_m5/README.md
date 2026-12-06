@@ -133,8 +133,7 @@ How it works:
   "duplicate copies" pain in the top 3 while the English one ranked it first. A multilingual embedding model
   (paraphrase-multilingual-MiniLM; bge-m3 is not in fastembed) was tested and not adopted: it changed the
   clusters (adjusted Rand index 0.33 against BGE-small at the tuned distance) and still ranked that pain lower.
-- **Report views.** Pain map (bubble chart: independent authors × emotion intensity, area = evidence score,
-  the idea's matching pains highlighted, hover details and a table view); side-by-side comparison of two
+- **Report views.** Side-by-side comparison of two
   report versions with the differences highlighted; "Save as PDF" (`GET /api/reports/{id}/print`, a clean A4
   page that opens the print dialog); history of sessions opened in this browser; phone layout (one column,
   no horizontal scrolling at 390 px).
