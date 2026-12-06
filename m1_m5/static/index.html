@@ -103,6 +103,7 @@ pre{white-space:pre-wrap;word-break:break-word;font-size:13px}
   </section>
 </main>
 
+<script src="/api/m11/static/m11-advice.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -246,7 +247,7 @@ async function poll(tid) {
 const verdictTag = v => `<span class="tag ${v === 'supported' ? 'good' : v === 'weak_evidence' ? 'warn' : 'bad'}">${esc(v)}</span>`;
 async function showReport(rid) {
   const r = await api('GET', `/api/reports/${rid}`); REPORT = r; const rep = r.report;
-  $('reportCard').classList.remove('hidden'); $('advice').innerHTML = '';
+  $('reportCard').classList.remove('hidden'); $('advice').innerHTML = ''; ADVICE = null;
   $('download').href = `/api/reports/${rid}/export`;
   const s = await api('GET', `/api/sessions/${SID}`);
   $('reportBar').innerHTML = 'Reports: ' + s.reports.map(x => `<button data-rid="${esc(x.id)}" ${x.id === rid ? 'class="primary"' : ''}>v${x.idea_version} · ${esc(x.created_at.slice(0,16))}</button>`).join(' ');
@@ -275,24 +276,18 @@ async function showReport(rid) {
   }
   $('report').innerHTML = h;
 }
+let ADVICE = null;    // latest M11 advice for this report (M11 package ../m11, same server)
 $('adviceBtn').onclick = async () => {
-  busy($('adviceBtn'), true); $('advice').textContent = 'Asking the reviewer…';
-  try {
-    const a = await api('POST', `/api/reports/${REPORT.id}/advice`);
-    const pts = xs => xs.map(p => `<li>${esc(p.text)} <span class="muted">${p.evidence_ids.map(esc).join(', ')}</span></li>`).join('');
-    $('advice').innerHTML = `<div class="card"><p><b>Advice:</b> ${verdictTag(a.verdict === 'continue' ? 'supported' : a.verdict === 'drop' ? 'drop' : a.verdict)}</p>
-      <p>${esc(a.rationale)}</p>${a.pivot_suggestion ? `<p><b>Pivot:</b> ${esc(a.pivot_suggestion)}</p>` : ''}
-      <p><b>For</b></p><ul>${pts(a.supporting)}</ul><p><b>Against</b></p><ul>${pts(a.counter_evidence)}</ul>
-      <p><b>Next steps</b></p><ul>${a.next_steps.map(x => `<li>${esc(x)}</li>`).join('')}</ul>
-      ${a.adjustments.length ? `<p class="muted">Checks: ${a.adjustments.map(esc).join('; ')}</p>` : ''}
-      <p class="muted">Advice only — you decide. Saving, changing or confirming the idea all stay available.</p></div>`;
-  } catch (e) { $('advice').textContent = 'Advice unavailable (' + e.message + '). Save, change and confirm still work.'; }
+  busy($('adviceBtn'), true); $('advice').textContent = 'Asking M11…';
+  try { ADVICE = await M11Advice.request(REPORT.report, {reportId: REPORT.id}); M11Advice.render($('advice'), ADVICE); }
+  catch (e) { ADVICE = null; $('advice').textContent = 'Advice unavailable (' + e.message + '). Save, change and confirm still work.'; }
   busy($('adviceBtn'), false);
 };
 $('backBtn').onclick = () => { $('about').value = 'idea'; $('text').focus(); say('Tell me what to change in the idea (customer, problem or solution).', 'q'); };
 $('stopBtn').onclick = () => { say('Stopped here. You can still download the report above.', 'q'); };
 $('confirmBtn').onclick = async () => {
-  if (!confirm('Confirm this idea version and report for generating the landing page and pitch?')) return;
+  const warn = ADVICE && ADVICE.verdict !== 'proceed' ? `\n\nM11 advised "${ADVICE.verdict}" (${ADVICE.confidence} confidence). You can still go ahead.` : '';
+  if (!confirm('Confirm this idea version and report for generating the landing page and pitch?' + warn)) return;
   try { CONF = await api('POST', `/api/sessions/${SID}/confirm`, {report_id: REPORT.id}); showGen(); }
   catch (e) { alert(e.message); }
 };

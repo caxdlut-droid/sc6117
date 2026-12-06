@@ -3,9 +3,12 @@
 帮早期创始人用**真实用户反馈**验证创业想法：先收集公开评论和帖子并做证据评分，再评估创始人是否适合做、扫描竞品，生成可追溯的验证报告并给出继续、转向或放弃的建议，最后生成客户落地页和路演网页。
 
 > 规划和分工见 [`Startup_Validator_Project_Plan.md`](Startup_Validator_Project_Plan.md)。
-> 代码分两个文件夹：
-> - [`m1_m5/`](m1_m5/)：M1–M5 验证、报告、M11 建议、网页应用和接口，技术细节见 [`m1_m5/README.md`](m1_m5/README.md)
-> - [`m9_m10/`](m9_m10/)：M9 落地页和 M10 路演页，独立的 Python 包，说明见 [`m9_m10/README.md`](m9_m10/README.md)。网页应用通过本地路径依赖调用它
+> 三个文件夹合成**一个 agent、一个服务器**：
+> - [`m1_m5/`](m1_m5/)：主程序。M1–M5 验证、报告、网页和接口，技术细节见 [`m1_m5/README.md`](m1_m5/README.md)
+> - [`m9_m10/`](m9_m10/)：M9 落地页和 M10 路演页（Python 包），说明见 [`m9_m10/README.md`](m9_m10/README.md)
+> - [`m11/`](m11/)：M11 继续 / 转向 / 放弃建议（Python 包 `sv11`，gpt-4.1-mini，冻结的提示词 v3），说明见 [`m11/README.md`](m11/README.md)
+>
+> `m1_m5` 通过本地路径依赖安装另外两个包，在同一个进程里调用：M9/M10 由 `/api/generations` 调用，M11 的路由（`/api/m11/*`，定义在 `m11/sv11/api.py`）直接挂在主程序上。`m11/app.py` 仍可单独运行，方便开发。
 
 ## 完成情况
 
@@ -18,11 +21,11 @@
 | | M4 创始人匹配（最精简 MVP、工时估算、0–4 分） | ✅ | `sv/m4_fit.py` |
 | | M5 竞品扫描（价格须为页面原文、功能矩阵、空白点、相关性过滤） | ✅ | `sv/m5_competitors.py` |
 | 第二层：用户决策 | 报告快照与 Markdown 下载、返回修改、确认想法、停在这里 | ✅ | `app.py`、`sv/sessions.py` |
-| | M11 Kill / Pivot 建议（试验功能，可关闭） | ✅ | sv/deliverables.py |
+| | M11 继续 / 转向 / 放弃建议（gpt-4.1-mini，3 次投票，引用必须在报告里；可用 `M11_ENABLED=0` 关闭） | ✅ | `m11/sv11/`，路由 `m11/sv11/api.py` |
 | 第三层：生成成果 | M9 客户落地页（编辑预览、报名入口） | ✅ | `m9_m10/m9_m10/landing.py` |
 | | M10 浏览器路演页（6 页，翻页、全屏、查看出处） | ✅ | `m9_m10/m9_m10/pitch.py` |
 | 接口与前端 | FastAPI 接口（规划第 3 节全部接口）和同源网页 | ✅ | `app.py`、`static/index.html` |
-| 测试 | 离线测试，不需要 key 或网络 | ✅ | `m1_m5/tests/`、`m9_m10/tests/` |
+| 测试 | 离线测试，不需要 key 或网络（m1_m5 71 个、m9_m10 5 个、m11 22 个） | ✅ | `m1_m5/tests/`、`m9_m10/tests/`、`m11/tests/` |
 
 核心原则：**LLM 只做抽取、归类和总结，不凭空生成事实。**
 - 每条痛点都带来源链接和经代码校验的原文引文。
@@ -53,7 +56,9 @@ uv run uvicorn app:create_app --factory --port 8000
 uv run python -m unittest discover -s tests -v
 ```
 
-M9 / M10 的测试在 `m9_m10/` 里单独运行，见 [`m9_m10/README.md`](m9_m10/README.md)。
+M9 / M10 和 M11 的测试分别在 `m9_m10/`、`m11/` 里运行（`uv run python -m unittest discover -s tests`）。
+
+M11 需要 OpenAI key：在 `m1_m5/.env` 里加 `OPENAI_API_KEY=...`（不要提交）。没有 key 时建议按钮显示“暂不可用”，其他功能照常。
 
 命令行逐步运行（采集 → 抽取 → 聚类 → 评分 → 匹配 → 竞品 → 报告）：见 [`m1_m5/README.md`](m1_m5/README.md) 的 "Run" 一节，或者在仓库根目录运行 `uv run --project m1_m5 python main.py --help`。
 

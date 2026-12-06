@@ -98,7 +98,6 @@ class Settings:
     max_messages_per_session: int = 40
     max_validations_per_session: int = 10
     max_generations_per_asset: int = 5
-    m11_enabled: bool = True               # M11 advice is an experiment; can be switched off
 
     # ---- Auto-collect on validate (web app): fetch evidence when the database does not cover the idea ----
     auto_collect: bool = True
@@ -128,7 +127,6 @@ class Settings:
             reddit_user_agent=_s("REDDIT_USER_AGENT", "startup-validator/0.1"),
             producthunt_token=_s("PRODUCTHUNT_TOKEN", ""),
             cluster_method=_s("SV_CLUSTER_METHOD", "agglomerative"),
-            m11_enabled=_s("SV_M11_ENABLED", "1").lower() not in {"0", "false", "no", "off"},
             agglo_distance=_f("SV_AGGLO_DISTANCE", 0.25),
             freq_cap=_i("SV_FREQ_CAP", 100),
             idea_match_min=_f("SV_IDEA_MATCH_MIN", 0.6),
