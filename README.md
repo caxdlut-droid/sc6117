@@ -107,6 +107,7 @@ M11 需要 OpenAI key：在 `m1_m5/.env` 里加 `OPENAI_API_KEY=...`（不要提
 - **数据（D 席）：** 采集入口是 `run.py collect` 和 `run.py import`（可导入人工整理的 G2 / Trustpilot 样本，或 Amazon、Yelp 数据集）。
 - **评估（E、F 席）：**
   - `run.py stats` 输出漏斗和 token 用量。
+  - `run.py eval` 做整体评估：`eval/ideas.json` 里的每个想法都跑一遍完整系统和一个纯 LLM 基线，输出 `summary.md`、`failures.md` 和盲评用的 `labels.csv`（见 `m1_m5/README.md` 的 "Evaluation helpers"）。
   - `run.py eval-m2` 计算 P/R/F1，`run.py eval-m3` 计算 Spearman/Kendall 相关性。
   - 合并判断的审计记录在数据库的 `merge_log` 表里。
   - 落地页的报名统计见 `GET /api/generations/{id}/signups`。

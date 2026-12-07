@@ -255,6 +255,21 @@ With an OpenAI key, `SV_WORKERS=16` is usually fine and speeds up extraction fur
 All thresholds (weights, `min_authors`, half-life, cluster settings, top-N) are in `sv/config.py`.
 
 ## Evaluation helpers
+Whole-system evaluation (`sv/eval_run.py`, ideas in `eval/ideas.json`): each idea runs through the
+full pipeline + M11 (+ M7) in its own database, and through a plain-LLM baseline (same model, no
+tools). Baseline and system quotes / prices are re-checked on the live pages with the same quote rule.
+About 10 min per idea; an interrupted run resumes (finished ideas are skipped).
+```bash
+uv run python run.py eval                                   # all ideas -> outputs/eval/latest/
+uv run python run.py eval --only flaky_ci clinic_noshow     # a subset
+uv run python run.py eval --summary-only                    # rebuild tables, e.g. after labelling
+```
+Output: `summary.md` / `summary.csv` (one row per idea, system vs baseline), `failures.md` (failure
+candidates read off the numbers, to check and write up), `labels.csv` (pains of both systems,
+blinded as A/B; fill `relevant` with 1/0, then `--summary-only` prints precision per system; the key
+is in `labels_key.json`). Cost estimate uses `EVAL_USD_PER_M_IN` / `EVAL_USD_PER_M_OUT` (default gpt-4.1-mini).
+
+Module-level helpers:
 ```bash
 uv run python run.py eval-m2 --labels data/m2_labels.csv      # columns: item_id,is_pain_point
 uv run python run.py eval-m3 --ranking data/human_rank.csv    # columns: cluster_id,human_rank
