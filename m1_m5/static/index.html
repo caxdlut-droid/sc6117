@@ -129,13 +129,35 @@ header{min-height:var(--hh)}
   .rep-actions>*{flex:none;white-space:nowrap}
   .rep-actions #confirmBtn{order:-1}
 }
+/* sign-in screen and account menu */
+#gate{position:fixed;inset:0;z-index:50;background:var(--bg);display:grid;place-items:center;padding:16px}
+#gate.hidden,#acct.hidden{display:none}
+#gate form{width:100%;max-width:380px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px;display:grid;gap:10px}
+#gate h2{text-transform:none;letter-spacing:0;color:var(--fg);font-size:20px;margin:0}
+#gate input{width:100%;padding:10px}#gate .row{margin:0}#gate .row button{flex:1;padding:10px}
+#gate .err{color:var(--bad);min-height:1.5em;margin:0;font-size:14px}
+#acct{display:flex;gap:8px;align-items:center}#acct .quota{font-size:12px}
+@media (max-width:899px){#acct .who,#acct .quota{display:none}}
 pre{white-space:pre-wrap;word-break:break-word;font-size:13px}
 </style>
 </head>
 <body>
 <header><span class="brand" aria-hidden="true">SV</span><h1>Startup Validator</h1>
 <span class="muted sub">M1–M5 validation · M11 advice · M9 landing page · M10 pitch</span>
-<span class="grow"></span><span class="muted" id="sid"></span><button id="historyBtn" aria-expanded="false">History</button></header>
+<span class="grow"></span><span class="muted" id="sid"></span><button id="historyBtn" aria-expanded="false">History</button>
+<span id="acct" class="hidden"><span class="muted quota" id="quota"></span><span class="muted who" id="who"></span><button id="logoutBtn">Log out</button></span></header>
+<div id="gate" class="hidden" role="dialog" aria-labelledby="gateTitle">
+  <form id="gateForm" novalidate>
+    <span class="brand" aria-hidden="true">SV</span>
+    <h2 id="gateTitle">Sign in to Startup Validator</h2>
+    <p class="muted" style="margin:0">Your ideas, evidence and reports are private to your account.</p>
+    <label class="muted" for="gEmail">E-mail</label><input id="gEmail" type="email" autocomplete="username" required>
+    <label class="muted" for="gPass">Password (at least 8 characters)</label><input id="gPass" type="password" autocomplete="current-password" required>
+    <label class="muted hidden" for="gCode" id="gCodeLabel">Invite code</label><input id="gCode" class="hidden" autocomplete="off">
+    <p class="err" id="gErr" role="alert"></p>
+    <div class="row"><button class="primary" type="submit" id="gLogin">Log in</button><button type="button" id="gRegister">Create account</button></div>
+  </form>
+</div>
 <div class="shell">
 <nav id="nav" aria-label="Steps">
   <button data-go="chat"><span class="ic"><span>1</span></span><span class="lb">Chat<small>Profile and idea by conversation</small></span></button>
@@ -229,8 +251,38 @@ async function api(method, path, body) {
   const r = await fetch(path, {method, headers: {'Content-Type': 'application/json'},
                                body: body ? JSON.stringify(body) : undefined});
   const data = r.headers.get('content-type')?.includes('json') ? await r.json() : await r.text();
+  if (r.status === 401 && !path.startsWith('/api/auth/')) { showGate(); throw new Error('log in first'); }
   if (!r.ok) throw new Error((data && data.detail) || r.statusText);
   return data;
+}
+// ---------------- account (SV_AUTH=1: sign-in; SV_AUTH=0: one local user, no screen)
+let ME = null;
+const sessKey = () => 'sv_session:' + (ME?.user?.id || 'local');
+function showGate() {
+  $('gate').classList.remove('hidden'); $('acct').classList.add('hidden');
+  api('GET', '/api/auth/config').then(c => { $('gCode').classList.toggle('hidden', !c.signup_code_required);
+    $('gCodeLabel').classList.toggle('hidden', !c.signup_code_required); }).catch(() => {});
+  setTimeout(() => $('gEmail').focus(), 0);
+}
+async function auth(kind) {
+  $('gErr').textContent = '';
+  const body = {email: $('gEmail').value.trim(), password: $('gPass').value, code: $('gCode').value.trim()};
+  if (!body.email || !body.password) { $('gErr').textContent = 'Enter your e-mail and password.'; return; }
+  try { await api('POST', `/api/auth/${kind}`, body); }
+  catch (e) { $('gErr').textContent = e.message; return; }
+  $('gPass').value = ''; $('gate').classList.add('hidden'); boot();
+}
+$('gateForm').onsubmit = e => { e.preventDefault(); auth('login'); };
+$('gRegister').onclick = () => auth('register');
+$('logoutBtn').onclick = async () => { try { await api('POST', '/api/auth/logout'); } catch (e) {} location.reload(); };
+async function updateMe() {
+  try { ME = await api('GET', '/api/me'); } catch (e) { return; }
+  $('acct').classList.toggle('hidden', !ME.auth);
+  $('who').textContent = ME.user.email;
+  const t = ME.today, l = ME.limits, parts = [];
+  if (l.validations) parts.push(`${t.validations}/${l.validations} runs`);
+  if (l.tokens) parts.push(`${Math.min(100, Math.round(100 * t.tokens / l.tokens))}% of today's budget`);
+  $('quota').textContent = parts.length ? 'Today: ' + parts.join(' · ') : '';
 }
 function say(text, who) { const d = document.createElement('div'); d.className = 'chatline';
   d.innerHTML = `<div class="msg ${who}">${esc(text)}</div>`; $('chat').append(d); $('chat').scrollTop = 1e9; }
@@ -279,7 +331,7 @@ async function start(sid) {
   if (sid) { SID = sid; } else {
     const r = await api('POST', '/api/sessions'); SID = r.session_id; r.questions.forEach(q => say(q, 'q'));
   }
-  try { localStorage.setItem('sv_session', SID); } catch (e) {}
+  try { localStorage.setItem(sessKey(), SID); } catch (e) {}
   $('sid').textContent = 'session ' + SID; $('navSid').textContent = 'Session ' + SID;
   await refresh();
 }
@@ -298,6 +350,7 @@ async function refresh() {
       <dl><dt>customer</dt><dd>${esc(idea.target_customer || '—')}</dd><dt>problem</dt><dd>${esc(idea.problem || '—')}</dd>
       <dt>solution</dt><dd>${esc(idea.solution || '—')}</dd></dl>`;
   }
+  updateMe();
   mark('chat', s.stage === 'ready' || (s.idea && !s.idea.missing.length)); mark('profile', !!s.profile);
   mark('validate', !!s.reports?.length);
   if (!$('chat').children.length && s.pending?.length) s.pending.forEach(q => say(q, 'q'));
@@ -413,7 +466,7 @@ async function poll(tid) {
     try { t = await api('GET', `/api/tasks/${tid}`); }
     catch (e) { $('task').innerHTML = `<p class="bad">Cannot reach the server (${esc(e.message)}); retrying…</p>`; await new Promise(r => setTimeout(r, 5000)); continue; }
     renderTask(t);
-    if (t.status === 'done') { await showReport(t.report_id); go('report'); break; }
+    if (t.status === 'done') { await showReport(t.report_id); go('report'); updateMe(); break; }
     if (t.status === 'failed') break;
     await new Promise(r => setTimeout(r, 2000));
   }
@@ -503,26 +556,17 @@ async function openCompare(reports, current) {
 }
 
 // ---------------- history (sessions opened in this browser)
-function histList() { try { return JSON.parse(localStorage.getItem('sv_history') || '[]'); } catch (e) { return []; } }
-function remember(s) {
-  const list = histList().filter(x => x.sid !== s.id);
-  list.unshift({sid: s.id, title: s.idea?.problem || 'Untitled idea', versions: s.idea?.version || 0,
-                reports: (s.reports || []).length, at: new Date().toISOString()});
-  try { localStorage.setItem('sv_history', JSON.stringify(list.slice(0, 20))); } catch (e) {}
-}
-function drawHistory() {
-  const list = histList();
-  $('historyList').innerHTML = list.length ? list.map(x => `<li><button class="open" data-sid="${esc(x.sid)}"><b>${esc(x.title)}</b><br>
-    <span class="muted">${esc(x.at.slice(0, 16).replace('T', ' '))} · idea v${x.versions} · ${x.reports} report(s)${x.sid === SID ? ' · open now' : ''}</span></button>
-    <button data-del="${esc(x.sid)}" aria-label="Remove from history">×</button></li>`).join('') : '<li class="muted">No sessions yet.</li>';
+function remember() {}          // history now comes from the server (GET /api/sessions), on every device
+async function drawHistory() {
+  let list = [];
+  try { list = await api('GET', '/api/sessions'); } catch (e) { $('historyList').innerHTML = `<li class="bad">${esc(e.message)}</li>`; return; }
+  $('historyList').innerHTML = list.length ? list.map(x => `<li><button class="open" data-sid="${esc(x.id)}"><b>${esc(x.title)}</b><br>
+    <span class="muted">${esc(x.updated_at.slice(0, 16).replace('T', ' '))} · idea v${x.versions} · ${x.reports} report(s)${x.id === SID ? ' · open now' : ''}</span></button></li>`).join('')
+    : '<li class="muted">No sessions yet.</li>';
   $('historyList').querySelectorAll('[data-sid]').forEach(b => b.onclick = async () => {
     REPORT = CONF = null; $('reportCard').classList.add('hidden'); $('genCard').classList.add('hidden'); $('compare').classList.add('hidden');
-    try { await start(b.dataset.sid); $('history').classList.add('hidden'); $('historyBtn').setAttribute('aria-expanded', 'false'); }
-    catch (e) { alert('This session is no longer on the server.'); }
-  });
-  $('historyList').querySelectorAll('[data-del]').forEach(b => b.onclick = () => {
-    try { localStorage.setItem('sv_history', JSON.stringify(histList().filter(x => x.sid !== b.dataset.del))); } catch (e) {}
-    drawHistory();
+    try { await start(b.dataset.sid); $('history').classList.add('hidden'); $('historyBtn').setAttribute('aria-expanded', 'false'); go('chat'); }
+    catch (e) { alert('This session could not be opened: ' + e.message); }
   });
 }
 $('historyBtn').onclick = () => {
@@ -630,8 +674,14 @@ function renderGen(box, g) {
     out.textContent = `${x.signups} sign-ups, ${x.would_use} would use it. ` + x.reasons.slice(-5).join(' · '); };
 }
 
-let saved = null; try { saved = localStorage.getItem('sv_session'); } catch (e) {}
-(saved ? api('GET', `/api/sessions/${saved}`).then(() => start(saved)) : Promise.reject()).catch(() => start());
+async function boot() {
+  await updateMe();
+  if (!ME) return;                               // the sign-in screen is showing
+  let saved = null; try { saved = localStorage.getItem(sessKey()); } catch (e) {}
+  if (!saved) { try { saved = (await api('GET', '/api/sessions'))[0]?.id; } catch (e) {} }
+  try { if (!saved) throw 0; await api('GET', `/api/sessions/${saved}`); await start(saved); } catch (e) { if (ME) start(); }
+}
+boot();
 </script>
 </body>
 </html>

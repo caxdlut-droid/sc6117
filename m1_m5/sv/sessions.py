@@ -5,15 +5,15 @@ writes a ValidationReport snapshot (immutable, with its idea version); DecisionA
 (M11) is stored per report; ConfirmedIdea locks one idea version + one report;
 GeneratedAsset (M9 landing / M10 pitch) records both ids and keeps every edited version.
 
-The evidence base (posts, clusters, scores) is shared by all sessions. A validation run
-copies the session's profile and idea into the workspace and runs under one global lock,
-so runs from different sessions are serialised; each run's report is saved as a
-snapshot, so later runs never change an earlier report."""
+A Store lives in one workspace database (one per user, see workspaces.py). Within it the
+evidence base (posts, clusters, scores) is shared by that user's sessions. A validation run
+copies the session's profile and idea into the workspace and runs under the workspace lock,
+so one user's runs are serialised; each run's report is saved as a snapshot, so later runs
+never change an earlier report."""
 from __future__ import annotations
 
 import json
 import secrets
-import threading
 from datetime import datetime, timezone
 
 from .db import Database
@@ -34,7 +34,6 @@ CREATE TABLE IF NOT EXISTS signups(id INTEGER PRIMARY KEY AUTOINCREMENT, gen_id 
   email TEXT, would_use INTEGER, reason TEXT);
 """
 
-WORKSPACE_LOCK = threading.Lock()   # one validation at a time touches the shared workspace
 
 
 def now() -> str:

@@ -32,7 +32,9 @@
 | 第三层：生成成果 | M9 客户落地页（编辑预览、报名入口） | ✅ | `m9_m10/m9_m10/landing.py` |
 | | M10 浏览器路演页（6 页，翻页、全屏、查看出处） | ✅ | `m9_m10/m9_m10/pitch.py` |
 | 接口与前端 | FastAPI 接口（规划第 3 节全部接口）和同源网页 | ✅ | `app.py`、`static/index.html` |
-| 测试 | 离线测试，不需要 key 或网络（m1_m5 98 个、m6_m7 8 个、m9_m10 5 个、m11 22 个） | ✅ | `m1_m5/tests/`、`m6_m7/tests/`、`m9_m10/tests/`、`m11/tests/` |
+| 产品化基础 | 账号登录（邮箱 + 密码，可设邀请码）；每个用户独立的工作区数据库，互相看不到、互不影响；多个用户可以同时验证；服务器重启后中断的任务会标明原因；每人每天的 token、验证次数和 M11 次数上限 | ✅ | `m1_m5/sv/accounts.py`、`m1_m5/sv/workspaces.py`、`app.py` |
+| 实网自检 | `run.py live-check`：每个数据源和模型各发一个真实请求，给出 PASS / FAIL / SKIP 和原因；`--full` 再完整验证一个示例想法 | ✅ | `m1_m5/sv/live_check.py` |
+| 测试 | 离线测试，不需要 key 或网络（m1_m5 110 个、m6_m7 8 个、m9_m10 5 个、m11 22 个） | ✅ | `m1_m5/tests/`、`m6_m7/tests/`、`m9_m10/tests/`、`m11/tests/` |
 
 核心原则：**LLM 只做抽取、归类和总结，不凭空生成事实。**
 - 每条痛点都带来源链接和经代码校验的原文引文。
@@ -55,7 +57,16 @@ cp .env.example .env      # 在 .env 里填入 DEEPSEEK_API_KEY
 uv run uvicorn app:create_app --factory --port 8000
 ```
 
-打开 http://localhost:8000 ，按三层流程使用。数据库为空或证据不覆盖你的想法时，点 Validate 会先自动采集（进度条显示采集轮次和各来源数量），再分析。第一步可以对话回答，也可以直接上传创业计划书（PDF、Word、TXT、Markdown），缺的信息会再追问。接口文档在 http://localhost:8000/docs 。
+打开 http://localhost:8000 ，先注册一个账号（每个账号的数据互相独立），再按三层流程使用。只在自己电脑上一个人用、不想登录，可以在 `.env` 里设 `SV_AUTH=0`（这时用的是命令行那个数据库，不要开放给别人）。数据库为空或证据不覆盖你的想法时，点 Validate 会先自动采集（进度条显示采集轮次和各来源数量），再分析。第一步可以对话回答，也可以直接上传创业计划书（PDF、Word、TXT、Markdown），缺的信息会再追问。接口文档在 http://localhost:8000/docs 。
+
+在自己电脑上检查每个真实数据源能不能用（测试都是离线的，查不出网络问题）：
+
+```bash
+uv run python run.py live-check          # 每个来源发一个小请求，几乎不花钱
+uv run python run.py live-check --full   # 再用临时数据库完整验证一个示例想法（会用 DeepSeek token）
+```
+
+部署到服务器时，key 放在平台的密钥 / 环境变量里，不要放文件；开 HTTPS 并设 `SV_SECURE_COOKIES=1`；`data/` 放在持久磁盘上。详见 [`m1_m5/README.md`](m1_m5/README.md) 的 "Web app and API" 一节。
 
 只跑测试（不需要 key）：
 

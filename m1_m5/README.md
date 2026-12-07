@@ -49,6 +49,19 @@ uv run python run.py stats                                      # funnel, unsupp
 Everything (LLM answers, embeddings, page snapshots) is cached in `data/sv.db`, so re-runs and demos are free
 and reproducible. Delete the DB to start over.
 
+### Live check (run this on your own machine)
+The tests are offline, so they cannot tell whether a real source answers from your network. This makes one
+small real request per source and model and prints PASS / FAIL / SKIP with the reason
+(saved to `outputs/live_check.json`):
+```bash
+uv run python run.py live-check          # DeepSeek, OpenAI (M11), HN, Google Play, App Store, Reddit,
+                                         # Stack Exchange, web search + page reading, M5 store search,
+                                         # World Bank, SingStat
+uv run python run.py live-check --full   # + validates a sample idea end to end in a temporary database
+                                         #   (auto-collect from the web, probe, report, M7); uses DeepSeek tokens
+```
+Exit code 1 when a required check fails (DeepSeek, Hacker News, Google Play, App Store).
+
 ## Web app and API (layers 1-3 of the plan)
 One FastAPI app serves the web page and the API from the same origin:
 ```bash
@@ -56,6 +69,32 @@ cd m1_m5
 uv run uvicorn app:create_app --factory --port 8000
 # open http://localhost:8000  (API docs: http://localhost:8000/docs)
 ```
+**Accounts (on by default, `SV_AUTH=1`).** The page opens with a sign-in screen (e-mail + password,
+optional invite code `SV_SIGNUP_CODE`). Each account has its own workspace database
+(`data/users/<user id>/sv.db`: sessions, reports, collected posts, clusters, LLM cache and token usage),
+so one user's evidence and runs never change another's, and another user's ids answer 404. Passwords are
+salted scrypt hashes; login tokens are random, stored only as SHA-256 and sent as an HttpOnly cookie
+(`SV_SECURE_COOKIES=1` behind HTTPS). Five wrong passwords lock that e-mail for 15 minutes. A generated
+landing page / pitch deck is public by link (visitors can sign up); its sign-up numbers are private.
+`SV_AUTH=0` turns accounts off: one local user on `SV_DB_PATH`, the same data as the CLI (never expose
+that to other people).
+
+**Running many users.** Background tasks run on a pool of `SV_TASK_WORKERS` (default 2): different users
+validate in parallel, one user's runs queue behind each other. Every task is also recorded in
+`data/accounts.db`; when the server restarts, tasks that were running are marked failed with "interrupted by
+a server restart; start it again" and the session is freed. Workspace databases use SQLite WAL.
+
+**Cost limits per user per day** (reset 00:00 UTC; 0 = no limit): `SV_USER_DAILY_TOKENS` (DeepSeek tokens,
+default 3,000,000; checked before every paid call, cache hits are free), `SV_USER_DAILY_VALIDATIONS`
+(default 10) and `SV_USER_DAILY_ADVICE` (M11 requests, default 20). Over a limit the API answers 429 with
+the reason; the header shows today's usage.
+
+**Keys and deployment.** Keys are read from the environment (`.env` locally, never committed; `.gitignore`
+covers it). On a server, set them as the platform's secrets / environment variables instead of a file:
+`DEEPSEEK_API_KEY`, optionally `OPENAI_API_KEY`, `TAVILY_API_KEY`, `REDDIT_CLIENT_ID` / `SECRET`,
+`STACKEXCHANGE_KEY`, plus `SV_AUTHOR_SALT` (any long random string). Serve over HTTPS with
+`SV_SECURE_COOKIES=1`, and keep `data/` on a persistent disk (it holds the accounts and all workspaces).
+
 The page walks through the three layers: conversation (profile, then idea; edit the profile directly)
 → validate (task with per-stage progress) → report, Markdown download, M11 advice, change the idea,
 confirm, or stop → generate the M9 landing page and M10 pitch deck, preview them, edit the copy
@@ -63,6 +102,8 @@ confirm, or stop → generate the M9 landing page and M10 pitch deck, preview th
 
 | Endpoint | Purpose |
 |---|---|
+| `POST /api/auth/register`, `/login`, `/logout`, `GET /api/me` | account; `me` gives today's usage and the limits |
+| `GET /api/sessions` | this account's sessions, newest first (History, on any device) |
 | `POST /api/sessions`, `GET /api/sessions/{id}` | start a session; session state (profile, idea versions, reports) |
 | `POST /api/sessions/{id}/messages` | an answer → profile or idea updated, next follow-up questions |
 | `POST /api/sessions/{id}/documents` | upload a business plan (PDF / DOCX / TXT / MD, ≤ 5 MB) → profile and idea fields, each with a verified quote; missing fields become follow-up questions |
@@ -86,8 +127,8 @@ How it works:
   password-protected PDFs and other formats are refused with the reason. CLI:
   `uv run python run.py document --file plan.pdf`.
 - Sessions keep their own profile, transcripts and idea versions. A validation copies them into the
-  workspace under one lock and saves the report as a snapshot with its idea version, so later runs never
-  change an earlier report. The evidence base (posts, clusters) is shared; validation re-runs M3 scoring
+  user's workspace under that workspace's lock and saves the report as a snapshot with its idea version, so later runs never
+  change an earlier report. Within one account the evidence base (posts, clusters) is shared by its sessions; validation re-runs M3 scoring
   (cheap, cached) and the idea stages, and re-runs M2 only on the first run or with `refresh_evidence`.
 - **M11** (package `../m11/sv11`, installed by `uv sync` as a local editable path dependency, like M9/M10):
   its router is mounted in this app, so the page calls `/api/m11/advice` on the same server. It converts the

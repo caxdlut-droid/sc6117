@@ -115,6 +115,20 @@ class Settings:
     autocollect_web_pages: int = 10        # pages read per round
     autocollect_web_delay: float = 1.0     # seconds between page fetches (politeness)
     autocollect_reuse_hours: float = 24.0  # same search within this many hours -> reuse the saved posts (0 = off)
+    # ---- Accounts, isolation and cost limits (web app) ----
+    # auth=False: one local user whose workspace is db_path (CLI, tests, a single founder on a laptop).
+    # auth=True: sign-up / login; every user has a separate workspace database under users_dir, so
+    # one user's evidence, clusters and reports never affect another's. from_env turns it ON by default.
+    auth: bool = False
+    accounts_db_path: str = ""             # "" -> <db_path folder>/accounts.db
+    users_dir: str = ""                    # "" -> <db_path folder>/users
+    signup_code: str = ""                  # if set, sign-up needs this invite code
+    secure_cookies: bool = False           # set True behind HTTPS
+    token_days: int = 30
+    task_workers: int = 2                  # validations of different users run in parallel
+    user_daily_tokens: int = 3_000_000     # DeepSeek prompt + completion tokens per user per day (0 = no limit)
+    user_daily_validations: int = 10       # validation runs per user per day (0 = no limit)
+    user_daily_advice: int = 20            # M11 advice requests per user per day (0 = no limit)
     # ---- Probe (agent step): after the first analysis the LLM asks what is still unknown ----
     probe: bool = True                     # with auto-collect: ask, fetch for each question, re-analyse, answer
     probe_max_questions: int = 2
@@ -150,4 +164,14 @@ class Settings:
             autocollect_reuse_hours=_f("SV_AUTOCOLLECT_REUSE_HOURS", 24.0),
             probe=_s("SV_PROBE", "1") not in ("0", "false", "no"),
             probe_max_questions=_i("SV_PROBE_MAX_QUESTIONS", 2),
+            auth=_s("SV_AUTH", "1") not in ("0", "false", "no"),
+            accounts_db_path=_s("SV_ACCOUNTS_DB_PATH", ""),
+            users_dir=_s("SV_USERS_DIR", ""),
+            signup_code=_s("SV_SIGNUP_CODE", ""),
+            secure_cookies=_s("SV_SECURE_COOKIES", "0") not in ("0", "false", "no"),
+            token_days=_i("SV_TOKEN_DAYS", 30),
+            task_workers=_i("SV_TASK_WORKERS", 2),
+            user_daily_tokens=_i("SV_USER_DAILY_TOKENS", 3_000_000),
+            user_daily_validations=_i("SV_USER_DAILY_VALIDATIONS", 10),
+            user_daily_advice=_i("SV_USER_DAILY_ADVICE", 20),
         )

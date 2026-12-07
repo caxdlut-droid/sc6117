@@ -92,7 +92,8 @@ NEEDS_EVIDENCE = ("cluster", "score", "match", "compete")   # skipped when there
 
 def validate(llm: LLM, emb: Embedder, db: Database, s: Settings, domain: str = "",
              top: int = 3, stages: tuple[str, ...] = STAGES, auto_collect: bool = False,
-             progress: Callable[[dict], None] | None = None) -> dict:
+             progress: Callable[[dict], None] | None = None,
+             report_path: str = "outputs/report.md") -> dict:
     """Runs the M2-M5 stages in order. A failed stage stops the run (later stages depend on
     it); the result says which stage failed and why, and what already succeeded is kept.
 
@@ -141,7 +142,7 @@ def validate(llm: LLM, emb: Embedder, db: Database, s: Settings, domain: str = "
         "idea_check": lambda: {k: v for k, v in idea_check(emb, db, s, llm).items() if k != "nearest"},
         "match": lambda: {"assessed": len(run_fit(llm, emb, db, s))},
         "compete": lambda: {"scanned": [x["cluster_id"] for x in run_competitors(llm, db, s, top)]},
-        "report": lambda: {"path": build_report(db)},
+        "report": lambda: {"path": build_report(db, report_path)},
         "probe": lambda: run_probes(llm, db, s, lambda info: emit(current="probe", probe=info)),
         "probe_answer": lambda: answer_probes(llm, db, s),
     }

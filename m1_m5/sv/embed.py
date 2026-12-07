@@ -7,6 +7,8 @@ fitted per call, so only vectors from the same call are comparable (that is how
 M2 and M4 use it)."""
 from __future__ import annotations
 
+import threading
+
 import numpy as np
 
 from .config import Settings
@@ -21,6 +23,19 @@ def l2_normalize(x: np.ndarray) -> np.ndarray:
 
 def cosine_sim(a: np.ndarray, b: np.ndarray) -> np.ndarray:
     return l2_normalize(a) @ l2_normalize(b).T
+
+
+_MODELS: dict = {}
+_MODELS_LOCK = threading.Lock()
+
+
+def shared_model(name: str):
+    """One loaded model per process, shared by every user's workspace (~70 MB each otherwise)."""
+    with _MODELS_LOCK:
+        if name not in _MODELS:
+            from fastembed import TextEmbedding
+            _MODELS[name] = TextEmbedding(model_name=name)
+        return _MODELS[name]
 
 
 class Embedder:
@@ -50,8 +65,7 @@ class Embedder:
         todo = [(k, t) for k, t in dict(zip(keys, texts)).items() if k not in vecs]
         if todo:
             if self._model is None:
-                from fastembed import TextEmbedding
-                self._model = TextEmbedding(model_name=self.s.embed_model)
+                self._model = shared_model(self.s.embed_model)
             for (k, _), v in zip(todo, self._model.embed([t for _, t in todo])):
                 v = np.asarray(v, dtype=np.float32)
                 vecs[k] = v
