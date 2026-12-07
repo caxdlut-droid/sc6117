@@ -96,6 +96,12 @@ def build_parser() -> argparse.ArgumentParser:
     lc.add_argument("--full", action="store_true", help="also validate a sample idea end to end (uses tokens)")
     v3 = sub.add_parser("eval-m3", help="Spearman/Kendall vs human ranking CSV (cluster_id,human_rank)")
     v3.add_argument("--ranking", required=True)
+    ev = sub.add_parser("eval", help="whole-system evaluation vs a plain-LLM baseline (eval/ideas.json)")
+    ev.add_argument("--ideas", default="eval/ideas.json")
+    ev.add_argument("--out", default="outputs/eval/latest", help="run folder; a finished idea is skipped (resume)")
+    ev.add_argument("--only", nargs="*", help="idea ids to run")
+    ev.add_argument("--no-baseline", action="store_true")
+    ev.add_argument("--summary-only", action="store_true", help="rebuild summary/failures/labels from saved runs")
     return ap
 
 
@@ -112,6 +118,17 @@ def main() -> None:
     if args.cmd == "live-check":
         from sv.live_check import main as live_check
         raise SystemExit(live_check(s, full=args.full))
+    if args.cmd == "eval":
+        from pathlib import Path
+        from sv.eval_run import label_scores, run_eval
+        res = run_eval(s, args.ideas, args.out, only=args.only, baseline=not args.no_baseline,
+                       summary_only=args.summary_only)
+        print(Path(args.out, "summary.md").read_text(encoding="utf-8") if res["rows"] else "no finished ideas yet")
+        print(f"{len(res['failures'])} failure candidates -> {args.out}/failures.md")
+        labels = label_scores(Path(args.out))
+        if labels:
+            print("human relevance labels (precision of listed pains):", labels)
+        return
     if args.cmd == "profile":
         from sv.m1_profile import FIELDS, load_profile, parse_value, run_interview, update_profile
         if args.show:

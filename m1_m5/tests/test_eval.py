@@ -1,0 +1,149 @@
+"""Evaluation harness (offline): baseline checks against fake pages, metrics, failure cases,
+blinded labels and resume."""
+import csv
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+
+from sv import eval_run as ev
+from sv.config import Settings
+
+PAGES = {"https://forum.example/t/1": "I chase every client for weeks. Late invoices kill my cash flow.",
+         "https://tool.example/pricing": "Pro plan S$15 per month"}
+
+
+def fake_fetch(url):
+    return (PAGES[url], []) if url in PAGES else None
+
+
+class BaselineClient:
+    def __init__(self):
+        self.calls = 0
+        self.chat = SimpleNamespace(completions=SimpleNamespace(create=self.create))
+
+    def create(self, **kw):
+        self.calls += 1
+        out = {"pains": [
+            {"pain": "late payment", "quote": "Late invoices kill my cash flow.", "source_url": "https://forum.example/t/1"},
+            {"pain": "invented", "quote": "Nobody said this.", "source_url": "https://forum.example/t/1"},
+            {"pain": "dead link", "quote": "x", "source_url": "https://gone.example/a"},
+            {"pain": "app review", "quote": "y", "source_url": "https://play.google.com/store/apps/details?id=a"}],
+            "competitors": [{"name": "Tool", "price": "S$15/month", "url": "https://tool.example/pricing"},
+                            {"name": "Other", "price": "$99/year", "url": "https://tool.example/pricing"}],
+            "verdict": "proceed", "confidence": "medium", "reasons": ["r"]}
+        return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=json.dumps(out)))],
+                               usage=SimpleNamespace(prompt_tokens=100, completion_tokens=50))
+
+
+def fake_report():
+    ev_rows = [{"quote": "Late invoices kill my cash flow.", "source_url": "https://forum.example/t/1",
+                "platform": "web"},
+               {"quote": "great", "source_url": "https://apps.apple.com/sg/app/id1", "platform": "appstore"}]
+    return {"traceability": {"raw_posts": 120, "pain_claims": 40, "unsupported_quotes": 3, "m4_citation_resets": 1},
+            "evidence_coverage": {"sources": {"web": {"found": 50}, "stackexchange": {"found": 0}}},
+            "idea_check": {"verdict": "weak_evidence", "matched_authors": 2},
+            "pains": [{"fit": {"canonical_pain": "clients pay late"},
+                       "score": {"n_authors": 6, "n_platforms": 1, "evidence": ev_rows},
+                       "competitors": [{"price": "S$15/month", "pricing_quote": "S$15 per month"},
+                                       {"price": "unknown (quoted price not found on page)", "pricing_quote": ""}]}],
+            "product_complaints": [{"canonical_pain": "app crashes"}]}
+
+
+def fake_system(s, idea, profile, folder):
+    (folder / "report.json").write_text(json.dumps(fake_report()), encoding="utf-8")
+    fake_system.calls += 1
+    return {"ok": True, "seconds": 660, "stages": [{"stage": "collect", "ok": True, "seconds": 300}],
+            "tokens": {"prompt": 1_000_000, "completion": 100_000},
+            "m11": {"verdict": "drop", "confidence": "medium", "agreement": 0.67, "reasons": ["few authors"],
+                    "tokens": {"prompt": 0, "completion": 0}},
+            "m7": {"recommended": "subscription"}}
+
+
+class CheckLinkTest(unittest.TestCase):
+    def test_statuses(self):
+        self.assertEqual(ev.check_link("https://forum.example/t/1", quote="late invoices KILL my cash flow.",
+                                       fetch=fake_fetch), "verified")
+        self.assertEqual(ev.check_link("https://forum.example/t/1", quote="made up", fetch=fake_fetch),
+                         "quote_not_found")
+        self.assertEqual(ev.check_link("https://gone.example/a", quote="x", fetch=fake_fetch), "unreachable")
+        self.assertEqual(ev.check_link("https://play.google.com/x", quote="x", fetch=fake_fetch), "not_checkable")
+        self.assertEqual(ev.check_link("n/a", quote="x", fetch=fake_fetch), "no_url")
+        self.assertEqual(ev.check_link("https://tool.example/pricing", price="S$15/month", fetch=fake_fetch),
+                         "verified")
+        self.assertEqual(ev.check_link("https://tool.example/pricing", price="$99", fetch=fake_fetch),
+                         "price_not_found")
+
+
+class EvalRunTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        root = Path(self.tmp.name)
+        self.ideas = root / "ideas.json"
+        self.ideas.write_text(json.dumps({"profile": {"budget_sgd": 800}, "ideas": [
+            {"id": "a", "target_customer": "t", "problem": "p", "solution": "s", "acceptable": ["proceed", "pivot"]},
+            {"id": "b", "target_customer": "t", "problem": "p", "solution": "s", "acceptable": ["drop"]}]}))
+        self.out = root / "run"
+        self.client = BaselineClient()
+        fake_system.calls = 0
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def run_eval(self, **kw):
+        def base(llm, idea, prof, fetch=None):
+            llm._client = self.client
+            return ev.run_baseline(llm, idea, prof, fetch=fetch)
+        return ev.run_eval(Settings(db_path=":memory:"), str(self.ideas), str(self.out), system_fn=fake_system,
+                           baseline_fn=base, fetch=fake_fetch, log=lambda *_: None, **kw)
+
+    def test_metrics_and_files(self):
+        res = self.run_eval()
+        a = res["rows"][0]
+        self.assertEqual(a["minutes"], 11.0)
+        self.assertEqual(a["live_quote_verified"], 1.0)          # app-store link excluded, forum quote found
+        self.assertEqual(a["live_quote_checked"], 1)
+        self.assertEqual(a["base_quote_verified"], 0.333)        # 1 of 3 checkable (play store excluded)
+        self.assertEqual(a["base_price_verified"], 0.5)
+        self.assertEqual((a["prices_shown"], a["prices_quoted_verbatim"]), (2, 1))
+        self.assertFalse(a["m11_in_acceptable"])
+        self.assertTrue(res["rows"][1]["m11_in_acceptable"])
+        self.assertTrue(a["base_in_acceptable"])
+        self.assertEqual(a["system_usd"], 0.56)                  # 1M in * 0.40 + 0.1M out * 1.60
+        for name in ("summary.csv", "summary.md", "failures.md", "labels.csv", "labels_key.json"):
+            self.assertTrue((self.out / name).exists(), name)
+        kinds = {f["kind"] for f in res["failures"]}
+        self.assertTrue({"source_coverage", "weak_evidence", "single_platform", "citation_reset", "price_unverified",
+                         "verdict_disagreement", "verdict_instability", "slow", "baseline_hallucination",
+                         "baseline_price"} <= kinds)
+        self.assertGreaterEqual(len(res["failures"]), 10)
+
+    def test_resume_skips_finished_ideas(self):
+        self.run_eval()
+        self.run_eval()
+        self.assertEqual(fake_system.calls, 2)
+        self.assertEqual(self.client.calls, 2)
+        self.run_eval(summary_only=True)
+        self.assertEqual(fake_system.calls, 2)
+
+    def test_labels_are_blinded_and_kept(self):
+        self.run_eval()
+        with open(self.out / "labels.csv", newline="", encoding="utf-8") as fh:
+            rows = list(csv.DictReader(fh))
+        self.assertEqual({r["list"] for r in rows}, {"A", "B"})
+        self.assertNotIn("system", rows[0])
+        for r in rows:
+            r["relevant"] = "1" if r["pain"] in ("clients pay late", "late payment") else "0"
+        with open(self.out / "labels.csv", "w", newline="", encoding="utf-8") as fh:
+            w = csv.DictWriter(fh, fieldnames=list(rows[0]))
+            w.writeheader()
+            w.writerows(rows)
+        self.run_eval(summary_only=True)                          # rebuilding keeps the labels
+        sc = ev.label_scores(self.out)
+        self.assertEqual(sc["S"], {"n": 2, "precision": 1.0})
+        self.assertEqual(sc["B"], {"n": 8, "precision": 0.25})
+
+
+if __name__ == "__main__":
+    unittest.main()
