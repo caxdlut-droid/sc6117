@@ -89,9 +89,8 @@ def web_search(query: str, n: int = 8) -> list[dict]:
     import os
     from . import m2_web
     try:
-        key = os.environ.get("TAVILY_API_KEY", "")
-        hits = m2_web._tavily(key, query, n) if key else m2_web._ddg(query, n)
-        return [{"href": h["url"], "title": h["title"]} for h in hits]
+        hits = m2_web.search_query(query, n, os.environ.get("TAVILY_API_KEY", ""))   # same spacing, retries
+        return [{"href": h["url"], "title": h["title"]} for h in hits]                # and cache as M2
     except Exception as e:  # noqa: BLE001
         log.warning("web search failed for %r: %s", query, e)
         return []

@@ -19,6 +19,7 @@ from __future__ import annotations
 import json
 import logging
 import re
+import threading
 import time
 from urllib.parse import urlparse
 
@@ -59,22 +60,77 @@ def _tavily(key: str, query: str, n: int) -> list[dict]:
     return [{"url": h.get("url", ""), "title": h.get("title", "")} for h in r.json().get("results", [])]
 
 
-def _ddg(query: str, n: int) -> list[dict]:
+# Free search (no key) goes through the ddgs library, which asks several engines. Encyclopedia
+# engines (wikipedia, grokipedia) never hold user complaints, so only general web engines are used.
+DDG_BACKENDS = "duckduckgo,bing,yahoo,mojeek,startpage,brave"
+SEARCH_GAP = 3.0                     # seconds between two free searches (engines throttle bursts)
+SEARCH_RETRIES = (5.0, 15.0)         # waits before the 2nd and 3rd attempt when a search fails or is empty
+CACHE_HOURS = 24
+_search_lock = threading.Lock()
+_last_search = [0.0]
+_cache: dict[tuple, tuple[float, list[dict]]] = {}
+
+
+def _ddg_once(query: str, n: int) -> list[dict]:
     try:
         from ddgs import DDGS
     except ImportError:  # pragma: no cover
         from duckduckgo_search import DDGS
-    return [{"url": h.get("href", ""), "title": h.get("title", "")} for h in DDGS().text(query, max_results=n)]
+    with _search_lock:                               # one free search at a time, spaced out
+        wait = SEARCH_GAP - (time.time() - _last_search[0])
+        if wait > 0:
+            time.sleep(wait)
+        try:
+            hits = DDGS(timeout=10).text(query, max_results=n, backend=DDG_BACKENDS)
+        finally:
+            _last_search[0] = time.time()
+    return [{"url": h.get("href", ""), "title": h.get("title", "")} for h in hits or []]
+
+
+def _ddg(query: str, n: int) -> list[dict]:
+    """Free search with spacing and two retries; raises with the last reason when all attempts fail."""
+    last: Exception | None = None
+    for i in range(len(SEARCH_RETRIES) + 1):
+        if i:
+            time.sleep(SEARCH_RETRIES[i - 1])
+        try:
+            hits = _ddg_once(query, n)
+            if hits:
+                return hits
+            last = RuntimeError("no results (the search engines may be throttling)")
+        except Exception as e:  # noqa: BLE001
+            last = e
+    raise last or RuntimeError("no results")
 
 
 def search_provider(s: Settings) -> str:
     return "tavily" if s.tavily_api_key else "duckduckgo"
 
 
+def search_query(query: str, n: int = 8, tavily_key: str = "") -> list[dict]:
+    """[{url, title}] from Tavily (key) or the free engines. The same query within 24 h is answered
+    from memory (M2 and M5 often search the same words). Tavily failing (e.g. quota used up) falls
+    back to the free engines. Raises when nothing could be searched, so the caller can say why."""
+    key = (query.strip().lower(), n, bool(tavily_key))
+    hit = _cache.get(key)
+    if hit and time.time() - hit[0] < CACHE_HOURS * 3600:
+        return hit[1]
+    hits = None
+    if tavily_key:
+        try:
+            hits = _tavily(tavily_key, query, n)
+        except Exception as e:  # noqa: BLE001
+            log.warning("Tavily search failed (%s); using the free search engines", e)
+    if hits is None:
+        hits = _ddg(query, n)
+    hits = [h for h in hits if h["url"].startswith("http")][:n]
+    _cache[key] = (time.time(), hits)
+    return hits
+
+
 def search_web(s: Settings, query: str, n: int = 8) -> list[dict]:
     """[{url, title}]. Raises on failure so the caller can explain it."""
-    hits = _tavily(s.tavily_api_key, query, n) if s.tavily_api_key else _ddg(query, n)
-    return [h for h in hits if h["url"].startswith("http")][:n]
+    return search_query(query, n, s.tavily_api_key)
 
 
 # ------------------------------------------------------------------ Stack Exchange
