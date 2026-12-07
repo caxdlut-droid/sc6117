@@ -378,6 +378,36 @@ class PipelineTest(unittest.TestCase):
         self.assertIn("## Complaints about existing products", md)
         self.assertIn("https://example.org/e", md.split("## Complaints about existing products")[1])
 
+    def test_only_pains_related_to_the_idea_are_listed(self):
+        scored = self._scored()
+        tutor = next(c for c in scored if "tutor" in c["canonical_pain"].lower())
+        expense = next(c for c in scored if "expense" in c["canonical_pain"].lower())
+        idea_check(self.emb, self.db, self.s, self.llm)            # tutoring: unrelated to the idea
+        fits = {f["cluster_id"]: f for f in run_fit(self.llm, self.emb, self.db, self.s)}
+        self.assertEqual(fits[tutor["cluster_id"]]["idea_relation"], "unrelated")
+        self.assertFalse(fits[tutor["cluster_id"]]["selected"])   # not used to fill a slot
+        self.assertTrue(fits[expense["cluster_id"]]["selected"])
+        md = Path(build_report(self.db, str(Path(self.tmp.name) / "r.md"))).read_text(encoding="utf-8")
+        self.assertIn("pains unrelated to the idea are left out", md)
+
+        # nothing in the sample relates to the idea: the strongest pains are shown, and the report says so
+        ic = self.db.get_json("meta", "key", "idea_check")
+        self.db.put_json("meta", "key", "idea_check", {**ic, "matched_cluster_ids": [], "related_cluster_ids": []})
+        fits = {f["cluster_id"]: f for f in run_fit(self.llm, self.emb, self.db, self.s)}
+        self.assertTrue(fits[tutor["cluster_id"]]["selected"] and fits[expense["cluster_id"]]["selected"])
+        md = Path(build_report(self.db, str(Path(self.tmp.name) / "r.md"))).read_text(encoding="utf-8")
+        self.assertIn("nothing in the sample relates to the idea", md)
+
+    def test_follow_up_questions_skip_complaints_about_one_app(self):
+        from sv.m2_probe import evidence_summary
+        scored = self._scored()
+        expense = next(c for c in scored if "expense" in c["canonical_pain"].lower())
+        self.client.product_words = ("expense",)
+        classify_subjects(self.llm, self.db)
+        text, ids = evidence_summary(self.db)
+        self.assertNotIn(expense["cluster_id"], ids)              # the planner cannot aim a question at it
+        self.assertIn("complaints about one existing app left out", text)
+
     def test_subject_defaults_to_problem_when_the_call_fails(self):
         self._scored()
 

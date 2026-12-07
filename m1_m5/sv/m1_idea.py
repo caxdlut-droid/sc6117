@@ -143,6 +143,7 @@ def idea_check(embedder: Embedder, db: Database, s: Settings, llm: LLM | None = 
     out = {"verdict": verdict, "idea_version": idea["version"], "query": q, "query_en": q_en, "method": method,
            "threshold": s.idea_match_min, "candidates": len(cands),
            "matched_cluster_ids": [r["cluster_id"] for r in hits],
+           "related_cluster_ids": [r["cluster_id"] for r in related],
            "matched_authors": sum(r["n_authors"] for r in hits),
            "nearest": (hits + related)[:show]}
     db.put_json("meta", "key", "idea_check", out)

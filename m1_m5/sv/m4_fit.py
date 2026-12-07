@@ -150,8 +150,9 @@ def select_shortlist(cands: list[dict], evidence_top: int, llm_top: int) -> list
     Either way clusters about the user's own problem come before complaints about one
     existing product (subject "product", see m3_score.classify_subjects)."""
     if evidence_top > 0:
-        return sorted(cands, key=lambda c: (is_product(c), c["rank"]))[:evidence_top]
-    return sorted(cands, key=lambda c: (is_product(c), -c["profile_similarity"], c["rank"]))[:llm_top]
+        return sorted(cands, key=lambda c: (not c.get("_relevant", True), is_product(c), c["rank"]))[:evidence_top]
+    return sorted(cands, key=lambda c: (not c.get("_relevant", True), is_product(c), -c["profile_similarity"],
+                                        c["rank"]))[:llm_top]
 
 
 def run_fit(llm: LLM, embedder: Embedder, db: Database, s: Settings,
@@ -162,7 +163,15 @@ def run_fit(llm: LLM, embedder: Embedder, db: Database, s: Settings,
     scores = load_scores(db)
     if only_qualified:
         scores = [x for x in scores if "low_evidence" not in x["flags"]]
-    scores = sorted(scores, key=lambda c: (is_product(c), c["rank"]))   # the user's own problems first
+    # Relation of each cluster to the founder's idea (from the idea check). When the idea was
+    # checked, clusters it judged same_problem or related come first and only they become main
+    # pains: an unrelated strong cluster (another industry, another task) never fills a slot.
+    idea = db.get_json("meta", "key", "idea_check") or {}
+    checked = "matched_cluster_ids" in idea
+    relation = {**{c: "related" for c in idea.get("related_cluster_ids", [])},
+                **{c: "same_problem" for c in idea.get("matched_cluster_ids", [])}}
+    relevant = lambda c: not checked or c["cluster_id"] in relation  # noqa: E731
+    scores = sorted(scores, key=lambda c: (not relevant(c), is_product(c), c["rank"]))   # the user's own problems first
     cands = scores[:max(s.fit_top_n, s.fit_evidence_top)]
     if not cands:
         raise SystemExit("No scored clusters to match. Run score first.")
@@ -176,9 +185,9 @@ def run_fit(llm: LLM, embedder: Embedder, db: Database, s: Settings,
         sims = cosine_sim(profile_vec, embedder.embed(pains))[0]
     for c, sim in zip(cands, sims):
         c["profile_similarity"] = round(float(sim), 4)
+        c["_relevant"] = relevant(c)
     shortlist = select_shortlist(cands, s.fit_evidence_top, s.fit_llm_top)
     # Clusters matching the founder's own idea are always assessed, even outside the top-N.
-    idea = db.get_json("meta", "key", "idea_check") or {}
     have = {c["cluster_id"] for c in shortlist}
     for c in scores:
         if c["cluster_id"] in idea.get("matched_cluster_ids", []) and c["cluster_id"] not in have:
@@ -191,6 +200,7 @@ def run_fit(llm: LLM, embedder: Embedder, db: Database, s: Settings,
                 "profile_similarity": c.get("profile_similarity"), "flags": c["flags"],
                 "matches_idea": c["cluster_id"] in idea.get("matched_cluster_ids", []),
                 "subject": c.get("subject", "problem"),
+                "idea_relation": relation.get(c["cluster_id"], "unrelated") if checked else None,
                 "missing_profile_fields": profile.get("missing", [])}
         try:
             fit = assess(llm, ptxt, c, pain_context(c, items), available_hours(profile))
@@ -207,13 +217,16 @@ def run_fit(llm: LLM, embedder: Embedder, db: Database, s: Settings,
     # A cluster that states the founder's idea with enough evidence comes first: the report is about
     # that idea, so its pain must not sink below unrelated ones (e.g. after a weak fit score).
     strong = lambda r: r.get("matches_idea", False) and "low_evidence" not in r["flags"]  # noqa: E731
-    results.sort(key=lambda r: (not strong(r), is_product(r), -r["combined"], r["cluster_id"]))
+    rel = lambda r: r.get("idea_relation") is None or r["idea_relation"] != "unrelated"  # noqa: E731
+    results.sort(key=lambda r: (not strong(r), not rel(r), is_product(r), -r["combined"], r["cluster_id"]))
     any_problem = any(not is_product(r) and r["status"] == "ok" for r in results)
+    any_related = any(rel(r) and r["status"] == "ok" for r in results)
     db.execute("DELETE FROM fit_results")
     for rank, r in enumerate(results, 1):
         r["rank"] = rank
         strong_idea_match = strong(r)
-        shown = not is_product(r) or not any_problem or r.get("matches_idea", False)
+        shown = ((not is_product(r) or not any_problem or r.get("matches_idea", False))
+                 and (rel(r) or not any_related))     # nothing related at all: show the strongest instead
         r["selected"] = ((rank <= s.fit_output and shown) or strong_idea_match) and r["status"] == "ok"
         db.put_json("fit_results", "cluster_id", r["cluster_id"], r)
     return results

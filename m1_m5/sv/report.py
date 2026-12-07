@@ -247,7 +247,14 @@ def build_report(db: Database, path: str = "outputs/report.md") -> str:
         L += [f"Weight sensitivity (each weight +/-0.1): top-5 unchanged in {same}/{len(sens['variants'])} "
               f"variants, mean Jaccard {sens['mean_jaccard']}.", ""]
 
-    for f in load_fits(db, selected_only=True):
+    sel = load_fits(db, selected_only=True)
+    if any(f.get("idea_relation") for f in sel):
+        n_rel = sum(f.get("idea_relation") in ("same_problem", "related") for f in sel)
+        L += [f"Pains below: {n_rel} judged by the idea check as the same problem or related to the idea"
+              + ("; nothing in the sample relates to the idea, so the strongest pains are shown instead."
+                 if n_rel == 0 else "; pains unrelated to the idea are left out, even when their evidence is "
+                 "stronger, so fewer than five may be listed."), ""]
+    for f in sel:
         sc = db.get_json("scores", "cluster_id", f["cluster_id"]) or {}
         idea_tag = " (matches your idea)" if f.get("matches_idea") else ""
         pb = sc.get("payment_breakdown") or {}

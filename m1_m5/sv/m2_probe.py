@@ -49,9 +49,17 @@ def evidence_summary(db: Database, top: int = 6) -> tuple[str, set[str]]:
     if cov.get("sources"):
         L.append("SOURCES SEARCHED: " + ", ".join(f"{k} {v.get('found', 0)} posts" for k, v in cov["sources"].items()))
         L.append("")
-    L.append(f"TOP PAINS (of {len(members)} clusters)")
+    # Complaints about one existing app (subject "product") are competitor gaps, not the idea's
+    # problem: they are left out, so no follow-up question is spent on an app's bugs or paywall.
+    from .m3_score import is_product
+    scores = load_scores(db)
+    pains = [sc for sc in scores if not is_product(sc)] or scores
+    left_out = len(scores) - len(pains) if pains is not scores else 0
+    L.append(f"TOP PAINS (of {len(members)} clusters"
+             + (f"; {left_out} complaints about one existing app left out: they are competitor gaps)" if left_out
+                else ")"))
     ids = set()
-    for sc in load_scores(db)[:top]:
+    for sc in pains[:top]:
         cid = sc["cluster_id"]
         ids.add(cid)
         users = Counter((items[i]["extraction"].get("target_user") or "unknown").strip().lower()
