@@ -102,7 +102,8 @@ def build_parser() -> argparse.ArgumentParser:
 def main() -> None:
     args = build_parser().parse_args()
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
-    logging.getLogger("httpx").setLevel(logging.WARNING)
+    for noisy in ("httpx", "httpx2", "openai", "primp", "huggingface_hub"):   # one line per HTTP call is noise
+        logging.getLogger(noisy).setLevel(logging.WARNING)
     s = Settings.from_env()
     db = Database(s.db_path)
     llm, emb = LLM(s, db), Embedder(s, db)

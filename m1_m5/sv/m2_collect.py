@@ -15,6 +15,7 @@ from __future__ import annotations
 import csv
 import json
 import logging
+import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -138,6 +139,10 @@ def collect_play(s: Settings, app_ids: list[str], per_score: int = 100,
 
 
 # ---------------------------------------------------------------- Apple App Store
+APPLE_HEADERS = {"User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 "
+                               "(KHTML, like Gecko) Version/17.0 Safari/605.1.15", "Accept": "application/json"}
+
+
 def collect_apple(s: Settings, app_ids: list[str], country: str = "sg", pages: int = 3,
                   max_rating: int = 3) -> list[RawPost]:
     """Public RSS feed, newest first, up to 10 pages of 50 reviews per app."""
@@ -146,12 +151,21 @@ def collect_apple(s: Settings, app_ids: list[str], country: str = "sg", pages: i
         for page in range(1, pages + 1):
             url = (f"https://itunes.apple.com/{country}/rss/customerreviews/page={page}/"
                    f"id={app_id}/sortby=mostrecent/json")
-            try:
-                r = requests.get(url, timeout=HTTP_TIMEOUT)
-                r.raise_for_status()
-                entries = r.json().get("feed", {}).get("entry", [])
-            except Exception as e:
-                _fail("appstore", f"{app_id} page {page}", e)
+            entries, err = None, None
+            for attempt in range(2):          # Apple's feed sometimes answers empty or 403 once: retry
+                try:
+                    r = requests.get(url, timeout=HTTP_TIMEOUT, headers=APPLE_HEADERS)
+                    r.raise_for_status()
+                    entries = r.json().get("feed", {}).get("entry", [])
+                    if entries or page > 1:
+                        break
+                    err = "the feed answered with no reviews"
+                except Exception as e:  # noqa: BLE001
+                    err = e
+                time.sleep(2)
+            if not entries:
+                if page == 1 and err:
+                    _fail("appstore", f"{app_id} page {page}", err)
                 break
             if isinstance(entries, dict):
                 entries = [entries]
