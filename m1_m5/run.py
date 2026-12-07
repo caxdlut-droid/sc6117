@@ -102,6 +102,7 @@ def build_parser() -> argparse.ArgumentParser:
     ev.add_argument("--only", nargs="*", help="idea ids to run")
     ev.add_argument("--no-baseline", action="store_true")
     ev.add_argument("--summary-only", action="store_true", help="rebuild summary/failures/labels from saved runs")
+    ev.add_argument("--recheck", action="store_true", help="check all quote / price links again (no model calls)")
     return ap
 
 
@@ -122,7 +123,7 @@ def main() -> None:
         from pathlib import Path
         from sv.eval_run import label_scores, run_eval
         res = run_eval(s, args.ideas, args.out, only=args.only, baseline=not args.no_baseline,
-                       summary_only=args.summary_only)
+                       summary_only=args.summary_only, recheck=args.recheck)
         print(Path(args.out, "summary.md").read_text(encoding="utf-8") if res["rows"] else "no finished ideas yet")
         print(f"{len(res['failures'])} failure candidates -> {args.out}/failures.md")
         labels = label_scores(Path(args.out))

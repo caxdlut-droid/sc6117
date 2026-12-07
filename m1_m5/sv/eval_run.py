@@ -71,22 +71,65 @@ def baseline_user(idea: dict, profile: dict) -> str:
             f"Solution: {idea['solution']}\nFounder profile: {json.dumps(profile, ensure_ascii=False)}")
 
 
-def _fetch(url: str):
-    from .m5_competitors import fetch_page
-    return fetch_page(url, delay=0.3)
+def _fetch(url: str) -> tuple[str, str]:
+    """(status, full visible text). status: ok | robots_blocked | not_found | unreachable.
+    The whole page is read (no length cut), Discourse topics through their JSON (what M2 read),
+    and a refused or failed request is tried once more after a pause (Stack Exchange throttles)."""
+    import requests
+    from bs4 import BeautifulSoup
+    from .m2_web import UA, _discourse_json_url
+    from .m5_competitors import robots_allowed
+    if not robots_allowed(url):
+        return "robots_blocked", ""
+    target = _discourse_json_url(url) or url
+    r = None
+    for attempt in range(2):
+        time.sleep(0.5 + 3 * attempt)
+        try:
+            r = requests.get(target, headers={"User-Agent": UA}, timeout=20)
+        except requests.RequestException:
+            r = None
+            continue
+        if r.status_code not in (429, 500, 502, 503, 504):
+            break
+    if r is None:
+        return "unreachable", ""
+    if r.status_code in (404, 410):
+        return "not_found", ""
+    if r.status_code != 200:
+        return "unreachable", ""
+    if target != url:
+        try:
+            posts = (r.json().get("post_stream") or {}).get("posts", [])
+            html = r.json().get("title", "") + " " + " ".join(p.get("cooked", "") for p in posts)
+        except ValueError:
+            return "unreachable", ""
+    elif "html" in r.headers.get("content-type", ""):
+        html = r.text
+    else:
+        return "unreachable", ""
+    soup = BeautifulSoup(html, "html.parser")
+    for tag in soup(["script", "style", "noscript", "svg"]):
+        tag.decompose()
+    return "ok", soup.get_text(" ", strip=True)
+
+
+CHECKS = ("verified", "quote_not_found", "price_not_found", "robots_blocked", "not_found", "unreachable",
+          "not_checkable", "no_url")
 
 
 def check_link(url: str, quote: str = "", price: str = "", fetch=None) -> str:
-    """verified | quote_not_found | price_not_found | unreachable | not_checkable | no_url."""
+    """verified | quote_not_found | price_not_found | robots_blocked | not_found (404/410) |
+    unreachable | not_checkable (app-store review pages, rendered by script) | no_url.
+    fetch(url) -> (status, text); status "ok" means the text is the page."""
     fetch = fetch or _fetch
     if not url.startswith("http"):
         return "no_url"
     if any(d in url for d in PLATFORM_DYNAMIC):
         return "not_checkable"
-    page = fetch(url)
-    if not page:
-        return "unreachable"
-    text = page[0]
+    status, text = fetch(url)
+    if status != "ok":
+        return status
     if quote:
         return "verified" if quote_ok(text, quote) else "quote_not_found"
     if price:
@@ -97,15 +140,20 @@ def check_link(url: str, quote: str = "", price: str = "", fetch=None) -> str:
     return "verified"
 
 
+def recheck_baseline(b: dict, fetch=None) -> dict:
+    for p in b.get("pains", []):
+        p["check"] = check_link(p["source_url"], quote=p["quote"], fetch=fetch)
+    for c in b.get("competitors", []):
+        c["check"] = check_link(c["url"], price=c["price"], fetch=fetch)
+    return b
+
+
 def run_baseline(llm, idea: dict, profile: dict, fetch=None) -> dict:
     t0 = time.time()
     before = _tokens(llm.db)
     out = llm.json(BaselineOut, BASELINE_SYSTEM, baseline_user(idea, profile), purpose="eval_baseline").model_dump()
     seconds = time.time() - t0
-    for p in out["pains"]:
-        p["check"] = check_link(p["source_url"], quote=p["quote"], fetch=fetch)
-    for c in out["competitors"]:
-        c["check"] = check_link(c["url"], price=c["price"], fetch=fetch)
+    recheck_baseline(out, fetch)
     after = _tokens(llm.db)
     out["seconds"] = round(seconds, 1)
     out["tokens"] = {"prompt": after[0] - before[0], "completion": after[1] - before[1]}
@@ -202,6 +250,30 @@ def _share(checks: list[str]) -> tuple[float | None, int]:
     return (round(sum(c == "verified" for c in den) / len(den), 3) if den else None), len(den)
 
 
+def _counts(checks: list[str]) -> str:
+    """'verified:5 robots_blocked:1' (CSV-friendly; parsed back by _parse_counts)."""
+    return " ".join(f"{k}:{checks.count(k)}" for k in CHECKS if k in checks)
+
+
+def _parse_counts(s: str) -> dict[str, int]:
+    return {k: int(v) for k, v in (x.split(":") for x in (s or "").split())}
+
+
+def pooled(rows: list[dict], col: str) -> dict:
+    """Status counts over all ideas, the verified share among checkable links (app-store review
+    pages excluded) and among pages that could actually be read (robots / 404 / errors excluded)."""
+    tot: dict[str, int] = {}
+    for r in rows:
+        for k, v in _parse_counts(r.get(col, "")).items():
+            tot[k] = tot.get(k, 0) + v
+    ver = tot.get("verified", 0)
+    checkable = sum(v for k, v in tot.items() if k not in ("not_checkable", "no_url"))
+    read = ver + tot.get("quote_not_found", 0) + tot.get("price_not_found", 0)
+    return {"counts": tot, "verified": ver, "checkable": checkable, "read": read,
+            "share_checkable": round(ver / checkable, 3) if checkable else None,
+            "share_read": round(ver / read, 3) if read else None}
+
+
 def metrics(idea: dict, sysr: dict, rep: dict, base: dict, live: list[dict]) -> dict:
     tr = rep.get("traceability") or {}
     cov = rep.get("evidence_coverage") or {}
@@ -231,6 +303,7 @@ def metrics(idea: dict, sysr: dict, rep: dict, base: dict, live: list[dict]) -> 
         "competitors": len(comps), "prices_quoted_verbatim": sum(bool(c.get("pricing_quote")) for c in priced),
         "prices_shown": len(priced),
         "live_quote_verified": q_share, "live_quote_checked": q_n,
+        "live_quote_status": _counts([r["check"] for r in live]),
         "m11_verdict": m11.get("verdict"), "m11_confidence": m11.get("confidence"),
         "m11_agreement": _agree(m11.get("agreement")), "acceptable": "/".join(idea.get("acceptable", [])),
         "m11_in_acceptable": (m11.get("verdict") in idea.get("acceptable", [])) if m11.get("verdict") else None,
@@ -240,6 +313,8 @@ def metrics(idea: dict, sysr: dict, rep: dict, base: dict, live: list[dict]) -> 
         "base_in_acceptable": base.get("verdict") in idea.get("acceptable", []) if base else None,
         "base_quote_verified": bq_share, "base_quote_checked": bq_n,
         "base_price_verified": bp_share, "base_price_checked": bp_n,
+        "base_quote_status": _counts([p["check"] for p in base.get("pains", [])]),
+        "base_price_status": _counts([c["check"] for c in base.get("competitors", [])]),
         "base_seconds": base.get("seconds"),
         "base_usd": usd(base.get("tokens") or {}),
     }
@@ -317,11 +392,11 @@ def failure_cases(idea: dict, sysr: dict, rep: dict, base: dict, live: list[dict
     if base:
         if m.get("base_quote_verified") is not None and m["base_quote_verified"] < 1:
             add("baseline_hallucination", "baseline quotes not found at their URL",
-                f"{m['base_quote_verified']:.0%} verified of {m['base_quote_checked']}",
+                f"{m['base_quote_verified']:.0%} verified of {m['base_quote_checked']} ({m.get('base_quote_status')})",
                 "the plain model invents or paraphrases quotes and links", "(motivates the system's quote rule)")
         if m.get("base_price_verified") is not None and m["base_price_verified"] < 1:
             add("baseline_price", "baseline prices not found on the competitor page",
-                f"{m['base_price_verified']:.0%} verified of {m['base_price_checked']}",
+                f"{m['base_price_verified']:.0%} verified of {m['base_price_checked']} ({m.get('base_price_status')})",
                 "prices from training data, outdated", "(motivates M5 verbatim price quotes)")
     return out
 
@@ -334,7 +409,7 @@ def load_set(path: str) -> tuple[dict, list[dict]]:
 
 def run_eval(s: Settings, ideas_path: str = "eval/ideas.json", out_dir: str = "outputs/eval/latest",
              only: list[str] | None = None, baseline: bool = True, summary_only: bool = False,
-             system_fn=run_system, baseline_fn=run_baseline, fetch=None, log=print) -> dict:
+             recheck: bool = False, system_fn=run_system, baseline_fn=run_baseline, fetch=None, log=print) -> dict:
     from .db import Database
     from .llm import LLM
     profile, ideas = load_set(ideas_path)
@@ -346,15 +421,21 @@ def run_eval(s: Settings, ideas_path: str = "eval/ideas.json", out_dir: str = "o
         folder = root / idea["id"]
         folder.mkdir(exist_ok=True)
         prof = {**profile, **idea.get("profile", {})}
-        if summary_only:
+        if recheck:                                   # link checks again, no model call
+            log(f"[{n}/{len(ideas)}] {idea['id']}: re-checking links ...")
+            (folder / "live_quotes.json").unlink(missing_ok=True)
+            if (folder / "baseline.json").exists():
+                b = recheck_baseline(json.loads((folder / "baseline.json").read_text("utf-8")), fetch)
+                (folder / "baseline.json").write_text(json.dumps(b, ensure_ascii=False, indent=1), "utf-8")
+        if summary_only and not recheck:
             continue
-        if not (folder / "system.json").exists():
+        if not (folder / "system.json").exists() and not recheck:
             log(f"[{n}/{len(ideas)}] {idea['id']}: system ...")
             sysr = system_fn(s, idea, prof, folder)
             (folder / "system.json").write_text(json.dumps(sysr, ensure_ascii=False, indent=1, default=str), "utf-8")
             log(f"    {'ok' if sysr['ok'] else 'FAILED'} in {sysr['seconds'] / 60:.1f} min, "
                 f"M11 {(sysr.get('m11') or {}).get('verdict')}")
-        if baseline and not (folder / "baseline.json").exists():
+        if baseline and not recheck and not (folder / "baseline.json").exists():
             log(f"[{n}/{len(ideas)}] {idea['id']}: baseline ...")
             bst = replace(s, db_path=str(folder / "baseline.db"))
             b = baseline_fn(LLM(bst, Database(bst.db_path)), idea, prof, fetch=fetch)
@@ -466,9 +547,6 @@ def summary_md(rows: list[dict]) -> str:
         "ideas": len(rows), "completed": _rate([r["ok"] for r in rows]),
         "mean minutes": _mean([r["minutes"] for r in rows]),
         "idea check supported": f"{sum(r['idea_check'] == 'supported' for r in rows)}/{len(rows)}",
-        "system quotes verified live (mean)": _mean([r["live_quote_verified"] for r in rows]),
-        "baseline quotes verified (mean)": _mean([r["base_quote_verified"] for r in rows]),
-        "baseline prices verified (mean)": _mean([r["base_price_verified"] for r in rows]),
         "M11 verdict acceptable": _rate([r["m11_in_acceptable"] for r in rows]),
         "baseline verdict acceptable": _rate([r["base_in_acceptable"] for r in rows]),
         "unsupported quotes dropped by the system (total)": sum(r["unsupported_quotes_dropped"] or 0 for r in rows),
@@ -476,6 +554,26 @@ def summary_md(rows: list[dict]) -> str:
         "mean cost per idea, baseline (USD)": _mean([r["base_usd"] for r in rows]),
     }
     lines += ["", "## Aggregate", ""] + [f"- {k}: {v}" for k, v in agg.items()]
+    lines += ["", "## Link checks, pooled over all ideas", "",
+              "checkable = all links except app-store review pages (script-rendered); "
+              "read = pages that could be fetched and read (robots.txt blocks, 404s and errors excluded).", "",
+              "| what | verified / checkable | verified / read | status counts |", "|---|---|---|---|"]
+    for col, name in (("live_quote_status", "system quotes"), ("base_quote_status", "baseline quotes"),
+                      ("base_price_status", "baseline prices")):
+        pl = pooled(rows, col)
+        if pl["counts"]:
+            fmt = lambda a, b: f"{a}/{b} ({a / b:.0%})" if b else "-"  # noqa: E731
+            lines.append(f"| {name} | {fmt(pl['verified'], pl['checkable'])} | {fmt(pl['verified'], pl['read'])} | "
+                         + ", ".join(f"{k} {v}" for k, v in pl["counts"].items()) + " |")
+    verdicts = {}
+    for r in rows:
+        for who in ("m11_verdict", "base_verdict"):
+            if r.get(who):
+                verdicts.setdefault(who, {}).setdefault(r[who], 0)
+                verdicts[who][r[who]] += 1
+    lines += ["", "## Verdict distribution", ""] + [
+        f"- {'M11' if k == 'm11_verdict' else 'baseline'}: " + ", ".join(f"{v} {n}" for v, n in sorted(d.items()))
+        for k, d in verdicts.items()]
     return "\n".join(lines) + "\n"
 
 

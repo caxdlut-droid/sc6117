@@ -263,7 +263,12 @@ About 10 min per idea; an interrupted run resumes (finished ideas are skipped).
 uv run python run.py eval                                   # all ideas -> outputs/eval/latest/
 uv run python run.py eval --only flaky_ci clinic_noshow     # a subset
 uv run python run.py eval --summary-only                    # rebuild tables, e.g. after labelling
+uv run python run.py eval --recheck                         # check all quote / price links again (no model calls)
 ```
+Link check statuses: `verified`, `quote_not_found` / `price_not_found` (page read, text not on it),
+`robots_blocked` (robots.txt forbids it, or robots.txt could not be read), `not_found` (404/410),
+`unreachable` (other errors), `not_checkable` (app-store review pages, rendered by script).
+`summary.md` pools them over all ideas: verified / checkable and verified / pages actually read.
 Output: `summary.md` / `summary.csv` (one row per idea, system vs baseline), `failures.md` (failure
 candidates read off the numbers, to check and write up), `labels.csv` (pains of both systems,
 blinded as A/B; fill `relevant` with 1/0, then `--summary-only` prints precision per system; the key
