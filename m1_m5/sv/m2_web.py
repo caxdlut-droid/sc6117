@@ -62,7 +62,7 @@ def _tavily(key: str, query: str, n: int) -> list[dict]:
 
 # Free search (no key) goes through the ddgs library, which asks several engines. Encyclopedia
 # engines (wikipedia, grokipedia) never hold user complaints, so only general web engines are used.
-DDG_BACKENDS = "duckduckgo,bing,yahoo,mojeek,startpage,brave"
+DDG_BACKENDS = "duckduckgo,yahoo,mojeek,startpage,brave"   # ddgs 9.16 dropped bing (warned on every search)
 SEARCH_GAP = 3.0                     # seconds between two free searches (engines throttle bursts)
 SEARCH_RETRIES = (5.0, 15.0)         # waits before the 2nd and 3rd attempt when a search fails or is empty
 CACHE_HOURS = 24
@@ -107,6 +107,15 @@ def search_provider(s: Settings) -> str:
     return "tavily" if s.tavily_api_key else "duckduckgo"
 
 
+_AD = re.compile(r"(^https?://(www\.)?(bing\.com/aclick|duckduckgo\.com/y\.js|r\.search\.yahoo\.com/cbclk)"
+                 r"|googleadservices\.com|doubleclick\.net|[?&](msclkid|gclid)=)", re.I)
+
+
+def is_ad_link(url: str) -> bool:
+    """Sponsored results (ad redirect links) are not pages about the problem: never read them."""
+    return bool(_AD.search(url))
+
+
 def search_query(query: str, n: int = 8, tavily_key: str = "") -> list[dict]:
     """[{url, title}] from Tavily (key) or the free engines. The same query within 24 h is answered
     from memory (M2 and M5 often search the same words). Tavily failing (e.g. quota used up) falls
@@ -123,7 +132,7 @@ def search_query(query: str, n: int = 8, tavily_key: str = "") -> list[dict]:
             log.warning("Tavily search failed (%s); using the free search engines", e)
     if hits is None:
         hits = _ddg(query, n)
-    hits = [h for h in hits if h["url"].startswith("http")][:n]
+    hits = [h for h in hits if h["url"].startswith("http") and not is_ad_link(h["url"])][:n]
     _cache[key] = (time.time(), hits)
     return hits
 

@@ -77,3 +77,13 @@ class SearchTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class AdLinkTest(unittest.TestCase):
+    def test_sponsored_redirects_are_dropped(self):
+        from sv.m2_web import DDG_BACKENDS, is_ad_link
+        self.assertNotIn("bing", DDG_BACKENDS.split(","))
+        self.assertTrue(is_ad_link("https://www.bing.com/aclick?ld=e8pc&u=aHR0cHM"))
+        self.assertTrue(is_ad_link("https://example.com/landing?utm_source=bing&msclkid=d10"))
+        self.assertTrue(is_ad_link("https://www.googleadservices.com/pagead/aclk?sa=L"))
+        self.assertFalse(is_ad_link("https://www.experian.com/blogs/ask-experian/how-to-split-bills"))
