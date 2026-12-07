@@ -586,8 +586,9 @@ $('historyBtn').onclick = () => {
 $('histClose').onclick = () => { $('history').classList.add('hidden'); $('historyBtn').setAttribute('aria-expanded', 'false'); };
 let ADVICE = null;    // latest M11 advice for this report (M11 package ../m11, same server)
 $('adviceBtn').onclick = async () => {
-  busy($('adviceBtn'), true); $('advice').textContent = 'Asking M11…';
-  try { ADVICE = await M11Advice.request(REPORT.report, {reportId: REPORT.id}); M11Advice.render($('advice'), ADVICE); pivotBox(); }
+  busy($('adviceBtn'), true); $('advice').textContent = 'Asking M11… (three votes, up to a minute)';
+  reveal($('advice'));
+  try { ADVICE = await M11Advice.request(REPORT.report, {reportId: REPORT.id}); M11Advice.render($('advice'), ADVICE); pivotBox(); reveal($('advice')); }
   catch (e) { ADVICE = null; $('advice').textContent = 'Advice unavailable (' + e.message + '). Save, change and confirm still work.'; }
   busy($('adviceBtn'), false);
 };
@@ -597,7 +598,10 @@ function m67Show(title, html) {
   let box = $(id);
   if (!box) { box = document.createElement('div'); box.id = id; box.className = 'pain'; $('m67').append(box); }
   box.innerHTML = `<h3>${esc(title)}</h3>` + html;
+  reveal(box);
 }
+// Results of M11 / M7 / M6 appear under the long report: bring them into view so a click visibly does something.
+function reveal(el) { try { el.scrollIntoView({behavior: 'smooth', block: 'start'}); } catch (e) { /* old browser */ } }
 $('m7Btn').onclick = async () => {
   if (!REPORT) return;
   busy($('m7Btn'), true); m67Show('Business model (M7)', '<p class="muted">Comparing the models against the competitor prices…</p>');

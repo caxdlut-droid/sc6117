@@ -361,15 +361,15 @@ class PipelineTest(unittest.TestCase):
 
         idea_check(self.emb, self.db, self.s, self.llm)  # the product cluster states the idea's problem
         fits = run_fit(self.llm, self.emb, self.db, self.s)
-        self.assertEqual(fits[0]["subject"], "problem")  # the user's own problem comes first
-        f = next(x for x in fits if x["cluster_id"] == top["cluster_id"])
-        self.assertGreater(f["rank"], 1)
-        self.assertTrue(f["selected"])                   # still shown: it matches the founder's idea
+        # it states the founder's idea with enough evidence: first, whatever its subject or fit
+        self.assertEqual((fits[0]["cluster_id"], fits[0]["selected"]), (top["cluster_id"], True))
 
         self.db.execute("DELETE FROM meta WHERE key='idea_check'")
         fits = run_fit(self.llm, self.emb, self.db, self.s)
+        self.assertEqual(fits[0]["subject"], "problem")  # otherwise the user's own problem comes first
         f = next(x for x in fits if x["cluster_id"] == top["cluster_id"])
-        self.assertFalse(f["selected"])                  # otherwise only listed apart
+        self.assertGreater(f["rank"], 1)
+        self.assertFalse(f["selected"])                  # and the product complaint is only listed apart
         rj = report_json(self.db)
         self.assertNotIn(top["cluster_id"], [p["fit"]["cluster_id"] for p in rj["pains"]])
         self.assertEqual([c["cluster_id"] for c in rj["product_complaints"]], [top["cluster_id"]])

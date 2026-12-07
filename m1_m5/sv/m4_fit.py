@@ -87,14 +87,13 @@ def profile_block(profile_txt: str, avail: float | None) -> str:
             f"(hours_per_week * {BUILD_WEEKS} weeks)")
 
 
-def assess(llm: LLM, profile_txt: str, cluster: dict, context: str = "",
-           avail: float | None = None) -> dict:
-    block = profile_block(profile_txt, avail)
-    user = (f"FOUNDER PROFILE (structured):\n{block}\n\n"
-            f"VALIDATED PAIN-POINT CLUSTER:\n{cluster['canonical_pain']}\n"
-            f"Evidence: {cluster['n_authors']} independent authors on {cluster['n_platforms']} platform(s).\n"
-            f"{context}")
-    a: FitAssessment = llm.json(FitAssessment, M4_SYSTEM, user, purpose="m4_fit")
+CITE_RETRY = ("\n\nNOTE: in your previous answer some cited_from_profile values were not found in the "
+              "FOUNDER PROFILE. Copy each one character for character from the profile lines above "
+              "(for example 'Budget (SGD): 1000.0'); never paraphrase or summarise them.")
+
+
+def _checked(a: FitAssessment, block: str) -> tuple[dict, list[str]]:
+    """Scores per dimension; a score above 0 whose citation is not in the profile becomes 0."""
     dims, notes = {}, []
     for d in DIMS:
         part = getattr(a, d)
@@ -104,6 +103,28 @@ def assess(llm: LLM, profile_txt: str, cluster: dict, context: str = "",
             score = 0
         dims[d] = {"score": score, "cited_from_profile": part.cited_from_profile,
                    "reasoning": part.reasoning}
+    return dims, notes
+
+
+def assess(llm: LLM, profile_txt: str, cluster: dict, context: str = "",
+           avail: float | None = None) -> dict:
+    block = profile_block(profile_txt, avail)
+    user = (f"FOUNDER PROFILE (structured):\n{block}\n\n"
+            f"VALIDATED PAIN-POINT CLUSTER:\n{cluster['canonical_pain']}\n"
+            f"Evidence: {cluster['n_authors']} independent authors on {cluster['n_platforms']} platform(s).\n"
+            f"{context}")
+    a: FitAssessment = llm.json(FitAssessment, M4_SYSTEM, user, purpose="m4_fit")
+    dims, notes = _checked(a, block)
+    if notes:
+        # Models sometimes paraphrase the profile ("Founder has 3 years of Python") instead of copying
+        # it; one retry with the rule restated usually fixes that. The answer with fewer resets is kept.
+        try:
+            b: FitAssessment = llm.json(FitAssessment, M4_SYSTEM, user + CITE_RETRY, purpose="m4_fit_retry")
+            dims_b, notes_b = _checked(b, block)
+            if len(notes_b) < len(notes):
+                a, dims, notes = b, dims_b, notes_b
+        except Exception:  # noqa: BLE001 - keep the first answer
+            pass
     over = avail is not None and a.estimated_build_hours > avail
     if over and dims["time"]["score"] > TIME_CAP_WHEN_OVER:
         notes.append(f"time: {dims['time']['score']} -> {TIME_CAP_WHEN_OVER} "
@@ -182,12 +203,15 @@ def run_fit(llm: LLM, embedder: Embedder, db: Database, s: Settings,
                         "combined": round(c["evidence_score"] * exact, 2)})
     # The user's own problems first; a complaint about one existing product is shown as a main pain
     # only when it states the founder's idea or when no problem cluster could be assessed.
-    results.sort(key=lambda r: (is_product(r), -r["combined"], r["cluster_id"]))
+    # A cluster that states the founder's idea with enough evidence comes first: the report is about
+    # that idea, so its pain must not sink below unrelated ones (e.g. after a weak fit score).
+    strong = lambda r: r.get("matches_idea", False) and "low_evidence" not in r["flags"]  # noqa: E731
+    results.sort(key=lambda r: (not strong(r), is_product(r), -r["combined"], r["cluster_id"]))
     any_problem = any(not is_product(r) and r["status"] == "ok" for r in results)
     db.execute("DELETE FROM fit_results")
     for rank, r in enumerate(results, 1):
         r["rank"] = rank
-        strong_idea_match = r.get("matches_idea", False) and "low_evidence" not in r["flags"]
+        strong_idea_match = strong(r)
         shown = not is_product(r) or not any_problem or r.get("matches_idea", False)
         r["selected"] = ((rank <= s.fit_output and shown) or strong_idea_match) and r["status"] == "ok"
         db.put_json("fit_results", "cluster_id", r["cluster_id"], r)
