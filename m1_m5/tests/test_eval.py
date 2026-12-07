@@ -56,7 +56,7 @@ def fake_system(s, idea, profile, folder):
     fake_system.calls += 1
     return {"ok": True, "seconds": 660, "stages": [{"stage": "collect", "ok": True, "seconds": 300}],
             "tokens": {"prompt": 1_000_000, "completion": 100_000},
-            "m11": {"verdict": "drop", "confidence": "medium", "agreement": 0.67, "reasons": ["few authors"],
+            "m11": {"verdict": "drop", "confidence": "medium", "agreement": 0.67, "reasons": [{"claim": "few authors", "evidence_ids": ["E1"]}],
                     "tokens": {"prompt": 0, "completion": 0}},
             "m7": {"recommended": "subscription"}}
 

@@ -246,6 +246,11 @@ def metrics(idea: dict, sysr: dict, rep: dict, base: dict, live: list[dict]) -> 
 
 
 # ----------------------------------------------------------------------------- failures
+def _text(r) -> str:
+    """M11 reasons are {claim, evidence_ids}; older or other outputs may be plain strings."""
+    return r.get("claim", "") if isinstance(r, dict) else str(r)
+
+
 def failure_cases(idea: dict, sysr: dict, rep: dict, base: dict, live: list[dict], m: dict) -> list[dict]:
     """Failure candidates read off the numbers. Each one names the symptom and the evidence;
     cause and fix are the usual explanation for that symptom and must be checked by a person."""
@@ -291,7 +296,7 @@ def failure_cases(idea: dict, sysr: dict, rep: dict, base: dict, live: list[dict
             "page changed, login wall or robots.txt since collection", "keep and show the stored snapshot (stored)")
     if m.get("m11_in_acceptable") is False:
         add("verdict_disagreement", f"M11 said {m['m11_verdict']}, team expected {m['acceptable']}",
-            "; ".join((sysr.get("m11") or {}).get("reasons", [])[:2]),
+            "; ".join(_text(r) for r in (sysr.get("m11") or {}).get("reasons", [])[:2]),
             "evidence the team did not weigh, or M11 over-weighting a gap", "inspect reasons; adjust gates")
     if (sysr.get("m11") or {}).get("agreement") is not None and (sysr["m11"]["agreement"] or 1) < 1:
         add("verdict_instability", f"M11 runs disagreed (agreement {sysr['m11']['agreement']})", "",
