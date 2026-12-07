@@ -56,7 +56,8 @@ def fake_system(s, idea, profile, folder):
     fake_system.calls += 1
     return {"ok": True, "seconds": 660, "stages": [{"stage": "collect", "ok": True, "seconds": 300}],
             "tokens": {"prompt": 1_000_000, "completion": 100_000},
-            "m11": {"verdict": "drop", "confidence": "medium", "agreement": 0.67, "reasons": [{"claim": "few authors", "evidence_ids": ["E1"]}],
+            "m11": {"verdict": "drop", "confidence": "medium", "agreement": {"runs": 3, "majority": 2, "votes": {"drop": 2, "pivot": 1},
+                                                              "has_majority": True}, "reasons": [{"claim": "few authors", "evidence_ids": ["E1"]}],
                     "tokens": {"prompt": 0, "completion": 0}},
             "m7": {"recommended": "subscription"}}
 
@@ -108,6 +109,7 @@ class EvalRunTest(unittest.TestCase):
         self.assertEqual(a["base_price_verified"], 0.5)
         self.assertEqual((a["prices_shown"], a["prices_quoted_verbatim"]), (2, 1))
         self.assertFalse(a["m11_in_acceptable"])
+        self.assertEqual(a["m11_agreement"], 0.67)
         self.assertTrue(res["rows"][1]["m11_in_acceptable"])
         self.assertTrue(a["base_in_acceptable"])
         self.assertEqual(a["system_usd"], 0.56)                  # 1M in * 0.40 + 0.1M out * 1.60

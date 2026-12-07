@@ -232,7 +232,7 @@ def metrics(idea: dict, sysr: dict, rep: dict, base: dict, live: list[dict]) -> 
         "prices_shown": len(priced),
         "live_quote_verified": q_share, "live_quote_checked": q_n,
         "m11_verdict": m11.get("verdict"), "m11_confidence": m11.get("confidence"),
-        "m11_agreement": m11.get("agreement"), "acceptable": "/".join(idea.get("acceptable", [])),
+        "m11_agreement": _agree(m11.get("agreement")), "acceptable": "/".join(idea.get("acceptable", [])),
         "m11_in_acceptable": (m11.get("verdict") in idea.get("acceptable", [])) if m11.get("verdict") else None,
         "m7_recommended": (sysr.get("m7") or {}).get("recommended"),
         "system_tokens": sys_tok["prompt"] + sys_tok["completion"], "system_usd": usd(sys_tok),
@@ -246,6 +246,13 @@ def metrics(idea: dict, sysr: dict, rep: dict, base: dict, live: list[dict]) -> 
 
 
 # ----------------------------------------------------------------------------- failures
+def _agree(a) -> float | None:
+    """M11 agreement is {runs, majority, votes, has_majority}; share of runs behind the verdict."""
+    if isinstance(a, dict):
+        return round(a["majority"] / a["runs"], 2) if a.get("runs") else None
+    return a if isinstance(a, (int, float)) else None
+
+
 def _text(r) -> str:
     """M11 reasons are {claim, evidence_ids}; older or other outputs may be plain strings."""
     return r.get("claim", "") if isinstance(r, dict) else str(r)
@@ -298,8 +305,11 @@ def failure_cases(idea: dict, sysr: dict, rep: dict, base: dict, live: list[dict
         add("verdict_disagreement", f"M11 said {m['m11_verdict']}, team expected {m['acceptable']}",
             "; ".join(_text(r) for r in (sysr.get("m11") or {}).get("reasons", [])[:2]),
             "evidence the team did not weigh, or M11 over-weighting a gap", "inspect reasons; adjust gates")
-    if (sysr.get("m11") or {}).get("agreement") is not None and (sysr["m11"]["agreement"] or 1) < 1:
-        add("verdict_instability", f"M11 runs disagreed (agreement {sysr['m11']['agreement']})", "",
+    agree = _agree((sysr.get("m11") or {}).get("agreement"))
+    if agree is not None and agree < 1:
+        votes = ((sysr.get("m11") or {}).get("agreement") or {}).get("votes") if isinstance(
+            (sysr.get("m11") or {}).get("agreement"), dict) else None
+        add("verdict_instability", f"M11 runs disagreed (agreement {agree:.0%})", f"votes: {votes}" if votes else "",
             "borderline evidence", "report low confidence (already done); more runs")
     if m.get("minutes", 0) > 10:
         add("slow", f"validation took {m['minutes']} min", "", "free search pacing and many LLM calls",
