@@ -36,11 +36,14 @@ class Ping(BaseModel):
 
 
 def _run(name: str, fn) -> dict:
-    t = time.time()
+    from . import m2_collect as col
+    t, seen = time.time(), len(col.FAILURES)
     try:
         status, detail = fn()
     except Exception as e:  # noqa: BLE001
         status, detail = "FAIL", f"{type(e).__name__}: {str(e)[:200]}"
+    if status == "FAIL" and len(col.FAILURES) > seen:          # say WHY a source returned nothing
+        detail += " | reason: " + "; ".join(f["error"][:160] for f in col.FAILURES[seen:][:2])
     return {"check": name, "status": status, "detail": detail, "seconds": round(time.time() - t, 1)}
 
 
