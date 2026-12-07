@@ -9,7 +9,7 @@ small real request per source and prints PASS / FAIL / SKIP with the reason:
                                                #   temporary database (DeepSeek tokens, a few minutes)
 
 The result is also saved to outputs/live_check.json. Exit code 1 when a required check fails
-(DeepSeek, Hacker News, Google Play, App Store); optional ones (Reddit, Tavily, OpenAI) only warn."""
+(the main LLM, Hacker News, Google Play, App Store); optional ones (Reddit, Tavily, OpenAI) only warn."""
 from __future__ import annotations
 
 import json
@@ -22,7 +22,7 @@ from pydantic import BaseModel
 
 from .config import Settings
 
-REQUIRED = ("deepseek", "hackernews", "googleplay", "appstore")
+REQUIRED = ("main LLM (M1-M5)", "hackernews", "googleplay", "appstore")
 IDEA = {"target_customer": "university students sharing a rented flat",
         "problem": "Splitting rent, utilities and groceries between flatmates is tedious and causes arguments",
         "solution": "a web app that tracks shared expenses and settles balances"}
@@ -60,10 +60,11 @@ def checks(s: Settings) -> list[tuple[str, callable]]:
 
     def deepseek():
         if not s.deepseek_api_key:
-            return "FAIL", "DEEPSEEK_API_KEY is not set in m1_m5/.env"
+            return "FAIL", "DEEPSEEK_API_KEY is not set in m1_m5/.env (it also holds an OpenAI key when DEEPSEEK_BASE_URL points to OpenAI)"
         llm = LLM(s, Database(":memory:"))
         out = llm.json(Ping, "Answer with ok=true and one English word.", f"ping {time.time()}", purpose="live_check")
-        return ("PASS", f"{s.model_main} answered ({out.word})") if out.ok else ("FAIL", "unexpected answer")
+        host = s.deepseek_base_url.split("//")[-1].split("/")[0]
+        return ("PASS", f"{s.model_main} at {host} answered ({out.word})") if out.ok else ("FAIL", "unexpected answer")
 
     def openai_m11():
         from sv11.config import Settings as M11
@@ -110,7 +111,7 @@ def checks(s: Settings) -> list[tuple[str, callable]]:
         return ("PASS", f"page read ({len(txt):,} characters)") if txt else ("FAIL", "not readable (blocked or robots.txt)")
 
     return [
-        ("deepseek", deepseek),
+        ("main LLM (M1-M5)", deepseek),
         ("openai (M11)", openai_m11),
         ("hackernews", lambda: _count(col.collect_hn(s, ["split bills roommates"], per_query=5), "posts")),
         ("googleplay", lambda: _count(col.collect_play(s, ["com.Splitwise.SplitwiseMobile"], per_score=5,
@@ -139,9 +140,19 @@ def full_run(s: Settings) -> dict:
         llm, emb = LLM(st, db), Embedder(st, db)
         pipeline.save_profile_dict(db, emb, PROFILE, ["(live check sample profile)"], 1)
         pipeline.set_idea(db, None, note="live check", **IDEA)
-        steps = []
+        last = {"step": None, "t": time.time()}
+        names = {"collect": "collecting posts from the web", "extract": "reading each post (screen + quote check)",
+                 "cluster": "grouping pains", "score": "scoring evidence", "idea_check": "checking the idea",
+                 "probe": "follow-up questions: targeted search", "probe_answer": "answering follow-up questions",
+                 "match": "founder fit", "compete": "competitor scan", "report": "writing the report"}
+
+        def show(info: dict) -> None:            # one line per stage instead of one per HTTP request
+            cur = info.get("current")
+            if cur and cur != last["step"]:
+                print(f"  [{time.time() - last['t']:6.0f}s] {names.get(cur, cur)} ...", flush=True)
+                last["step"] = cur
         res = pipeline.validate(llm, emb, db, st, auto_collect=True, report_path=str(Path(tmp) / "report.md"),
-                                progress=lambda i: steps.append(i.get("current")))
+                                progress=show)
         rep = pipeline.report_json(db) if res["ok"] else {}
         cov = rep.get("evidence_coverage") or {}
         ic = rep.get("idea_check") or {}
