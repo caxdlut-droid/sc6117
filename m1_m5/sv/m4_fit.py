@@ -23,6 +23,7 @@ from .config import Settings
 from .db import Database
 from .embed import Embedder, cosine_sim
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 
 from .llm import LLM, StructureError
 from .m1_profile import load_profile
@@ -184,8 +185,7 @@ def run_fit(llm: LLM, embedder: Embedder, db: Database, s: Settings,
             c.setdefault("profile_similarity", None)
             shortlist.append(c)
 
-    results = []
-    for c in shortlist:
+    def one(c: dict) -> dict:
         base = {"cluster_id": c["cluster_id"], "canonical_pain": c["canonical_pain"],
                 "evidence_score": c["evidence_score"], "evidence_rank": c["rank"],
                 "profile_similarity": c.get("profile_similarity"), "flags": c["flags"],
@@ -195,12 +195,13 @@ def run_fit(llm: LLM, embedder: Embedder, db: Database, s: Settings,
         try:
             fit = assess(llm, ptxt, c, pain_context(c, items), available_hours(profile))
         except StructureError as e:
-            results.append({**base, "status": "structure_error", "error": str(e)[:300],
-                            "fit_score": 0.0, "combined": 0.0})
-            continue
+            return {**base, "status": "structure_error", "error": str(e)[:300], "fit_score": 0.0, "combined": 0.0}
         exact = fit.pop("fit_exact")
-        results.append({**base, **fit, "status": "ok",
-                        "combined": round(c["evidence_score"] * exact, 2)})
+        return {**base, **fit, "status": "ok", "combined": round(c["evidence_score"] * exact, 2)}
+
+    # Each cluster is assessed on its own: in parallel, results in shortlist order.
+    with ThreadPoolExecutor(max_workers=max(1, min(s.workers, len(shortlist)))) as ex:
+        results = list(ex.map(one, shortlist))
     # The user's own problems first; a complaint about one existing product is shown as a main pain
     # only when it states the founder's idea or when no problem cluster could be assessed.
     # A cluster that states the founder's idea with enough evidence comes first: the report is about

@@ -225,6 +225,19 @@ would pay / indirect / none, fit, competitors with the search scope, evidence wi
 * DeepSeek has no embedding endpoint, so embeddings use the workflow's open option, **BGE** (local, via fastembed).
 * There is no DeepSeek "mini" model; the screening step uses `SV_MODEL_MINI` (default `deepseek-chat`).
 
+## Speed
+Independent model calls run in parallel on `SV_WORKERS` threads (default 8); results are always used in
+their original order, so a run gives the same report as one call after the other:
+- M2 screen / extract and M3 annotation: one call per post or item;
+- M2 cluster naming: one call per multi-item cluster;
+- M2 merge: every candidate pair of a round is asked in parallel first (answers go to the LLM cache), then
+  the sequential union-find loop makes its decisions, mostly from the cache. A pair the loop skips because its
+  two clusters were already merged costs one short call;
+- M4 founder fit: one call per shortlisted cluster;
+- M5: the pains are scanned at once; inside a scan the searches, page reads (one page per host, robots.txt and
+  the fetch delay unchanged) and extractions run in parallel.
+With an OpenAI key, `SV_WORKERS=16` is usually fine and speeds up extraction further (429s are retried).
+
 ## Mapping to the workflow
 | Workflow | File | What it does |
 |---|---|---|
