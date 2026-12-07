@@ -31,6 +31,10 @@ class StructureError(Exception):
     """Model output did not match the schema even after one repair attempt."""
 
 
+class BudgetExceeded(RuntimeError):
+    """The user's daily token budget is used up (checked before every paid call; cache hits are free)."""
+
+
 def _retryable(exc: Exception) -> bool:
     try:
         import openai
@@ -44,8 +48,9 @@ def _retryable(exc: Exception) -> bool:
 
 
 class LLM:
-    def __init__(self, settings: Settings, db: Database, client=None):
-        self.s, self.db, self._client = settings, db, client
+    def __init__(self, settings: Settings, db: Database, client=None, budget=None):
+        """budget: optional callable run before each paid call; raises BudgetExceeded to stop."""
+        self.s, self.db, self._client, self.budget = settings, db, client, budget
 
     @property
     def client(self):
@@ -69,6 +74,8 @@ class LLM:
             self._usage(model, purpose, 0, 0, cache_hit=True, ok=True)
             return schema.model_validate_json(hit[0]["value"])
 
+        if self.budget:
+            self.budget()
         messages = [{"role": "system", "content": system_full},
                     {"role": "user", "content": user}]
         repaired, api_failures = False, 0
@@ -105,6 +112,11 @@ class LLM:
             self.db.execute("INSERT OR REPLACE INTO llm_cache(key, value) VALUES (?, ?)",
                             (key, obj.model_dump_json()))
             return obj
+
+    def tokens_since(self, iso_ts: str) -> int:
+        r = self.db.query("SELECT COALESCE(SUM(prompt_tokens + completion_tokens), 0) n FROM llm_usage WHERE ts >= ?",
+                          (iso_ts,))
+        return int(r[0]["n"])
 
     def _usage(self, model, purpose, pt, ct, *, cache_hit: bool, ok: bool) -> None:
         self.db.execute(

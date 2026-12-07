@@ -2,6 +2,8 @@
 anything without verifiable support is counted as unsupported, not hidden."""
 from __future__ import annotations
 
+from urllib.parse import urlparse
+
 import json
 from collections import Counter
 from pathlib import Path
@@ -121,11 +123,24 @@ def coverage_lines(cov: dict | None, idea: dict | None) -> list[str]:
     L += ["", "| source | posts found | new | failed requests |", "|---|---|---|---|"]
     for k, v in (cov.get("sources") or {}).items():
         L.append(f"| {k} | {v['found']} | {v['new']} | {v['errors']} |")
+    if cov.get("idea_type"):
+        L += ["", f"Idea type (chosen by the LLM from a fixed list; it decides which sources code searches): "
+                  f"`{cov['idea_type']}`. Web search: {cov.get('search_provider') or '-'}; search snippets are never "
+                  f"used as evidence, only the text of the fetched page."]
     for q in cov.get("queries") or []:
         L.append("")
+        extra = ""
+        if q.get("subreddits") or q.get("stackexchange_sites") or q.get("web_queries"):
+            extra = (f"; Reddit {', '.join('r/' + x for x in q.get('subreddits') or []) or '-'}"
+                     f"; Stack Exchange {', '.join(q.get('stackexchange_sites') or []) or '-'}"
+                     f"; web {', '.join(q.get('web_queries') or []) or '-'}")
         L.append(f"- Round {q['round']} search terms (chosen by the LLM; it decides only where to search): "
                  f"Hacker News {', '.join(q['hn_queries']) or '-'}; app stores {', '.join(q['app_search_terms']) or '-'}; "
-                 f"category {q.get('app_category') or '-'}.")
+                 f"category {q.get('app_category') or '-'}{extra}.")
+    read = [pg for pg in cov.get("pages") or [] if pg.get("posts")]
+    if read:
+        L.append(f"- Web pages read ({len(read)} with posts, {len(cov['pages'])} tried): " + "; ".join(
+            f"[{_cell(urlparse(pg['url']).netloc)}]({pg['url']}) {pg['kind']} {pg['posts']}" for pg in read[:15]))
     if cov.get("apps"):
         L.append("- Apps found by the store search: " + "; ".join(
             f"{a['store']} [{_cell(a.get('name') or a['app_id'])}]({a['url']})" if a.get("url") else
@@ -134,6 +149,43 @@ def coverage_lines(cov: dict | None, idea: dict | None) -> list[str]:
         L.append(f"- {m}")
     if cov.get("verdict_after"):
         L.append(f"- Evidence check after collecting: `{cov['verdict_after']}`.")
+    return L + [""]
+
+
+PROBE_STATUS = {"answered": "answered", "inconclusive": "inconclusive", "no_evidence": "no evidence found",
+                "failed": "failed"}
+
+
+def probe_lines(pr: dict | None, idea: dict | None) -> list[str]:
+    """The agent step: questions the first analysis left open, what was searched, the answer."""
+    if not pr or not idea or pr.get("idea_version") != idea.get("version"):
+        return []
+    L = ["## Follow-up questions (agent step)", "",
+         "After the first analysis the LLM read the evidence summary and asked what is still unknown; "
+         "code searched for each question, re-ran the analysis on the new posts, and the answer below "
+         "uses only the verified quotes found for that question."]
+    if pr.get("status") == "failed":
+        return L + ["", f"The questions could not be planned ({pr.get('error') or 'model error'}); the report "
+                        "uses the first analysis.", ""]
+    if not pr.get("questions"):
+        return L + ["", "Nothing needed checking.", ""]
+    for q in pr["questions"]:
+        src = ", ".join(f"{k} {v['found']}" for k, v in (q.get("sources") or {}).items()) or "-"
+        terms = q.get("hn_queries", []) + q.get("web_queries", []) + [f"r/{x}" for x in q.get("subreddits", [])] \
+            + [f"{x}.stackexchange" for x in q.get("stackexchange_sites", [])]
+        L += ["", f"### {q['id']} ({q['kind']}): {q['question']}", "",
+              f"- Why: {q.get('why') or '-'}" + (f" (pains {', '.join(q['cluster_ids'])} of the first analysis)"
+                                                 if q.get("cluster_ids") else ""),
+              f"- Searched: {'; '.join(terms) or '-'}. Posts found: {q.get('collected', 0)} ({src}); "
+              f"accepted as pain items: {q.get('accepted', 0)}.",
+              f"- **{PROBE_STATUS.get(q.get('status'), q.get('status') or 'not answered')}**: {q.get('answer') or '-'}"]
+        for c in q.get("cited") or []:
+            L.append(f"  - [{c['item_id']}]({c['source_url']}) ({c['platform']}) \"{_cell(c['quote'])}\"")
+        if q.get("clusters"):
+            L.append("- Where the new items landed: " + "; ".join(
+                f"{c['cluster_id']} {_cell(c['canonical_pain'])} ({c['items']})" for c in q["clusters"]))
+    for m in pr.get("messages") or []:
+        L.append(f"- {m}")
     return L + [""]
 
 
@@ -166,6 +218,7 @@ def build_report(db: Database, path: str = "outputs/report.md") -> str:
         L.append("_No idea recorded. Run `python run.py idea --text \"...\"`._")
     L.append("")
     L += coverage_lines(db.get_json("meta", "key", "evidence_coverage"), idea)
+    L += probe_lines(db.get_json("meta", "key", "probes"), idea)
     try:
         prof, _ = load_profile(db)
         L += ["## Founder profile (M1)", "", "```", prof["profile_text"], "```",

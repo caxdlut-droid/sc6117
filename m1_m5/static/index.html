@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Startup Validator</title>
 <style>
 :root{--bg:#f7f6f2;--fg:#1d1d1f;--muted:#5f6368;--card:#fff;--line:#e3e1da;--accent:#3d5afe;--ok:#2e7d32;--warn:#b26a00;--bad:#c62828}
@@ -36,17 +36,141 @@ ol.stages{padding-left:20px;margin:6px 0}
 .steps{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0}.steps span{font-size:12px;padding:2px 8px;border-radius:10px;background:#eee;color:#666}
 .steps .done{background:#d9f2e3;color:#1b6b3a}.steps .run{background:#dbe8ff;color:#1d4ed8;font-weight:600}.steps .skip{background:#f3f3f3;color:#999;text-decoration:line-through}.steps .fail{background:#fde2e2;color:#b42318}
 .bar{height:8px;background:#eee;border-radius:4px;overflow:hidden;margin:4px 0}.bar>i{display:block;height:100%;background:#2563eb}
+.m67 table{border-collapse:collapse;font-size:13px;margin:6px 0;display:block;overflow-x:auto}.m67 td,.m67 th{border:1px solid #ddd;padding:3px 8px;text-align:left;vertical-align:top}
 table.src{border-collapse:collapse;font-size:13px;margin:4px 0}table.src td,table.src th{border:1px solid #ddd;padding:3px 8px;text-align:left}
 .hidden{display:none}
+header{position:sticky;top:0;z-index:5;background:var(--bg)}
+header .grow{flex:1}
+.brand{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:7px;background:var(--accent);color:#fff;font-weight:700;font-size:14px;align-self:center}
+.card{box-shadow:0 1px 2px rgba(0,0,0,.04)}
+.scroll{overflow-x:auto;max-width:100%}
+.live{border:1px dashed var(--line);border-radius:10px;padding:10px;margin:8px 0}
+.live .pv{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px;margin-top:6px}
+.live .pv div{background:var(--bg);border-radius:8px;padding:8px;font-size:13px}
+.live .pv b{display:block;font-size:13.5px;line-height:1.35}
+.pulse{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--accent);margin-right:6px;animation:pulse 1.2s infinite}
+@keyframes pulse{50%{opacity:.25}}
+@media (prefers-reduced-motion:reduce){.pulse{animation:none}}
+.cmp{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.cmp>div{background:var(--bg);border-radius:10px;padding:10px;min-width:0}
+.cmp h3{font-size:14px;margin:0 0 6px}
+.cmp .diff{background:color-mix(in srgb,var(--accent) 14%,transparent);border-radius:4px;padding:0 3px}
+#history ul{list-style:none;padding:0;margin:0}#history li{display:flex;gap:8px;align-items:center;border-top:1px solid var(--line);padding:6px 0}
+#history li button.open{flex:1;text-align:left;background:none;border:0;padding:2px 0}
+/* ================= shared: step navigation and report actions */
+:root{--hh:56px}
+header{min-height:var(--hh)}
+#nav button{display:flex;align-items:center;gap:10px;background:none;border:0;border-radius:10px;color:var(--fg);text-align:left;position:relative}
+#nav .ic{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;border:1px solid var(--line);font-size:12px;font-weight:600;flex:none}
+#nav .lb small{display:block;color:var(--muted);font-size:12px;line-height:1.3}
+#nav button.on{background:color-mix(in srgb,var(--accent) 12%,transparent);color:var(--accent)}
+#nav button.on .ic{background:var(--accent);border-color:var(--accent);color:#fff}
+#nav button.done .ic{border-color:var(--ok);color:var(--ok)}
+#nav button.on .ic{background:var(--accent);border-color:var(--accent);color:#fff}
+#nav button.done:not(.on) .ic::after{content:"✓"}#nav button.done:not(.on) .ic span{display:none}
+#nav button:disabled{opacity:.4}
+#nav button.new::after{content:"";position:absolute;width:8px;height:8px;border-radius:50%;background:var(--bad)}
+.rep-actions{display:flex;flex-direction:column;gap:6px}
+.rep-actions .grp{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin-top:6px}
+.rep-actions a.tag{font-size:14px;padding:6px 10px;border-radius:8px;text-align:center;text-decoration:none;color:var(--fg)}
+.histclose{float:right}
+
+/* ================= PC: left step sidebar, wide two-column work area, report with an action panel */
+@media (min-width:900px){
+  .shell{display:grid;grid-template-columns:230px minmax(0,1fr);max-width:1440px;margin:0 auto}
+  #nav{position:sticky;top:var(--hh);align-self:start;height:calc(100vh - var(--hh));padding:16px 10px;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:4px}
+  #nav button{padding:8px 10px;width:100%}
+  #nav button:not(:disabled):not(.on):hover{background:var(--card)}
+  #nav button.new::after{right:10px;top:50%;margin-top:-4px}
+  #nav .navfoot{margin-top:auto;font-size:12px;color:var(--muted);padding:8px 10px;word-break:break-all}
+  main{max-width:none;margin:0;padding:20px 24px;grid-template-columns:minmax(0,3fr) minmax(0,2fr)}
+  main>section{scroll-margin-top:calc(var(--hh) + 12px)}
+  #chat{height:420px}
+  .histclose{display:none}
+  .rep{display:grid;grid-template-columns:minmax(0,1fr) 230px;gap:20px;align-items:start}
+  .rep-actions{position:sticky;top:calc(var(--hh) + 16px);border-left:1px solid var(--line);padding-left:16px}
+  .rep-actions .grp:first-child{margin-top:0}
+  .rep-actions button{text-align:left}
+}
+@media (min-width:900px) and (max-width:1199px){
+  .rep{grid-template-columns:1fr}
+  .rep-actions{position:static;border:0;padding:0;flex-direction:row;flex-wrap:wrap;order:-1}
+  .rep-actions .grp{display:none}
+}
+
+/* ================= phone: one step per screen, bottom tab bar, sticky report actions */
+@media (max-width:899px){
+  :root{--hh:50px}
+  body{padding-bottom:calc(64px + env(safe-area-inset-bottom))}
+  header{padding:8px 12px;gap:8px;align-items:center}header h1{font-size:16px}
+  header .muted.sub,#sid{display:none}
+  main{grid-template-columns:1fr;padding:10px;gap:10px}
+  body.tabbed main>section[data-tab]:not(.on){display:none}
+  .card{padding:12px;border-radius:10px}
+  #nav{position:fixed;left:0;right:0;bottom:0;z-index:10;display:flex;background:var(--card);border-top:1px solid var(--line);
+       padding:4px 4px calc(4px + env(safe-area-inset-bottom))}
+  #nav button{flex:1;flex-direction:column;gap:2px;padding:6px 2px;font-size:11px;text-align:center;min-width:0}
+  #nav .lb small,#nav .navfoot{display:none}
+  #nav .lb{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+  #nav button.new::after{top:4px;left:calc(50% + 8px)}
+  #chat{height:max(200px,calc(100dvh - 450px))}
+  #text{min-height:0}
+  .row>button,.row>a.tag{flex:1 1 auto;text-align:center}
+  #validate{width:100%;padding:11px}
+  dl{grid-template-columns:1fr}dt{margin-top:4px}
+  .cmp{grid-template-columns:1fr}
+  .msg{max-width:100%}
+  #history{position:fixed;inset:var(--hh) 0 0 0;z-index:20;overflow:auto;border-radius:0;margin:0}
+  .rep{display:flex;flex-direction:column}
+  .rep-actions{order:-1;position:sticky;top:var(--hh);z-index:3;background:var(--card);flex-direction:row;overflow-x:auto;
+               margin:0 -12px 8px;padding:8px 12px;border-bottom:1px solid var(--line);scrollbar-width:none}
+  .rep-actions::-webkit-scrollbar{display:none}
+  .rep-actions .grp{display:none}
+  .rep-actions>*{flex:none;white-space:nowrap}
+  .rep-actions #confirmBtn{order:-1}
+}
+/* sign-in screen and account menu */
+#gate{position:fixed;inset:0;z-index:50;background:var(--bg);display:grid;place-items:center;padding:16px}
+#gate.hidden,#acct.hidden{display:none}
+#gate form{width:100%;max-width:380px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px;display:grid;gap:10px}
+#gate h2{text-transform:none;letter-spacing:0;color:var(--fg);font-size:20px;margin:0}
+#gate input{width:100%;padding:10px}#gate .row{margin:0}#gate .row button{flex:1;padding:10px}
+#gate .err{color:var(--bad);min-height:1.5em;margin:0;font-size:14px}
+#acct{display:flex;gap:8px;align-items:center}#acct .quota{font-size:12px}
+@media (max-width:899px){#acct .who,#acct .quota{display:none}}
 pre{white-space:pre-wrap;word-break:break-word;font-size:13px}
 </style>
 </head>
 <body>
-<header><h1>Startup Validator</h1><span class="muted">M1–M5 validation · M11 advice · M9 landing page · M10 pitch</span>
-<span class="muted" id="sid"></span></header>
+<header><span class="brand" aria-hidden="true">SV</span><h1>Startup Validator</h1>
+<span class="muted sub">M1–M5 validation · M11 advice · M9 landing page · M10 pitch</span>
+<span class="grow"></span><span class="muted" id="sid"></span><button id="historyBtn" aria-expanded="false">History</button>
+<span id="acct" class="hidden"><span class="muted quota" id="quota"></span><span class="muted who" id="who"></span><button id="logoutBtn">Log out</button></span></header>
+<div id="gate" class="hidden" role="dialog" aria-labelledby="gateTitle">
+  <form id="gateForm" novalidate>
+    <span class="brand" aria-hidden="true">SV</span>
+    <h2 id="gateTitle">Sign in to Startup Validator</h2>
+    <p class="muted" style="margin:0">Your ideas, evidence and reports are private to your account.</p>
+    <label class="muted" for="gEmail">E-mail</label><input id="gEmail" type="email" autocomplete="username" required>
+    <label class="muted" for="gPass">Password (at least 8 characters)</label><input id="gPass" type="password" autocomplete="current-password" required>
+    <label class="muted hidden" for="gCode" id="gCodeLabel">Invite code</label><input id="gCode" class="hidden" autocomplete="off">
+    <p class="err" id="gErr" role="alert"></p>
+    <div class="row"><button class="primary" type="submit" id="gLogin">Log in</button><button type="button" id="gRegister">Create account</button></div>
+  </form>
+</div>
+<div class="shell">
+<nav id="nav" aria-label="Steps">
+  <button data-go="chat"><span class="ic"><span>1</span></span><span class="lb">Chat<small>Profile and idea by conversation</small></span></button>
+  <button data-go="profile"><span class="ic"><span>2</span></span><span class="lb">Profile<small>Check and edit the details</small></span></button>
+  <button data-go="validate"><span class="ic"><span>3</span></span><span class="lb">Validate<small>Collect and analyse evidence</small></span></button>
+  <button data-go="report" disabled><span class="ic"><span>4</span></span><span class="lb">Report<small>Evidence, advice, M6 / M7</small></span></button>
+  <button data-go="generate" disabled><span class="ic"><span>5</span></span><span class="lb">Generate<small>Landing page and pitch</small></span></button>
+  <div class="navfoot" id="navSid"></div>
+</nav>
 <main>
+  <section class="card full hidden" id="history"><h2>History (this browser) <button class="histclose" id="histClose" aria-label="Close history">×</button></h2><ul id="historyList"></ul></section>
   <!-- Layer 1 -->
-  <section class="card">
+  <section class="card" data-tab="chat" id="chatCard">
     <h2>1 · Conversation</h2>
     <div id="chat"></div>
     <div class="row">
@@ -62,8 +186,8 @@ pre{white-space:pre-wrap;word-break:break-word;font-size:13px}
       <button id="upload">Upload</button></div>
   </section>
 
-  <section class="card">
-    <h2>Profile &amp; idea</h2>
+  <section class="card" data-tab="profile" id="profileCard">
+    <h2>2 · Profile &amp; idea</h2>
     <div id="profile" class="muted">No profile yet.</div>
     <div class="row"><select id="editField"></select><input id="editValue" placeholder="new value (lists: comma separated)">
       <button id="editBtn">Edit profile</button></div>
@@ -71,37 +195,50 @@ pre{white-space:pre-wrap;word-break:break-word;font-size:13px}
   </section>
 
   <!-- Layer 1 -> 2 -->
-  <section class="card full">
-    <h2>2 · Validate the current idea</h2>
+  <section class="card full" data-tab="validate" id="validateCard">
+    <h2>3 · Validate the current idea</h2>
     <div class="row"><input id="domain" placeholder="domain focus, e.g. shared living expenses" style="flex:1;min-width:200px">
       <label class="muted"><input type="checkbox" id="refresh"> re-run evidence (slow)</label>
       <button class="primary" id="validate">Validate</button></div>
     <div id="task" class="muted"></div>
   </section>
 
-  <section class="card full hidden" id="reportCard">
-    <h2>Report</h2>
+  <section class="card full hidden" id="reportCard" data-tab="report">
+    <h2>4 · Report</h2>
     <div class="row" id="reportBar"></div>
-    <div id="report"></div>
-    <div class="row">
-      <a id="download" class="tag" href="#">Save report (Markdown)</a>
-      <button id="adviceBtn">Advice (M11)</button>
-      <button id="backBtn">Change the idea</button>
-      <button class="primary" id="confirmBtn">Confirm this idea → generate</button>
-      <button id="stopBtn">Stop here</button>
+    <div id="compare" class="hidden"></div>
+    <div class="rep">
+      <div class="rep-main">
+        <div id="report"></div>
+        <div id="advice"></div>
+        <div id="m67" class="m67"></div>
+      </div>
+      <aside class="rep-actions" aria-label="Report actions">
+        <div class="grp">Decide</div>
+        <button class="primary" id="confirmBtn">Confirm this idea → generate</button>
+        <button id="backBtn">Change the idea</button>
+        <button id="stopBtn">Stop here</button>
+        <div class="grp">Analyse further</div>
+        <button id="adviceBtn">Advice (M11)</button>
+        <button id="m7Btn">Business model (M7)</button>
+        <button id="m6Btn">Market size (M6)</button>
+        <div class="grp">Save</div>
+        <a id="download" class="tag" href="#">Markdown</a>
+        <a id="pdf" class="tag" href="#" target="_blank" rel="noopener">PDF</a>
+      </aside>
     </div>
-    <div id="advice"></div>
   </section>
 
   <!-- Layer 3 -->
-  <section class="card full hidden" id="genCard">
-    <h2>3 · Generate</h2>
+  <section class="card full hidden" id="genCard" data-tab="generate">
+    <h2>5 · Generate</h2>
     <p class="muted" id="confInfo"></p>
     <div class="row"><button class="primary" data-kind="landing">Landing page (M9)</button>
       <button class="primary" data-kind="pitch">Pitch deck (M10)</button></div>
     <div id="gens"></div>
   </section>
 </main>
+</div>
 
 <script src="/api/m11/static/m11-advice.js"></script>
 <script>
@@ -114,8 +251,38 @@ async function api(method, path, body) {
   const r = await fetch(path, {method, headers: {'Content-Type': 'application/json'},
                                body: body ? JSON.stringify(body) : undefined});
   const data = r.headers.get('content-type')?.includes('json') ? await r.json() : await r.text();
+  if (r.status === 401 && !path.startsWith('/api/auth/')) { showGate(); throw new Error('log in first'); }
   if (!r.ok) throw new Error((data && data.detail) || r.statusText);
   return data;
+}
+// ---------------- account (SV_AUTH=1: sign-in; SV_AUTH=0: one local user, no screen)
+let ME = null;
+const sessKey = () => 'sv_session:' + (ME?.user?.id || 'local');
+function showGate() {
+  $('gate').classList.remove('hidden'); $('acct').classList.add('hidden');
+  api('GET', '/api/auth/config').then(c => { $('gCode').classList.toggle('hidden', !c.signup_code_required);
+    $('gCodeLabel').classList.toggle('hidden', !c.signup_code_required); }).catch(() => {});
+  setTimeout(() => $('gEmail').focus(), 0);
+}
+async function auth(kind) {
+  $('gErr').textContent = '';
+  const body = {email: $('gEmail').value.trim(), password: $('gPass').value, code: $('gCode').value.trim()};
+  if (!body.email || !body.password) { $('gErr').textContent = 'Enter your e-mail and password.'; return; }
+  try { await api('POST', `/api/auth/${kind}`, body); }
+  catch (e) { $('gErr').textContent = e.message; return; }
+  $('gPass').value = ''; $('gate').classList.add('hidden'); boot();
+}
+$('gateForm').onsubmit = e => { e.preventDefault(); auth('login'); };
+$('gRegister').onclick = () => auth('register');
+$('logoutBtn').onclick = async () => { try { await api('POST', '/api/auth/logout'); } catch (e) {} location.reload(); };
+async function updateMe() {
+  try { ME = await api('GET', '/api/me'); } catch (e) { return; }
+  $('acct').classList.toggle('hidden', !ME.auth);
+  $('who').textContent = ME.user.email;
+  const t = ME.today, l = ME.limits, parts = [];
+  if (l.validations) parts.push(`${t.validations}/${l.validations} runs`);
+  if (l.tokens) parts.push(`${Math.min(100, Math.round(100 * t.tokens / l.tokens))}% of today's budget`);
+  $('quota').textContent = parts.length ? 'Today: ' + parts.join(' · ') : '';
 }
 function say(text, who) { const d = document.createElement('div'); d.className = 'chatline';
   d.innerHTML = `<div class="msg ${who}">${esc(text)}</div>`; $('chat').append(d); $('chat').scrollTop = 1e9; }
@@ -123,13 +290,49 @@ function busy(btn, on) { btn.disabled = on; }
 
 PROFILE_FIELDS.forEach(f => $('editField').add(new Option(f, f)));
 
+// ---------------- layout: PC = sidebar that scrolls to a step; phone = one step per screen with a bottom tab bar
+const PHONE = matchMedia('(max-width: 899px)');
+let TAB = 'chat';
+const section = t => document.querySelector(`main [data-tab="${t}"]`);
+const navBtn = t => document.querySelector(`#nav [data-go="${t}"]`);
+function highlight(tab) {
+  TAB = tab;
+  document.querySelectorAll('main [data-tab]').forEach(x => x.classList.toggle('on', x.dataset.tab === tab));
+  document.querySelectorAll('#nav [data-go]').forEach(b => {
+    const on = b.dataset.go === tab; b.classList.toggle('on', on);
+    if (on) { b.setAttribute('aria-current', 'step'); b.classList.remove('new'); } else b.removeAttribute('aria-current');
+  });
+}
+function go(tab) {
+  const sec = section(tab); if (!sec || sec.classList.contains('hidden')) return;
+  highlight(tab);
+  if (PHONE.matches) window.scrollTo(0, 0); else sec.scrollIntoView({behavior: 'smooth', block: 'start'});
+}
+function flag(tab) { if (tab !== TAB) navBtn(tab)?.classList.add('new'); }   // something new on another step
+function mark(tab, done) { navBtn(tab)?.classList.toggle('done', !!done); }
+function syncNav() {
+  ['report', 'generate'].forEach(t => { navBtn(t).disabled = section(t).classList.contains('hidden'); });
+  if (section(TAB).classList.contains('hidden')) highlight('chat');
+}
+document.querySelectorAll('#nav [data-go]').forEach(b => b.onclick = () => go(b.dataset.go));
+['reportCard', 'genCard'].forEach(id => new MutationObserver(syncNav).observe($(id), {attributes: true, attributeFilter: ['class']}));
+function applyLayout() { document.body.classList.toggle('tabbed', PHONE.matches); highlight(TAB); }
+PHONE.addEventListener('change', applyLayout); applyLayout();
+// PC: the sidebar follows the scroll position
+const SPY = new IntersectionObserver(es => {
+  if (PHONE.matches) return;
+  const vis = es.filter(e => e.isIntersecting).map(e => e.target.dataset.tab);
+  if (vis.length) highlight(vis[0]);
+}, {rootMargin: '-30% 0px -60% 0px'});
+document.querySelectorAll('main [data-tab]').forEach(x => SPY.observe(x));
+
 async function start(sid) {
   $('chat').innerHTML = '';
   if (sid) { SID = sid; } else {
     const r = await api('POST', '/api/sessions'); SID = r.session_id; r.questions.forEach(q => say(q, 'q'));
   }
-  try { localStorage.setItem('sv_session', SID); } catch (e) {}
-  $('sid').textContent = 'session ' + SID;
+  try { localStorage.setItem(sessKey(), SID); } catch (e) {}
+  $('sid').textContent = 'session ' + SID; $('navSid').textContent = 'Session ' + SID;
   await refresh();
 }
 async function refresh() {
@@ -147,7 +350,11 @@ async function refresh() {
       <dl><dt>customer</dt><dd>${esc(idea.target_customer || '—')}</dd><dt>problem</dt><dd>${esc(idea.problem || '—')}</dd>
       <dt>solution</dt><dd>${esc(idea.solution || '—')}</dd></dl>`;
   }
+  updateMe();
+  mark('chat', s.stage === 'ready' || (s.idea && !s.idea.missing.length)); mark('profile', !!s.profile);
+  mark('validate', !!s.reports?.length);
   if (!$('chat').children.length && s.pending?.length) s.pending.forEach(q => say(q, 'q'));
+  if (s.idea) remember(s);
   if (s.reports?.length && !REPORT) await showReport(s.reports[s.reports.length - 1].id);
   if (s.active_task && ['queued','running'].includes(s.active_task.status)) poll(s.active_task.id);
 }
@@ -158,7 +365,7 @@ $('send').onclick = async () => {
   try {
     const r = await api('POST', `/api/sessions/${SID}/messages`, {text, about: $('about').value});
     r.questions.forEach(q => say(q, 'q'));
-    if (!r.questions.length && r.stage === 'ready') say('Profile and idea recorded. You can validate the idea now.', 'q');
+    if (!r.questions.length && r.stage === 'ready') { say('Profile and idea recorded. You can validate the idea now.', 'q'); flag('validate'); }
     await refresh();
   } catch (e) { say('Error: ' + e.message, 'q'); }
   busy($('send'), false);
@@ -176,13 +383,13 @@ $('upload').onclick = async () => {
     if (d.dropped.length) m += '\nNot used (the quote is not in the document): ' + d.dropped.map(x => x.field).join(', ');
     say(m, 'q');
     d.questions.forEach(q => say(q, 'q'));
-    if (!d.questions.length && d.stage === 'ready') say('Profile and idea recorded from the document. You can validate the idea now.', 'q');
+    if (!d.questions.length && d.stage === 'ready') { say('Profile and idea recorded from the document. You can validate the idea now.', 'q'); flag('validate'); }
     $('docFile').value = ''; await refresh();
   } catch (e) { say('Could not use the file: ' + e.message, 'q'); }
   busy($('upload'), false);
 };
 $('text').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) $('send').click(); });
-$('newSession').onclick = () => { REPORT = CONF = null; $('reportCard').classList.add('hidden'); $('genCard').classList.add('hidden'); start(); };
+$('newSession').onclick = () => { go('chat'); mark('report', false); REPORT = CONF = null; $('reportCard').classList.add('hidden'); $('genCard').classList.add('hidden'); start(); };
 
 $('editBtn').onclick = async () => {
   const f = $('editField').value; let v = $('editValue').value.trim();
@@ -198,16 +405,19 @@ $('validate').onclick = async () => {
   try {
     const r = await api('POST', `/api/sessions/${SID}/validate`,
       {domain: $('domain').value, refresh_evidence: $('refresh').checked});
-    poll(r.task.id);
+    go('validate'); poll(r.task.id);
   } catch (e) { $('task').textContent = 'Cannot validate: ' + e.message; }
 };
-const STEP_ORDER = ['collect', 'extract', 'cluster', 'score', 'idea_check', 'match', 'compete', 'report'];
+const STEP_ORDER = ['collect', 'extract', 'cluster', 'score', 'idea_check', 'probe', 'probe_answer', 'match', 'compete', 'report'];
+const OPTIONAL_STEPS = ['collect', 'probe', 'probe_answer'];   // shown only when the run uses them
 const STEP_TEXT = {plan: 'choosing search terms', find_apps: 'finding related apps', 'fetch:hackernews': 'fetching Hacker News',
-  'fetch:googleplay': 'fetching Google Play reviews', 'fetch:appstore': 'fetching App Store reviews', done: 'done'};
+  'fetch:googleplay': 'fetching Google Play reviews', 'fetch:appstore': 'fetching App Store reviews',
+  'fetch:reddit': 'fetching Reddit posts', 'fetch:stackexchange': 'fetching Stack Exchange questions',
+  'fetch:web': 'searching the web and reading forum and review pages', done: 'done'};
 function renderTask(t) {
   const last = {};
   t.stages.forEach(x => { last[x.stage] = x; });
-  const steps = STEP_ORDER.filter(n => n !== 'collect' || last.collect || t.current === 'collect' || t.collect).map(n => {
+  const steps = STEP_ORDER.filter(n => !OPTIONAL_STEPS.includes(n) || last[n] || t.current === n || (n === 'collect' && t.collect) || (n !== 'collect' && t.probe)).map(n => {
     const x = last[n];
     const cls = n === t.current && t.status === 'running' ? 'run' : !x ? '' : !x.ok ? 'fail' : x.skipped ? 'skip' : 'done';
     return `<span class="${cls}" title="${x && x.error ? esc(x.error) : ''}">${esc(n)}${cls === 'run' ? ' …' : ''}</span>`;
@@ -219,15 +429,35 @@ function renderTask(t) {
     h += `<div><b>Collecting evidence</b> (${esc(c.reason || '')}) · round ${c.round}/${c.max_rounds}` +
       (c.step && c.status === 'running' ? ` · ${esc(STEP_TEXT[c.step] || c.step)}` : '') +
       ` · ${c.found} / ${c.target} posts found, ${c.new_posts} new</div><div class="bar"><i style="width:${pct}%"></i></div>` +
-      '<table class="src"><tr><th>source</th><th>found</th><th>new</th><th>failed requests</th></tr>' +
-      Object.entries(c.sources || {}).map(([k, v]) => `<tr><td>${esc(k)}</td><td>${v.found}</td><td>${v.new}</td><td>${v.errors ? `<span class="bad">${v.errors}</span>` : 0}</td></tr>`).join('') + '</table>';
-    if ((c.queries || []).length) h += `<p class="muted">Search terms: ${c.queries.map(q => esc([...q.hn_queries, ...q.app_search_terms].join(', '))).join(' | ')}</p>`;
+      '<div class="scroll"><table class="src"><tr><th>source</th><th>found</th><th>new</th><th>failed requests</th></tr>' +
+      Object.entries(c.sources || {}).map(([k, v]) => `<tr><td>${esc(k)}</td><td>${v.found}</td><td>${v.new}</td><td>${v.errors ? `<span class="bad">${v.errors}</span>` : 0}</td></tr>`).join('') + '</table></div>';
+    if (c.idea_type) h += `<p class="muted">Idea type: <b>${esc(c.idea_type)}</b> (decides which sources are searched)</p>`;
+    if ((c.queries || []).length) h += `<p class="muted">Search terms: ${c.queries.map(q => esc([...q.hn_queries, ...q.app_search_terms, ...(q.web_queries || []), ...(q.subreddits || []).map(x => 'r/' + x), ...(q.stackexchange_sites || [])].join(', '))).join(' | ')}</p>`;
     (c.messages || []).forEach(m => { h += `<p class="warn">${esc(m)}</p>`; });
     if (c.status === 'insufficient' && c.note) h += `<p class="warn"><b>${esc(c.note)}</b></p>`;
+  }
+  if (t.preview && t.status === 'running') h += previewHtml(t.preview);
+  const pr = t.probe;
+  if (pr) {
+    h += `<div><b>Follow-up questions</b> (the agent asks what the first analysis left open, then searches for each)` +
+      (pr.step && pr.step !== 'done' ? ` · ${pr.step === 'plan' ? 'choosing questions' : 'searching ' + esc(pr.step.split(':')[1] || '')}` : '') + '</div>';
+    if (pr.status === 'failed') h += `<p class="warn">Could not plan follow-up questions (${esc(pr.error || '')}); the report uses the first analysis.</p>`;
+    (pr.questions || []).forEach(q => { h += `<p class="muted">${esc(q.id)} (${esc(q.kind)}): ${esc(q.question)} · ${q.collected ?? 0} posts found, ${q.new ?? 0} new</p>`; });
+    if (pr.status === 'nothing_to_check') h += '<p class="muted">Nothing needed checking.</p>';
   }
   t.stages.filter(x => !x.ok).forEach(x => { h += `<p class="bad">${esc(x.stage)} failed: ${esc(x.error || '')}</p>`; });
   if (t.error && !t.stages.some(x => !x.ok)) h += `<p class="bad">${esc(t.error)}</p>`;
   $('task').innerHTML = h;
+}
+function previewHtml(pv) {
+  const ic = pv.idea_check;
+  let h = `<div class="live"><span class="pulse"></span><b>What we know so far</b> <span class="muted">· ${pv.accepted} pain items passed the quote check` +
+    (ic && ic.verdict ? ` · evidence check ${verdictTag(ic.verdict)} ${ic.matched_authors ?? 0} authors` : '') + '</span>';
+  if ((pv.pains || []).length) h += '<div class="pv">' + pv.pains.map((p, i) =>
+    `<div><b>#${i + 1} ${esc(p.canonical_pain)}</b><span class="muted">${p.n_authors} author${p.n_authors === 1 ? '' : 's'} · ${p.n_platforms} platform${p.n_platforms === 1 ? '' : 's'} · score ${p.evidence_score}</span>` +
+    (p.quote ? `<blockquote>"${esc(p.quote)}" <a href="${esc(p.source_url)}" target="_blank" rel="noopener">source</a></blockquote>` : '') + '</div>').join('') + '</div>';
+  else h += '<p class="muted">Pains appear here as soon as they are scored; the full report follows.</p>';
+  return h + '</div>';
 }
 async function poll(tid) {
   busy($('validate'), true);
@@ -236,7 +466,7 @@ async function poll(tid) {
     try { t = await api('GET', `/api/tasks/${tid}`); }
     catch (e) { $('task').innerHTML = `<p class="bad">Cannot reach the server (${esc(e.message)}); retrying…</p>`; await new Promise(r => setTimeout(r, 5000)); continue; }
     renderTask(t);
-    if (t.status === 'done') { await showReport(t.report_id); break; }
+    if (t.status === 'done') { await showReport(t.report_id); go('report'); updateMe(); break; }
     if (t.status === 'failed') break;
     await new Promise(r => setTimeout(r, 2000));
   }
@@ -247,17 +477,38 @@ async function poll(tid) {
 const verdictTag = v => `<span class="tag ${v === 'supported' ? 'good' : v === 'weak_evidence' ? 'warn' : 'bad'}">${esc(v)}</span>`;
 async function showReport(rid) {
   const r = await api('GET', `/api/reports/${rid}`); REPORT = r; const rep = r.report;
-  $('reportCard').classList.remove('hidden'); $('advice').innerHTML = ''; ADVICE = null;
+  mark('validate', true);
+  $('reportCard').classList.remove('hidden'); $('advice').innerHTML = ''; $('m67').innerHTML = ''; ADVICE = null;
   $('download').href = `/api/reports/${rid}/export`;
+  $('pdf').href = `/api/reports/${rid}/print`;
   const s = await api('GET', `/api/sessions/${SID}`);
   $('reportBar').innerHTML = 'Reports: ' + s.reports.map(x => `<button data-rid="${esc(x.id)}" ${x.id === rid ? 'class="primary"' : ''}>v${x.idea_version} · ${esc(x.created_at.slice(0,16))}</button>`).join(' ');
-  $('reportBar').querySelectorAll('button').forEach(b => b.onclick = () => showReport(b.dataset.rid));
+  if (s.reports.length >= 2) $('reportBar').innerHTML += ' <button id="cmpBtn">Compare versions</button>';
+  $('reportBar').querySelectorAll('button[data-rid]').forEach(b => b.onclick = () => showReport(b.dataset.rid));
+  if ($('cmpBtn')) $('cmpBtn').onclick = () => openCompare(s.reports, rid);
+  remember(s);
   const ic = rep.idea_check || {};
   let h = `<p>Report <b>${esc(rid)}</b> for idea v${r.idea_version}. Evidence check: ${verdictTag(ic.verdict)} · ${ic.matched_authors ?? 0} authors state this problem.</p>`;
   const cov = rep.evidence_coverage;
   if (cov && cov.status === 'insufficient') h += `<p class="warn"><b>Evidence coverage insufficient (证据覆盖不足).</b> ${esc(cov.note || '')}</p>`;
   if (cov && cov.status !== 'covered') (cov.messages || []).forEach(m => { h += `<p class="warn">${esc(m)}</p>`; });
   if (cov && cov.status === 'sufficient') h += `<p class="muted">Collected ${cov.found} posts for this idea (${cov.new_posts} new) before analysing.</p>`;
+  const pf = rep.idea && rep.idea.pivot_from, prev = rep.previous;
+  if (pf) h += `<div class="pain"><b>Pivot of v${pf.version}</b> towards: "${esc(pf.direction)}"<br><span class="muted">${esc(pf.changed || '')}</span>` +
+    (prev ? `<table class="src"><tr><th></th><th>evidence check</th><th>authors stating the problem</th><th>top pain</th></tr>` +
+      `<tr><td>before (v${prev.idea_version})</td><td>${verdictTag(prev.verdict)}</td><td>${prev.matched_authors}</td><td>${esc(prev.top_pain || '-')}</td></tr>` +
+      `<tr><td>after (v${r.idea_version})</td><td>${verdictTag(ic.verdict)}</td><td>${ic.matched_authors ?? 0}</td><td>${esc(rep.pains[0]?.fit?.canonical_pain || '-')}</td></tr></table>` : '') + '</div>';
+  const probes = rep.probes;
+  if (probes && (probes.questions || []).length) {
+    h += '<div class="pain"><h3>Follow-up questions (agent step)</h3>';
+    for (const q of probes.questions) {
+      const cls = q.status === 'answered' ? 'good' : q.status === 'inconclusive' ? 'warn' : 'bad';
+      h += `<p><b>${esc(q.id)}</b> <span class="tag">${esc(q.kind)}</span> ${esc(q.question)}<br><span class="muted">Why: ${esc(q.why || '')} · ${q.collected ?? 0} posts found, ${q.accepted ?? 0} accepted</span><br>` +
+        `<span class="tag ${cls}">${esc((q.status || '').replace('_', ' '))}</span> ${esc(q.answer || '')}</p>` +
+        (q.cited || []).slice(0, 3).map(c => `<blockquote>"${esc(c.quote)}" <a href="${esc(c.source_url)}" target="_blank" rel="noopener">source</a></blockquote>`).join('');
+    }
+    h += '</div>';
+  }
   const stale = s.idea && s.idea.version !== r.idea_version;
   if (stale) h += `<p class="warn">The idea changed since this report (now v${s.idea.version}); validate again before confirming.</p>`;
   $('confirmBtn').disabled = !!stale;
@@ -276,19 +527,118 @@ async function showReport(rid) {
   }
   $('report').innerHTML = h;
 }
+
+// ---------------- compare two versions side by side
+async function openCompare(reports, current) {
+  const box = $('compare'); box.classList.remove('hidden');
+  const opts = sel => reports.map(x => `<option value="${esc(x.id)}" ${x.id === sel ? 'selected' : ''}>v${x.idea_version} · ${esc(x.created_at.slice(0, 16))}</option>`).join('');
+  const other = (reports.filter(x => x.id !== current).slice(-1)[0] || reports[0]).id;
+  box.innerHTML = `<div class="row"><b>Compare</b><select id="cmpA">${opts(other)}</select><span class="muted">with</span><select id="cmpB">${opts(current)}</select><button id="cmpClose">Close</button></div><div id="cmpBody" class="muted">Loading…</div>`;
+  $('cmpClose').onclick = () => box.classList.add('hidden');
+  const draw = async () => {
+    const [a, b] = await Promise.all([$('cmpA').value, $('cmpB').value].map(id => api('GET', `/api/reports/${id}`)));
+    const val = r => { const rep = r.report, ic = rep.idea_check || {}, i = rep.idea || {};
+      return {'customer': i.target_customer, 'problem': i.problem, 'solution': i.solution, 'evidence check': ic.verdict,
+              'authors stating the problem': ic.matched_authors ?? 0, 'evidence coverage': rep.evidence_coverage?.status || '-',
+              'top pains': (rep.pains || []).map(p => `#${p.fit.rank} ${p.fit.canonical_pain} (combined ${p.fit.combined}, ${p.score?.n_authors ?? '?'} authors)`),
+              'follow-up answers': (rep.probes?.questions || []).map(q => `${q.id} ${q.status}: ${q.question}`)}; };
+    const A = val(a), B = val(b);
+    const col = (r, V, O) => `<div><h3>Idea v${r.idea_version} <span class="muted">· ${esc(r.id)}</span></h3><dl>` + Object.keys(V).map(k => {
+      const v = V[k], same = JSON.stringify(v) === JSON.stringify(O[k]);
+      const shown = Array.isArray(v) ? (v.length ? '<ul style="margin:0;padding-left:18px">' + v.map(x => `<li>${esc(x)}</li>`).join('') + '</ul>' : '—')
+        : k === 'evidence check' ? verdictTag(v) : esc(v ?? '—');
+      return `<dt>${esc(k)}</dt><dd>${same ? shown : `<span class="diff">${shown}</span>`}</dd>`; }).join('') + '</dl></div>';
+    $('cmpBody').className = '';
+    $('cmpBody').innerHTML = `<p class="muted">Highlighted values differ between the two versions.</p><div class="cmp">${col(a, A, B)}${col(b, B, A)}</div>`;
+  };
+  $('cmpA').onchange = $('cmpB').onchange = () => draw().catch(e => { $('cmpBody').textContent = e.message; });
+  draw().catch(e => { $('cmpBody').textContent = e.message; });
+}
+
+// ---------------- history (sessions opened in this browser)
+function remember() {}          // history now comes from the server (GET /api/sessions), on every device
+async function drawHistory() {
+  let list = [];
+  try { list = await api('GET', '/api/sessions'); } catch (e) { $('historyList').innerHTML = `<li class="bad">${esc(e.message)}</li>`; return; }
+  $('historyList').innerHTML = list.length ? list.map(x => `<li><button class="open" data-sid="${esc(x.id)}"><b>${esc(x.title)}</b><br>
+    <span class="muted">${esc(x.updated_at.slice(0, 16).replace('T', ' '))} · idea v${x.versions} · ${x.reports} report(s)${x.id === SID ? ' · open now' : ''}</span></button></li>`).join('')
+    : '<li class="muted">No sessions yet.</li>';
+  $('historyList').querySelectorAll('[data-sid]').forEach(b => b.onclick = async () => {
+    REPORT = CONF = null; $('reportCard').classList.add('hidden'); $('genCard').classList.add('hidden'); $('compare').classList.add('hidden');
+    try { await start(b.dataset.sid); $('history').classList.add('hidden'); $('historyBtn').setAttribute('aria-expanded', 'false'); go('chat'); }
+    catch (e) { alert('This session could not be opened: ' + e.message); }
+  });
+}
+$('historyBtn').onclick = () => {
+  const open = $('history').classList.toggle('hidden') === false;
+  $('historyBtn').setAttribute('aria-expanded', String(open));
+  if (open) drawHistory();
+};
+$('histClose').onclick = () => { $('history').classList.add('hidden'); $('historyBtn').setAttribute('aria-expanded', 'false'); };
 let ADVICE = null;    // latest M11 advice for this report (M11 package ../m11, same server)
 $('adviceBtn').onclick = async () => {
   busy($('adviceBtn'), true); $('advice').textContent = 'Asking M11…';
-  try { ADVICE = await M11Advice.request(REPORT.report, {reportId: REPORT.id}); M11Advice.render($('advice'), ADVICE); }
+  try { ADVICE = await M11Advice.request(REPORT.report, {reportId: REPORT.id}); M11Advice.render($('advice'), ADVICE); pivotBox(); }
   catch (e) { ADVICE = null; $('advice').textContent = 'Advice unavailable (' + e.message + '). Save, change and confirm still work.'; }
   busy($('adviceBtn'), false);
 };
-$('backBtn').onclick = () => { $('about').value = 'idea'; $('text').focus(); say('Tell me what to change in the idea (customer, problem or solution).', 'q'); };
+// ---------------- M7 business model / M6 market size (optional; the server renders escaped Markdown)
+function m67Show(title, html) {
+  const id = 'm67_' + title.replace(/\W/g, '');
+  let box = $(id);
+  if (!box) { box = document.createElement('div'); box.id = id; box.className = 'pain'; $('m67').append(box); }
+  box.innerHTML = `<h3>${esc(title)}</h3>` + html;
+}
+$('m7Btn').onclick = async () => {
+  if (!REPORT) return;
+  busy($('m7Btn'), true); m67Show('Business model (M7)', '<p class="muted">Comparing the models against the competitor prices…</p>');
+  try { const r = await api('POST', `/api/reports/${REPORT.id}/business-model`); m67Show('Business model (M7)', r.html); }
+  catch (e) { m67Show('Business model (M7)', `<p class="bad">${esc(e.message)}</p>`); }
+  busy($('m7Btn'), false);
+};
+$('m6Btn').onclick = async () => {
+  if (!REPORT) return;
+  const rid = REPORT.id, T = 'Market size (M6)';
+  busy($('m6Btn'), true); m67Show(T, '<p class="muted">Searching official statistics and reports; every number needs a verbatim source or is marked as an assumption. This takes a minute…</p>');
+  try {
+    const st = await api('POST', `/api/reports/${rid}/market-size`);
+    if (st.task) for (;;) {
+      await new Promise(r => setTimeout(r, 2000));
+      const t = await api('GET', `/api/tasks/${st.task.id}`);
+      if (t.status === 'failed') throw new Error(t.error || 'market sizing failed');
+      if (t.status === 'done') break;
+    }
+    m67Show(T, (await api('GET', `/api/reports/${rid}/market-size`)).html);
+  } catch (e) { m67Show(T, `<p class="bad">${esc(e.message)}</p>`); }
+  busy($('m6Btn'), false);
+};
+
+function pivotBox() {
+  if (!ADVICE || ADVICE.verdict !== 'pivot' || !ADVICE.pivot_target) return;
+  const box = document.createElement('div');
+  box.className = 'pain';
+  box.innerHTML = `<b>Try the pivot direction</b> <span class="muted">(edit it if you like; it becomes a new idea version and is validated again, so you can compare the two reports)</span>
+    <textarea id="pivotText" rows="2" style="width:100%">${esc(ADVICE.pivot_target)}</textarea>
+    <button class="primary" id="pivotBtn">Re-validate this direction</button>`;
+  $('advice').appendChild(box);
+  $('pivotBtn').onclick = async () => {
+    const byId = Object.fromEntries((ADVICE.evidence || []).map(e => [e.id, e.text]));
+    const quotes = (ADVICE.pivot_evidence_ids || []).map(i => byId[i]).filter(Boolean).slice(0, 5);
+    busy($('pivotBtn'), true);
+    try {
+      const r = await api('POST', `/api/sessions/${SID}/pivot`, {report_id: REPORT.id, direction: $('pivotText').value, quotes, advice_id: ADVICE.advice_id});
+      say(`New idea version v${r.idea.version} (pivot): ${r.idea.problem}`, 'q');
+      if (r.task) { go('validate'); poll(r.task.id); }
+    } catch (e) { alert(e.message); }
+    busy($('pivotBtn'), false);
+  };
+}
+$('backBtn').onclick = () => { go('chat'); $('about').value = 'idea'; $('text').focus(); say('Tell me what to change in the idea (customer, problem or solution).', 'q'); };
 $('stopBtn').onclick = () => { say('Stopped here. You can still download the report above.', 'q'); };
 $('confirmBtn').onclick = async () => {
   const warn = ADVICE && ADVICE.verdict !== 'proceed' ? `\n\nM11 advised "${ADVICE.verdict}" (${ADVICE.confidence} confidence). You can still go ahead.` : '';
   if (!confirm('Confirm this idea version and report for generating the landing page and pitch?' + warn)) return;
-  try { CONF = await api('POST', `/api/sessions/${SID}/confirm`, {report_id: REPORT.id}); showGen(); }
+  try { CONF = await api('POST', `/api/sessions/${SID}/confirm`, {report_id: REPORT.id}); showGen(); mark('report', true); go('generate'); }
   catch (e) { alert(e.message); }
 };
 
@@ -324,8 +674,14 @@ function renderGen(box, g) {
     out.textContent = `${x.signups} sign-ups, ${x.would_use} would use it. ` + x.reasons.slice(-5).join(' · '); };
 }
 
-let saved = null; try { saved = localStorage.getItem('sv_session'); } catch (e) {}
-(saved ? api('GET', `/api/sessions/${saved}`).then(() => start(saved)) : Promise.reject()).catch(() => start());
+async function boot() {
+  await updateMe();
+  if (!ME) return;                               // the sign-in screen is showing
+  let saved = null; try { saved = localStorage.getItem(sessKey()); } catch (e) {}
+  if (!saved) { try { saved = (await api('GET', '/api/sessions'))[0]?.id; } catch (e) {} }
+  try { if (!saved) throw 0; await api('GET', `/api/sessions/${saved}`); await start(saved); } catch (e) { if (ME) start(); }
+}
+boot();
 </script>
 </body>
 </html>

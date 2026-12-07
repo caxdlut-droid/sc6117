@@ -22,8 +22,10 @@ dependencies = [
     "python-multipart>=0.0.9",  # file uploads (business plan documents)
     "m9-m10",                   # M9 landing page / M10 pitch (../m9_m10)
     "startup-validator-m11",    # M11 kill / pivot advice (../m11, gpt-4.1-mini)
+    "m6-m7",                    # M6 market sizing / M7 business model (../m6_m7, optional)
     "pypdf>=4.0",               # read PDF business plans
     "python-docx>=1.1",         # read Word business plans
+    "markdown>=3.5",            # report -> printable HTML (Save as PDF)
 ]
 
 [dependency-groups]
@@ -36,3 +38,4 @@ package = false
 [tool.uv.sources]
 m9-m10 = { path = "../m9_m10", editable = true }
 startup-validator-m11 = { path = "../m11", editable = true }
+m6-m7 = { path = "../m6_m7", editable = true }

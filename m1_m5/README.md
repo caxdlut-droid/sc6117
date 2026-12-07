@@ -49,6 +49,19 @@ uv run python run.py stats                                      # funnel, unsupp
 Everything (LLM answers, embeddings, page snapshots) is cached in `data/sv.db`, so re-runs and demos are free
 and reproducible. Delete the DB to start over.
 
+### Live check (run this on your own machine)
+The tests are offline, so they cannot tell whether a real source answers from your network. This makes one
+small real request per source and model and prints PASS / FAIL / SKIP with the reason
+(saved to `outputs/live_check.json`):
+```bash
+uv run python run.py live-check          # DeepSeek, OpenAI (M11), HN, Google Play, App Store, Reddit,
+                                         # Stack Exchange, web search + page reading, M5 store search,
+                                         # World Bank, SingStat
+uv run python run.py live-check --full   # + validates a sample idea end to end in a temporary database
+                                         #   (auto-collect from the web, probe, report, M7); uses DeepSeek tokens
+```
+Exit code 1 when a required check fails (DeepSeek, Hacker News, Google Play, App Store).
+
 ## Web app and API (layers 1-3 of the plan)
 One FastAPI app serves the web page and the API from the same origin:
 ```bash
@@ -56,6 +69,32 @@ cd m1_m5
 uv run uvicorn app:create_app --factory --port 8000
 # open http://localhost:8000  (API docs: http://localhost:8000/docs)
 ```
+**Accounts (on by default, `SV_AUTH=1`).** The page opens with a sign-in screen (e-mail + password,
+optional invite code `SV_SIGNUP_CODE`). Each account has its own workspace database
+(`data/users/<user id>/sv.db`: sessions, reports, collected posts, clusters, LLM cache and token usage),
+so one user's evidence and runs never change another's, and another user's ids answer 404. Passwords are
+salted scrypt hashes; login tokens are random, stored only as SHA-256 and sent as an HttpOnly cookie
+(`SV_SECURE_COOKIES=1` behind HTTPS). Five wrong passwords lock that e-mail for 15 minutes. A generated
+landing page / pitch deck is public by link (visitors can sign up); its sign-up numbers are private.
+`SV_AUTH=0` turns accounts off: one local user on `SV_DB_PATH`, the same data as the CLI (never expose
+that to other people).
+
+**Running many users.** Background tasks run on a pool of `SV_TASK_WORKERS` (default 2): different users
+validate in parallel, one user's runs queue behind each other. Every task is also recorded in
+`data/accounts.db`; when the server restarts, tasks that were running are marked failed with "interrupted by
+a server restart; start it again" and the session is freed. Workspace databases use SQLite WAL.
+
+**Cost limits per user per day** (reset 00:00 UTC; 0 = no limit): `SV_USER_DAILY_TOKENS` (DeepSeek tokens,
+default 3,000,000; checked before every paid call, cache hits are free), `SV_USER_DAILY_VALIDATIONS`
+(default 10) and `SV_USER_DAILY_ADVICE` (M11 requests, default 20). Over a limit the API answers 429 with
+the reason; the header shows today's usage.
+
+**Keys and deployment.** Keys are read from the environment (`.env` locally, never committed; `.gitignore`
+covers it). On a server, set them as the platform's secrets / environment variables instead of a file:
+`DEEPSEEK_API_KEY`, optionally `OPENAI_API_KEY`, `TAVILY_API_KEY`, `REDDIT_CLIENT_ID` / `SECRET`,
+`STACKEXCHANGE_KEY`, plus `SV_AUTHOR_SALT` (any long random string). Serve over HTTPS with
+`SV_SECURE_COOKIES=1`, and keep `data/` on a persistent disk (it holds the accounts and all workspaces).
+
 The page walks through the three layers: conversation (profile, then idea; edit the profile directly)
 → validate (task with per-stage progress) → report, Markdown download, M11 advice, change the idea,
 confirm, or stop → generate the M9 landing page and M10 pitch deck, preview them, edit the copy
@@ -63,6 +102,8 @@ confirm, or stop → generate the M9 landing page and M10 pitch deck, preview th
 
 | Endpoint | Purpose |
 |---|---|
+| `POST /api/auth/register`, `/login`, `/logout`, `GET /api/me` | account; `me` gives today's usage and the limits |
+| `GET /api/sessions` | this account's sessions, newest first (History, on any device) |
 | `POST /api/sessions`, `GET /api/sessions/{id}` | start a session; session state (profile, idea versions, reports) |
 | `POST /api/sessions/{id}/messages` | an answer → profile or idea updated, next follow-up questions |
 | `POST /api/sessions/{id}/documents` | upload a business plan (PDF / DOCX / TXT / MD, ≤ 5 MB) → profile and idea fields, each with a verified quote; missing fields become follow-up questions |
@@ -70,6 +111,8 @@ confirm, or stop → generate the M9 landing page and M10 pitch deck, preview th
 | `POST /api/sessions/{id}/validate`, `GET /api/tasks/{id}` | validate the current idea version on a worker thread; poll status and stages |
 | `GET /api/reports/{id}`, `GET /api/reports/{id}/export` | immutable report snapshot (JSON / Markdown download) |
 | POST /api/m11/advice, GET /api/m11/advice/{id}, /api/m11/health, /api/m11/usage | M11 proceed / pivot / drop advice: the router from `../m11/sv11/api.py`, mounted in this app (switch off with M11_ENABLED=0) |
+| `POST /api/reports/{id}/business-model` | M7 (optional, `../m6_m7`): price band from the report's competitor quotes, the four models compared, recommendation, unit economics, benchmark checks; cached per report (`?refresh=true` to redo) |
+| `POST`/`GET /api/reports/{id}/market-size` | M6 (optional): runs on the worker (poll `/api/tasks/{id}`), then GET returns TAM / SAM / SOM with every figure's source or "assumption" label |
 | `POST /api/sessions/{id}/confirm` | lock the idea version + report; refused if the idea changed since the report |
 | `POST /api/generations`, `GET`/`PUT /api/generations/{id}` | M9 `landing` / M10 `pitch` content; edits become new versions |
 | `GET /api/generations/{id}/html` | rendered landing page / browser slide deck (prev / next, full screen, notes, sources) |
@@ -84,8 +127,8 @@ How it works:
   password-protected PDFs and other formats are refused with the reason. CLI:
   `uv run python run.py document --file plan.pdf`.
 - Sessions keep their own profile, transcripts and idea versions. A validation copies them into the
-  workspace under one lock and saves the report as a snapshot with its idea version, so later runs never
-  change an earlier report. The evidence base (posts, clusters) is shared; validation re-runs M3 scoring
+  user's workspace under that workspace's lock and saves the report as a snapshot with its idea version, so later runs never
+  change an earlier report. Within one account the evidence base (posts, clusters) is shared by its sessions; validation re-runs M3 scoring
   (cheap, cached) and the idea stages, and re-runs M2 only on the first run or with `refresh_evidence`.
 - **M11** (package `../m11/sv11`, installed by `uv sync` as a local editable path dependency, like M9/M10):
   its router is mounted in this app, so the page calls `/api/m11/advice` on the same server. It converts the
@@ -93,17 +136,65 @@ How it works:
   cited ids exist in the report and takes the majority verdict (proceed / pivot / drop). Needs
   `OPENAI_API_KEY`; without it the advice box says it is unavailable and nothing else changes. When the
   founder confirms an idea that M11 advised against, the page says so but does not block.
+- **M6 / M7** (package `../m6_m7`, optional): two buttons on the report. See `../m6_m7/README.md`. Web search
+  and page fetches use the same helpers as M2 (`sv/m2_web.py`: Tavily or DuckDuckGo, robots.txt respected).
 - **Auto-collect on validate** (`sv/m2_autocollect.py`, on by default; `auto_collect: false` in the request
   body or `SV_AUTO_COLLECT=0` turns it off). If the database is empty, or the idea check is not `supported`,
-  the LLM proposes search terms only (Hacker News queries, app-store terms, an app category); code searches
-  Google Play and the App Store for those terms, fetches Hacker News posts and 1-3 star reviews of the apps
-  found, saves them, and re-runs extract, cluster, score and the idea check. Fewer than
+  the LLM proposes where to search only: an idea type (`app`, `b2b`, `local`, `hardware`, `marketplace`),
+  Hacker News queries, app-store terms and category, subreddits, Stack Exchange sites and web queries. Code
+  checks every choice (fixed type and site lists, subreddit name pattern, no repeated terms). The idea type
+  picks the source mix: app ideas keep the app stores; B2B, local, hardware and marketplace ideas lean on
+  Reddit, Stack Exchange and the web. Code then searches the stores for apps, fetches Hacker News posts,
+  1-3 star reviews, Reddit posts (only with a free `REDDIT_CLIENT_ID` / `REDDIT_CLIENT_SECRET`; skipped with
+  a note otherwise), Stack Exchange questions (official API, no key; `STACKEXCHANGE_KEY` raises the quota)
+  and **web pages** (`sv/m2_web.py`): web search is Tavily with a free `TAVILY_API_KEY`, else DuckDuckGo;
+  search snippets are never evidence, the page is fetched (robots.txt respected, social sites, app stores,
+  G2 / Capterra / Amazon / Yelp skipped) and Discourse forums give one post per reply, Trustpilot gives
+  1-3 star reviews, any other page gives its main text in blocks with the **whole site counted as one
+  author**. Everything is saved, then extract, cluster, score and the idea check run again. Fewer than
   `SV_AUTOCOLLECT_MIN_POSTS` (150) posts -> one expansion round with new terms (`SV_AUTOCOLLECT_MAX_ROUNDS`,
   2). Still too few -> the report says "evidence coverage insufficient (证据覆盖不足)" instead of failing;
   if no pain item is accepted at all, the evidence stages are marked skipped and the report is still made.
   A source that cannot be reached is skipped with a plain message (blocked, timeout, network, rate limit);
   the task shows the collect stage, the round, the step and per-source counts while it runs.
   CLI: `uv run python run.py validate --auto-collect`.
+- **Probe: the agent asks what is still unknown** (`sv/m2_probe.py`, with auto-collect; `SV_PROBE=0` turns it
+  off). After the first analysis the LLM reads an evidence summary computed by code (per pain: authors,
+  platforms, payment signals, flags, dates, the target users the quotes name; the idea check) and asks at most
+  `SV_PROBE_MAX_QUESTIONS` (2) questions of a fixed kind (`segment`, `contradiction`, `payment`, `coverage`,
+  `recency`), each with search terms. Code checks them (cluster ids must exist, sites and subreddits checked,
+  questions without terms dropped), fetches posts for each with the auto-collect collectors, re-runs extract,
+  cluster, score and the idea check when anything new was saved, then answers each question **only from the
+  accepted items of its own posts**: none -> "no evidence found" without an LLM call; otherwise the LLM may
+  cite only those ids (others are dropped; none left -> "inconclusive"). M4, M5 and the report use the
+  evidence after the probe; the report has a "Follow-up questions (agent step)" section and the task shows
+  the questions while it runs. A planning failure never fails the validation.
+- **Speed and live results.** While a validation runs the task carries a `preview` after extract, score,
+  the idea check and match (accepted items, the top pains with one verified quote each, the idea check), shown
+  in the page as "What we know so far". The same search within `SV_AUTOCOLLECT_REUSE_HOURS` (24; 0 = off)
+  reuses the saved posts and apps (auto-collect rounds and probe questions; failed searches are retried).
+  A mostly non-Latin idea (e.g. Chinese) is translated to English (LLM, cached) before the embedding match in
+  the idea check, and the judge sees both: on the book-idea data the Chinese query missed the matching
+  "duplicate copies" pain in the top 3 while the English one ranked it first. A multilingual embedding model
+  (paraphrase-multilingual-MiniLM; bge-m3 is not in fastembed) was tested and not adopted: it changed the
+  clusters (adjusted Rand index 0.33 against BGE-small at the tuned distance) and still ranked that pain lower.
+- **Report views.** Side-by-side comparison of two
+  report versions with the differences highlighted; "Save as PDF" (`GET /api/reports/{id}/print`, a clean A4
+  page that opens the print dialog); history of sessions opened in this browser.
+- **Two layouts, one page** (`static/index.html`, switched by screen width at 900 px):
+  - PC: a left sidebar with the five steps (chat, profile, validate, report, generate) that scrolls to each
+    step and follows the scroll position; chat and profile side by side; the report has a sticky action panel
+    on the right (decide / analyse further / save).
+  - Phone: one step per screen with a bottom tab bar (safe-area aware); the report's actions are a sticky,
+    horizontally scrolling bar with "Confirm" first; history opens full screen; no horizontal page scroll at 390 px.
+  - Both: finished steps get a check mark, unavailable steps are greyed out, and the page moves to the next
+    step by itself (validation started → validate, report ready → report, confirmed → generate).
+- **Pivot in one click** (`POST /api/sessions/{id}/pivot`): when M11 advises `pivot`, the page offers its
+  direction in an editable box. The direction becomes a new idea version (problem = the direction; customer
+  kept unless the direction names another; solution adapted minimally, `sv/m1_idea.pivot_idea`; if the model
+  fails the direction simply replaces the problem) and is validated at once. The new report records
+  `pivot_from` and a before / after comparison (evidence check, authors, top pain), in the page and in the
+  Markdown ("## Pivot").
 - **M9 / M10** (package `../m9_m10/`, installed by `uv sync` as a local editable path dependency): the model returns structured content; templates do the layout. Citations are an item id
   (a quote) or a cluster id (pain-level facts: authors, scores, fit, hours, competitors, prices) and are
   checked against the report. The price is always shown as an assumption; an uncited number is marked as
@@ -138,7 +229,7 @@ would pay / indirect / none, fit, competitors with the search scope, evidence wi
 | Workflow | File | What it does |
 |---|---|---|
 | M1 | `sv/m1_profile.py` | Fixed-schema extraction → rule + LLM detection of missing / vague fields ("I can code") → up to 3 follow-up rounds → profile JSON + BGE embedding |
-| M2 sources | `sv/m2_collect.py` | Reddit (PRAW), HN Algolia, Google Play & Apple reviews (1–3★), Product Hunt GraphQL, file import for G2/Trustpilot manual samples, Amazon Reviews 2023, Yelp Open Dataset |
+| M2 sources | `sv/m2_collect.py`, `sv/m2_web.py` | Web search (Tavily free tier or DuckDuckGo) → Discourse forums, Trustpilot (1–3★), other pages (one author per site); Stack Exchange API; Reddit (PRAW), HN Algolia, Google Play & Apple reviews (1–3★), Product Hunt GraphQL, file import for G2/Trustpilot manual samples, Amazon Reviews 2023, Yelp Open Dataset |
 | M2-A (4.1) | `sv/m2_extract.py`, `sv/prompts.py` | Team *noise filter* screen (`keep`) → extract with the verbatim prompt & schema → `quote_ok` (NFKC + whitespace + lower-case substring); stored record has exactly the 4.1 fields |
 | M2-B (4.2) | `sv/m2_cluster.py` | BGE + hierarchical clustering (average linkage, cosine 0.25; HDBSCAN optional) → LLM names each cluster from up to 40 central items with **one specific failure or restriction** (no bundled summaries); in mixed clusters it names the majority problem and flags the other items as outliers. Code: invented or unseen ids ignored; an outlier list covering half or more of the shown items is rejected (cluster kept whole, note recorded); accepted outliers become their own clusters → **merge pass**: each cluster with 2+ members is compared with its 3 nearest such clusters by **centroid embedding** (mean of members' `pain_summary` vectors), for up to 3 rounds (neighbours recomputed from merged groups; stops when nothing merges; an identical question is never asked twice); the team's *strict taxonomy deduplicator* prompt sees canonical statement + up to 3 verbatim quotes per side and returns `is_same_problem`, `merged_canonical_pain`, `reason`, `confidence`; decisions are always between group representatives, so merges cannot chain; **the judge always sees each representative's original `canonical_pain` and original quotes (anchor), so descriptions cannot broaden across rounds**; `merged_canonical_pain` (≤ 25 words, checked in code) is only the display name in outputs and the report; every decision is appended to the `merge_log` table with its round (confidence is logged, not used to filter) |
 | M3-A (4.3) | `sv/m3_score.py` | Workflow prompt & schema with a **stricter payment definition** (being forced to pay, price or ad complaints are not signals); evidence phrases must appear in the quote; `explicit_wtp` evidence that only says the user is forced to pay is reset to `none`; annotations are re-run when the prompt changes |

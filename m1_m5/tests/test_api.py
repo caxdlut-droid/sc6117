@@ -89,7 +89,7 @@ class ApiTest(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.cwd = os.getcwd()
         os.chdir(self.tmp.name)                      # the report stage writes outputs/report.md here
-        self.s = Settings(db_path=str(Path(self.tmp.name) / "sv.db"), embed_backend="tfidf", workers=2,
+        self.s = Settings(probe=False, db_path=str(Path(self.tmp.name) / "sv.db"), embed_backend="tfidf", workers=2,
                           cluster_method="agglomerative", agglo_distance=0.6, max_web_pages=2)
         self._orig = {k: getattr(m5, k) for k in ("web_search", "fetch_page", "store_search", "store_low_reviews")}
         patch = {}

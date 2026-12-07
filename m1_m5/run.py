@@ -92,6 +92,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     v2 = sub.add_parser("eval-m2", help="P/R/F1 of is_pain_point against labels CSV (item_id,is_pain_point)")
     v2.add_argument("--labels", required=True)
+    lc = sub.add_parser("live-check", help="one real request per data source / model (run locally, not offline)")
+    lc.add_argument("--full", action="store_true", help="also validate a sample idea end to end (uses tokens)")
     v3 = sub.add_parser("eval-m3", help="Spearman/Kendall vs human ranking CSV (cluster_id,human_rank)")
     v3.add_argument("--ranking", required=True)
     return ap
@@ -106,6 +108,9 @@ def main() -> None:
     llm, emb = LLM(s, db), Embedder(s, db)
     show = lambda x: print(json.dumps(x, indent=2, ensure_ascii=False))  # noqa: E731
 
+    if args.cmd == "live-check":
+        from sv.live_check import main as live_check
+        raise SystemExit(live_check(s, full=args.full))
     if args.cmd == "profile":
         from sv.m1_profile import FIELDS, load_profile, parse_value, run_interview, update_profile
         if args.show:

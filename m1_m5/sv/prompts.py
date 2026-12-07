@@ -50,6 +50,20 @@ Return json with:
 - app_search_terms: 2-4 short English app-store search terms that find the apps or tools
   the target customers use TODAY for this job (their reviews hold the complaints).
 - app_category: one app-store category name (e.g. Books, Finance, Productivity).
+- idea_type: exactly one of
+    app          a phone or web app for consumers
+    b2b          software or a service sold to businesses or professionals
+    local        an offline or local service (food, tutoring, cleaning, clinics ...)
+    hardware     a physical product or device
+    marketplace  a platform that matches two sides (buyers and sellers, hosts and guests ...)
+  The type decides which sources code searches; it is not a claim about the market.
+- subreddits: 2-5 subreddit names (without "r/") where the target customers discuss this
+  problem; prefer active, specific communities over huge generic ones.
+- stackexchange_sites: 0-3 names from the STACK EXCHANGE SITES list in the message, only
+  where people ask about this problem; [] if none fits.
+- web_queries: 2-4 English web search queries that find first-person complaints in forums,
+  community threads and review pages (e.g. "<tool> problems forum", "<task> frustrating
+  reddit OR forum", "<tool> reviews complaints").
 Write every term in English, even when the idea is written in another language.
 If PREVIOUSLY USED terms are listed, this is an expansion round because too few posts were
 found: return different terms (synonyms, the broader problem area, adjacent tools and
@@ -237,3 +251,46 @@ Fields:
 - problem: the customer's problem, as the document describes it.
 - solution: what the founder plans to build or offer.
 Output JSON only."""
+
+
+# ---------------- M2 Probe (agent step: the report decides what to search next) ----------------
+M2_PROBE_SYSTEM = """You review the evidence summary of a startup validation and decide what is still
+unknown. Propose at most {n} questions that more evidence could answer, and where to search.
+Pick only questions the numbers in the summary actually raise:
+- segment: one target-user group dominates a pain (see target users), so check whether the
+  pain holds for that group specifically, or for the idea's customer.
+- contradiction: pains or signals point in different directions (e.g. many authors but no
+  payment signal, or a pain the idea check calls unrelated), so look for a third-party view.
+- payment: a strong pain has no or weak payment signals, so look for people paying for
+  workarounds or alternatives.
+- coverage: a pain rests on one platform or few authors (flags single_platform, low_evidence).
+- recency: the evidence is old (flag stale).
+Do not state any fact that is not in the summary; do not guess answers.
+For each question give English search terms: hn_queries (0-3), subreddits (0-3, names without r/),
+stackexchange_sites (0-2, from the STACK EXCHANGE SITES list), web_queries (1-3, aimed at
+first-person complaints in forums and reviews). cluster_ids: the summary ids it is about.
+Return json {{"questions": [...]}}; return {{"questions": []}} if nothing needs checking."""
+
+M2_PROBE_ANSWER_SYSTEM = """You answer ONE follow-up question of a startup validation using ONLY the numbered
+evidence items given (each is a verified quote from a public post or review).
+- status "answered" if the items speak to the question; "inconclusive" if they do not, or
+  point both ways without a majority.
+- answer: 2-3 plain sentences. Say how many of the given items support each side. No facts,
+  numbers or names that are not in the items.
+- item_ids: the ids of the items you rely on (only ids from the list).
+Return json."""
+
+# ---------------- M1 Pivot (turn the M11 pivot direction into a new idea version) ----------------
+M1_PIVOT_SYSTEM = """You rewrite a startup idea for a new direction chosen by the founder.
+- problem: the new direction, stated as the customer's problem (keep its meaning; do not
+  broaden or narrow it).
+- target_customer: keep the previous one unless the direction names a different customer.
+- solution: the smallest change to the previous solution that addresses the new problem.
+  Do not add features, prices, numbers or claims that are not in the input.
+- changed: one sentence saying what changed.
+Write in the language of the previous idea. Return json."""
+
+# ---------------- M1 idea check: non-English ideas are matched through an English translation ----------------
+M1_TRANSLATE_SYSTEM = """Translate the text into plain English for a semantic search over English
+complaint summaries. Translate faithfully: keep every detail, add nothing, no explanation.
+Return json {"english": "..."}."""

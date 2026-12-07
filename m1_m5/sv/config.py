@@ -52,6 +52,8 @@ class Settings:
     reddit_client_secret: str = ""
     reddit_user_agent: str = "startup-validator/0.1"
     producthunt_token: str = ""
+    tavily_api_key: str = ""               # optional web search (free tier); DuckDuckGo without it
+    stackexchange_key: str = ""            # optional; raises the Stack Exchange daily quota
 
     # ---- M1 ----
     max_followup_rounds: int = 3           # workflow: follow up 2-3 rounds
@@ -107,6 +109,29 @@ class Settings:
     autocollect_hn_per_query: int = 30
     autocollect_reviews_per_star: int = 40 # Google Play, 1-3 stars
     autocollect_apple_pages: int = 2       # App Store RSS pages of 50
+    autocollect_reddit_per_query: int = 25 # per subreddit and query (needs REDDIT_CLIENT_ID / SECRET)
+    autocollect_se_per_query: int = 30     # Stack Exchange questions per site and query
+    autocollect_web_results: int = 6       # web search results per query
+    autocollect_web_pages: int = 10        # pages read per round
+    autocollect_web_delay: float = 1.0     # seconds between page fetches (politeness)
+    autocollect_reuse_hours: float = 24.0  # same search within this many hours -> reuse the saved posts (0 = off)
+    # ---- Accounts, isolation and cost limits (web app) ----
+    # auth=False: one local user whose workspace is db_path (CLI, tests, a single founder on a laptop).
+    # auth=True: sign-up / login; every user has a separate workspace database under users_dir, so
+    # one user's evidence, clusters and reports never affect another's. from_env turns it ON by default.
+    auth: bool = False
+    accounts_db_path: str = ""             # "" -> <db_path folder>/accounts.db
+    users_dir: str = ""                    # "" -> <db_path folder>/users
+    signup_code: str = ""                  # if set, sign-up needs this invite code
+    secure_cookies: bool = False           # set True behind HTTPS
+    token_days: int = 30
+    task_workers: int = 2                  # validations of different users run in parallel
+    user_daily_tokens: int = 3_000_000     # DeepSeek prompt + completion tokens per user per day (0 = no limit)
+    user_daily_validations: int = 10       # validation runs per user per day (0 = no limit)
+    user_daily_advice: int = 20            # M11 advice requests per user per day (0 = no limit)
+    # ---- Probe (agent step): after the first analysis the LLM asks what is still unknown ----
+    probe: bool = True                     # with auto-collect: ask, fetch for each question, re-analyse, answer
+    probe_max_questions: int = 2
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -126,6 +151,8 @@ class Settings:
             reddit_client_secret=_s("REDDIT_CLIENT_SECRET", ""),
             reddit_user_agent=_s("REDDIT_USER_AGENT", "startup-validator/0.1"),
             producthunt_token=_s("PRODUCTHUNT_TOKEN", ""),
+            tavily_api_key=_s("TAVILY_API_KEY", ""),
+            stackexchange_key=_s("STACKEXCHANGE_KEY", ""),
             cluster_method=_s("SV_CLUSTER_METHOD", "agglomerative"),
             agglo_distance=_f("SV_AGGLO_DISTANCE", 0.25),
             freq_cap=_i("SV_FREQ_CAP", 100),
@@ -133,4 +160,18 @@ class Settings:
             auto_collect=_s("SV_AUTO_COLLECT", "1") not in ("0", "false", "no"),
             autocollect_min_posts=_i("SV_AUTOCOLLECT_MIN_POSTS", 150),
             autocollect_max_rounds=_i("SV_AUTOCOLLECT_MAX_ROUNDS", 2),
+            autocollect_web_pages=_i("SV_AUTOCOLLECT_WEB_PAGES", 10),
+            autocollect_reuse_hours=_f("SV_AUTOCOLLECT_REUSE_HOURS", 24.0),
+            probe=_s("SV_PROBE", "1") not in ("0", "false", "no"),
+            probe_max_questions=_i("SV_PROBE_MAX_QUESTIONS", 2),
+            auth=_s("SV_AUTH", "1") not in ("0", "false", "no"),
+            accounts_db_path=_s("SV_ACCOUNTS_DB_PATH", ""),
+            users_dir=_s("SV_USERS_DIR", ""),
+            signup_code=_s("SV_SIGNUP_CODE", ""),
+            secure_cookies=_s("SV_SECURE_COOKIES", "0") not in ("0", "false", "no"),
+            token_days=_i("SV_TOKEN_DAYS", 30),
+            task_workers=_i("SV_TASK_WORKERS", 2),
+            user_daily_tokens=_i("SV_USER_DAILY_TOKENS", 3_000_000),
+            user_daily_validations=_i("SV_USER_DAILY_VALIDATIONS", 10),
+            user_daily_advice=_i("SV_USER_DAILY_ADVICE", 20),
         )

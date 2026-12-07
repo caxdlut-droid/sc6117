@@ -54,6 +54,10 @@ class IdeaExtraction(Strict):
     follow_up_questions: list[str]
 
 
+class Translation(Strict):
+    english: str
+
+
 class IdeaClusterMatch(Strict):
     cluster_id: str
     relation: Literal["same_problem", "related", "unrelated"]
@@ -70,6 +74,43 @@ class SearchPlan(Strict):
     hn_queries: list[str] = Field(description="3-5 short English Hacker News search phrases")
     app_search_terms: list[str] = Field(description="2-4 short English app-store search terms")
     app_category: str = Field(description="one app-store category name, e.g. Books, Finance")
+    idea_type: str = Field("app", description="one of: app, b2b, local, hardware, marketplace")
+    subreddits: list[str] = Field(default_factory=list, description="2-5 subreddit names without r/")
+    stackexchange_sites: list[str] = Field(default_factory=list, description="0-3 sites from the given list")
+    web_queries: list[str] = Field(default_factory=list, description="2-4 English web search queries")
+
+
+# ---------------- M2 Probe: questions the report leaves open (agent step) ----------------
+ProbeKind = Literal["segment", "contradiction", "payment", "coverage", "recency"]
+
+
+class ProbeQuestion(Strict):
+    question: str = Field(description="one open question the evidence cannot answer yet")
+    kind: ProbeKind
+    why: str = Field(description="which numbers in the summary raise the question")
+    cluster_ids: list[str] = Field(default_factory=list, description="ids of the pains it is about")
+    hn_queries: list[str] = Field(default_factory=list)
+    subreddits: list[str] = Field(default_factory=list)
+    stackexchange_sites: list[str] = Field(default_factory=list)
+    web_queries: list[str] = Field(default_factory=list)
+
+
+class ProbePlan(Strict):
+    questions: list[ProbeQuestion]
+
+
+class ProbeAnswer(Strict):
+    status: Literal["answered", "inconclusive"]
+    answer: str = Field(description="2-3 sentences, only what the given items say")
+    item_ids: list[str] = Field(description="ids of the items the answer rests on")
+
+
+# ---------------- M1 Pivot: the M11 direction as a new idea version ----------------
+class IdeaPivot(Strict):
+    target_customer: str
+    problem: str
+    solution: str
+    changed: str = Field(description="one sentence: what changed from the previous version")
 
 
 # ---------------- M2 Pain-point miner ----------------
