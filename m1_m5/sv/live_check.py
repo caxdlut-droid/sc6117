@@ -163,6 +163,7 @@ def full_run(s: Settings) -> dict:
                "sources": {k: v.get("found") for k, v in (cov.get("sources") or {}).items()},
                "idea_check": ic.get("verdict"), "authors_stating_problem": ic.get("matched_authors"),
                "top_pains": [p.get("fit", {}).get("canonical_pain") for p in (rep.get("pains") or [])[:3]],
+               "product_complaints": [c.get("canonical_pain") for c in (rep.get("product_complaints") or [])[:3]],
                "probes": [(q.get("question"), q.get("status")) for q in (rep.get("probes") or {}).get("questions", [])],
                "tokens": tokens}
         if res["ok"]:

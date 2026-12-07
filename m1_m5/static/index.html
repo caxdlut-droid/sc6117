@@ -525,6 +525,15 @@ async function showReport(rid) {
       ${(p.counter_evidence || []).length ? '<div><b>Counter-evidence:</b><ul>' + p.counter_evidence.map(c => `<li>${esc(c)}</li>`).join('') + '</ul></div>' : ''}
     </div>`;
   }
+  const pc = rep.product_complaints || [];
+  if (pc.length) {
+    h += `<div class="pain"><h3>Complaints about existing products</h3>
+      <p class="muted">Users dislike these things in apps they already use (bugs, paywalls, removed features). They are kept apart from the pains above: a possible way to stand out, not proof that the problem exists.</p>` +
+      pc.map(c => { const e = (c.evidence || [])[0];
+        return `<p><b>${esc(c.canonical_pain)}</b> <span class="muted">${c.n_authors} authors · evidence ${c.evidence_score}</span>` +
+          (e ? `<blockquote>"${esc(e.quote)}" <a href="${esc(e.source_url)}" target="_blank" rel="noopener">source</a></blockquote>` : '') + '</p>'; }).join('') +
+      '</div>';
+  }
   $('report').innerHTML = h;
 }
 
@@ -577,8 +586,9 @@ $('historyBtn').onclick = () => {
 $('histClose').onclick = () => { $('history').classList.add('hidden'); $('historyBtn').setAttribute('aria-expanded', 'false'); };
 let ADVICE = null;    // latest M11 advice for this report (M11 package ../m11, same server)
 $('adviceBtn').onclick = async () => {
-  busy($('adviceBtn'), true); $('advice').textContent = 'Asking M11…';
-  try { ADVICE = await M11Advice.request(REPORT.report, {reportId: REPORT.id}); M11Advice.render($('advice'), ADVICE); pivotBox(); }
+  busy($('adviceBtn'), true); $('advice').textContent = 'Asking M11… (three votes, up to a minute)';
+  reveal($('advice'));
+  try { ADVICE = await M11Advice.request(REPORT.report, {reportId: REPORT.id}); M11Advice.render($('advice'), ADVICE); pivotBox(); reveal($('advice')); }
   catch (e) { ADVICE = null; $('advice').textContent = 'Advice unavailable (' + e.message + '). Save, change and confirm still work.'; }
   busy($('adviceBtn'), false);
 };
@@ -588,7 +598,10 @@ function m67Show(title, html) {
   let box = $(id);
   if (!box) { box = document.createElement('div'); box.id = id; box.className = 'pain'; $('m67').append(box); }
   box.innerHTML = `<h3>${esc(title)}</h3>` + html;
+  reveal(box);
 }
+// Results of M11 / M7 / M6 appear under the long report: bring them into view so a click visibly does something.
+function reveal(el) { try { el.scrollIntoView({behavior: 'smooth', block: 'start'}); } catch (e) { /* old browser */ } }
 $('m7Btn').onclick = async () => {
   if (!REPORT) return;
   busy($('m7Btn'), true); m67Show('Business model (M7)', '<p class="muted">Comparing the models against the competitor prices…</p>');

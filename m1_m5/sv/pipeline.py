@@ -115,7 +115,7 @@ def validate(llm: LLM, emb: Embedder, db: Database, s: Settings, domain: str = "
     from .m2_cluster import run_clustering
     from .m2_extract import accepted_items, run_extraction
     from .m2_probe import answer_probes, run_probes
-    from .m3_score import run_annotation, run_scoring
+    from .m3_score import classify_subjects, run_annotation, run_scoring
     from .m4_fit import run_fit
     from .m5_competitors import run_competitors
     from .report import build_report
@@ -138,7 +138,8 @@ def validate(llm: LLM, emb: Embedder, db: Database, s: Settings, domain: str = "
         "collect": collect,
         "extract": lambda: run_extraction(llm, db, s, ctx["domain"]),
         "cluster": lambda: run_clustering(llm, emb, db, s),
-        "score": lambda: {**run_annotation(llm, db, s), "clusters_scored": len(run_scoring(db, s))},
+        "score": lambda: {**run_annotation(llm, db, s), "clusters_scored": len(run_scoring(db, s)),
+                          "subjects": classify_subjects(llm, db)},
         "idea_check": lambda: {k: v for k, v in idea_check(emb, db, s, llm).items() if k != "nearest"},
         "match": lambda: {"assessed": len(run_fit(llm, emb, db, s))},
         "compete": lambda: {"scanned": [x["cluster_id"] for x in run_competitors(llm, db, s, top)]},
@@ -211,6 +212,7 @@ def report_json(db: Database) -> dict:
     from .m1_idea import latest_idea
     from .m1_profile import load_profile
     from .m4_fit import load_fits
+    from .m3_score import product_complaints
     from .m5_competitors import load_scan
     from .report import counter_evidence, traceability
     try:
@@ -229,6 +231,7 @@ def report_json(db: Database) -> dict:
             "evidence_coverage": db.get_json("meta", "key", "evidence_coverage"),
             "probes": db.get_json("meta", "key", "probes"),
             "sensitivity": db.get_json("meta", "key", "m3_sensitivity"), "pains": ideas,
+            "product_complaints": product_complaints(db),
             "usage": db.query("SELECT purpose, COUNT(*) calls, SUM(cache_hit) cache_hits, "
                               "SUM(prompt_tokens) prompt_tokens, SUM(completion_tokens) completion_tokens "
                               "FROM llm_usage GROUP BY purpose ORDER BY purpose")}

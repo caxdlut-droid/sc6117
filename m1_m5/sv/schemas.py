@@ -146,6 +146,16 @@ class MergeDecision(Strict):
 
 
 # ---------------- M3 Evidence scorer ----------------
+class ClusterSubject(Strict):
+    cluster_id: str
+    subject: Literal["problem", "product"]
+    reason: Str(200)
+
+
+class SubjectBatch(Strict):
+    items: list[ClusterSubject]
+
+
 class SignalAnnotation(Strict):
     """Workflow 4.3 'signal_annotation'."""
     emotion_intensity: Annotated[int, Field(ge=1, le=5)]

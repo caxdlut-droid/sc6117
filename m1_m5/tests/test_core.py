@@ -538,3 +538,48 @@ class ExtrasTests(unittest.TestCase):
         record_run(self.db, "hackernews", "split bills", 40, "")
         fails = traceability(self.db)["collection_failures"]
         self.assertEqual([(f["source"], f["error"]) for f in fails], [("reddit", "credentials missing")])
+
+
+class CitationRetryTests(unittest.TestCase):
+    """M4: a paraphrased profile citation gets one retry instead of zeroing the founder fit."""
+    PROFILE = "Skills: Python for 3 years, built two Flask web apps\nBudget (SGD): 1000.0\nHours per week: 10.0"
+    CLUSTER = {"canonical_pain": "Chasing late invoices takes hours", "n_authors": 47, "n_platforms": 4}
+
+    @staticmethod
+    def answer(cite):
+        dim = lambda c: {"score": 4, "cited_from_profile": c, "reasoning": "r"}  # noqa: E731
+        return {"mvp_proposal": {"form_factor": "web_app", "description": "d", "native_required_reason": ""},
+                "estimated_build_hours": 40, "skills": dim(cite["skills"]), "budget": dim(cite["budget"]),
+                "time": dim(cite["time"]), "channel": {"score": 0, "cited_from_profile": "", "reasoning": "r"},
+                "missing": []}
+
+    def run_with(self, first, second):
+        from sv.m4_fit import assess
+        from sv.schemas import FitAssessment
+        calls = []
+
+        class Stub:
+            def json(_, schema, system, user, **kw):
+                calls.append(kw.get("purpose"))
+                return FitAssessment(**self.answer(first if len(calls) == 1 else second))
+        return assess(Stub(), self.PROFILE, self.CLUSTER, avail=80), calls
+
+    def test_paraphrase_retried_and_exact_answer_kept(self):
+        para = {"skills": "Founder has 3 years Python experience.", "budget": "Budget is SGD 1000.",
+                "time": "Available build time is 80 hours."}
+        exact = {"skills": "Python for 3 years, built two Flask web apps", "budget": "Budget (SGD): 1000.0",
+                 "time": "Hours per week: 10.0"}
+        out, calls = self.run_with(para, exact)
+        self.assertEqual(calls, ["m4_fit", "m4_fit_retry"])
+        self.assertEqual(out["citation_resets"], [])
+        self.assertEqual(out["fit_score"], 0.75)
+
+    def test_no_retry_when_citations_are_exact_and_worse_retry_ignored(self):
+        exact = {"skills": "Python for 3 years", "budget": "Budget (SGD): 1000.0", "time": "Hours per week: 10.0"}
+        out, calls = self.run_with(exact, exact)
+        self.assertEqual(calls, ["m4_fit"])
+        half = dict(exact, skills="knows Rust")
+        worse = {"skills": "knows Rust", "budget": "about a thousand", "time": "lots of time"}
+        out, calls = self.run_with(half, worse)
+        self.assertEqual(len(calls), 2)
+        self.assertEqual(len(out["citation_resets"]), 1)      # first answer kept: fewer resets

@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import json
 import logging
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 
 import numpy as np
@@ -83,28 +84,41 @@ def run_clustering(llm: LLM, embedder: Embedder, db: Database, s: Settings) -> d
     summaries = [it["extraction"]["pain_summary"] for it in items]
     emb = embedder.embed(summaries)
     labels = cluster_embeddings(emb, s.cluster_method, s.min_cluster_size, s.agglo_distance)
+    groups = group_labels(labels)
+
+    def shown_of(idx: list[int]) -> list[int]:
+        # Large clusters: show the LLM only the items closest to the centroid, so the
+        # answer (and any outlier list) stays short. Outliers can only come from that sample.
+        if len(idx) <= s.label_sample:
+            return idx
+        centroid = emb[idx].mean(axis=0)
+        return [idx[j] for j in np.argsort(-(emb[idx] @ centroid))[:s.label_sample]]
+
+    def label(idx: list[int]):
+        listing = "\n".join(f"[{items[i]['item_id']}] {summaries[i]}" for i in shown_of(idx))
+        try:
+            return llm.json(ClusterLabel, M2_CLUSTER_SYSTEM, listing, purpose="m2_cluster")
+        except StructureError as e:
+            log.warning("cluster label failed, kept unlabeled: %s", e)
+            return None
+
+    # One naming call per multi-item cluster, in parallel (they are independent); order is kept.
+    multi = [idx for idx in groups if len(idx) > 1]
+    with ThreadPoolExecutor(max_workers=max(1, s.workers)) as ex:
+        named = dict(zip(map(tuple, multi), ex.map(label, multi)))
     final: list[dict] = []
-    for idx in group_labels(labels):
+    for idx in groups:
         ids = [items[i]["item_id"] for i in idx]
         if len(idx) == 1:
             final.append({"members": ids, "outliers": [], "canonical": summaries[idx[0]],
                           "reason": "single item", "method": f"{s.cluster_method}:single"})
             continue
-        # Large clusters: show the LLM only the items closest to the centroid, so the
-        # answer (and any outlier list) stays short. Outliers can only come from that sample.
-        shown = idx
-        if len(idx) > s.label_sample:
-            centroid = emb[idx].mean(axis=0)
-            shown = [idx[j] for j in np.argsort(-(emb[idx] @ centroid))[:s.label_sample]]
-        listing = "\n".join(f"[{items[i]['item_id']}] {summaries[i]}" for i in shown)
-        try:
-            lab = llm.json(ClusterLabel, M2_CLUSTER_SYSTEM, listing, purpose="m2_cluster")
-        except StructureError as e:
-            log.warning("cluster label failed, kept unlabeled: %s", e)
+        lab = named[tuple(idx)]
+        if lab is None:
             final.append({"members": ids, "outliers": [], "canonical": summaries[idx[0]],
                           "reason": "label failed: needs manual review", "method": s.cluster_method})
             continue
-        outliers, note = accept_outliers(lab.outlier_ids, ids, [items[i]["item_id"] for i in shown])
+        outliers, note = accept_outliers(lab.outlier_ids, ids, [items[i]["item_id"] for i in shown_of(idx)])
         members = [i for i in ids if i not in outliers]
         final.append({"members": members, "outliers": outliers, "canonical": lab.canonical_pain,
                       "reason": lab.reason + (f" | {note}" if note else ""), "method": s.cluster_method})
@@ -237,6 +251,36 @@ def _side_key(name: str, members: list[str]) -> tuple:
     return (name, tuple(members[:3]))
 
 
+def _merge_prompt(a: dict, b: dict, quotes: list[str], pos: dict[str, int]) -> str:
+    return (_describe("A", anchor(a), a["members"], quotes, pos) + "\n\n"
+            + _describe("B", anchor(b), b["members"], quotes, pos))
+
+
+def _prefetch_decisions(llm: LLM, s: Settings, clusters: list[dict], pairs: list[tuple[int, int, float]],
+                        quotes: list[str], pos: dict[str, int], decided: set[frozenset]) -> None:
+    """Speed only: asks the judge about every candidate pair of this round in parallel, so the
+    answers are in the LLM cache. The sequential loop in _merge_round then makes exactly the same
+    decisions as before (each answer depends only on the prompt), mostly from the cache; it asks
+    afresh only for a pair whose head changed after an earlier merge in the same round. A pair that
+    the loop skips (already in one group) costs one short call. Errors are left to the loop."""
+    todo = []
+    for i, j, _ in pairs:
+        pair_id = frozenset({_side_key(anchor(clusters[i]), clusters[i]["members"]),
+                             _side_key(anchor(clusters[j]), clusters[j]["members"])})
+        if pair_id not in decided:
+            todo.append(_merge_prompt(clusters[i], clusters[j], quotes, pos))
+    if len(todo) < 2 or s.workers <= 1:
+        return
+
+    def ask(user: str) -> None:
+        try:
+            llm.json(MergeDecision, M2_MERGE_SYSTEM, user, purpose="m2_merge")
+        except Exception:  # noqa: BLE001 - the sequential loop retries and reports
+            pass
+    with ThreadPoolExecutor(max_workers=s.workers) as ex:
+        list(ex.map(ask, todo))
+
+
 def _merge_round(llm: LLM, s: Settings, clusters: list[dict], quotes: list[str], pos: dict[str, int],
                  item_emb: np.ndarray, decided: set[frozenset], rnd: int) -> tuple[list[dict], list[dict]]:
     """One merge round over the current groups (see merge_duplicates)."""
@@ -252,6 +296,7 @@ def _merge_round(llm: LLM, s: Settings, clusters: list[dict], quotes: list[str],
     # top-k neighbour pairs, so every cluster is only ever compared with its k nearest.
     # The judge always sees the head's ANCHOR: its original canonical_pain and its own first
     # quotes. merged_canonical_pain is kept only as the display name (name[root]).
+    _prefetch_decisions(llm, s, clusters, pairs, quotes, pos, decided)
     uf, decisions, asked = _UnionFind(len(clusters)), [], set()
     head = list(range(len(clusters)))
     name = [c["canonical"] for c in clusters]      # display name of each group (by root)
@@ -268,8 +313,7 @@ def _merge_round(llm: LLM, s: Settings, clusters: list[dict], quotes: list[str],
         asked.add(key)
         decided.add(pair_id)
         sim = float(cent[hi] @ cent[hj])
-        user = (_describe("A", anchor(clusters[hi]), clusters[hi]["members"], quotes, pos) + "\n\n"
-                + _describe("B", anchor(clusters[hj]), clusters[hj]["members"], quotes, pos))
+        user = _merge_prompt(clusters[hi], clusters[hj], quotes, pos)
         try:
             d = llm.json(MergeDecision, M2_MERGE_SYSTEM, user, purpose="m2_merge")
         except StructureError as e:

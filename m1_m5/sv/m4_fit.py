@@ -23,11 +23,12 @@ from .config import Settings
 from .db import Database
 from .embed import Embedder, cosine_sim
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 
 from .llm import LLM, StructureError
 from .m1_profile import load_profile
 from .m2_extract import accepted_items
-from .m3_score import load_scores
+from .m3_score import is_product, load_scores
 from .prompts import M4_SYSTEM
 from .schemas import FitAssessment
 from .textutil import quote_ok
@@ -87,14 +88,13 @@ def profile_block(profile_txt: str, avail: float | None) -> str:
             f"(hours_per_week * {BUILD_WEEKS} weeks)")
 
 
-def assess(llm: LLM, profile_txt: str, cluster: dict, context: str = "",
-           avail: float | None = None) -> dict:
-    block = profile_block(profile_txt, avail)
-    user = (f"FOUNDER PROFILE (structured):\n{block}\n\n"
-            f"VALIDATED PAIN-POINT CLUSTER:\n{cluster['canonical_pain']}\n"
-            f"Evidence: {cluster['n_authors']} independent authors on {cluster['n_platforms']} platform(s).\n"
-            f"{context}")
-    a: FitAssessment = llm.json(FitAssessment, M4_SYSTEM, user, purpose="m4_fit")
+CITE_RETRY = ("\n\nNOTE: in your previous answer some cited_from_profile values were not found in the "
+              "FOUNDER PROFILE. Copy each one character for character from the profile lines above "
+              "(for example 'Budget (SGD): 1000.0'); never paraphrase or summarise them.")
+
+
+def _checked(a: FitAssessment, block: str) -> tuple[dict, list[str]]:
+    """Scores per dimension; a score above 0 whose citation is not in the profile becomes 0."""
     dims, notes = {}, []
     for d in DIMS:
         part = getattr(a, d)
@@ -104,6 +104,28 @@ def assess(llm: LLM, profile_txt: str, cluster: dict, context: str = "",
             score = 0
         dims[d] = {"score": score, "cited_from_profile": part.cited_from_profile,
                    "reasoning": part.reasoning}
+    return dims, notes
+
+
+def assess(llm: LLM, profile_txt: str, cluster: dict, context: str = "",
+           avail: float | None = None) -> dict:
+    block = profile_block(profile_txt, avail)
+    user = (f"FOUNDER PROFILE (structured):\n{block}\n\n"
+            f"VALIDATED PAIN-POINT CLUSTER:\n{cluster['canonical_pain']}\n"
+            f"Evidence: {cluster['n_authors']} independent authors on {cluster['n_platforms']} platform(s).\n"
+            f"{context}")
+    a: FitAssessment = llm.json(FitAssessment, M4_SYSTEM, user, purpose="m4_fit")
+    dims, notes = _checked(a, block)
+    if notes:
+        # Models sometimes paraphrase the profile ("Founder has 3 years of Python") instead of copying
+        # it; one retry with the rule restated usually fixes that. The answer with fewer resets is kept.
+        try:
+            b: FitAssessment = llm.json(FitAssessment, M4_SYSTEM, user + CITE_RETRY, purpose="m4_fit_retry")
+            dims_b, notes_b = _checked(b, block)
+            if len(notes_b) < len(notes):
+                a, dims, notes = b, dims_b, notes_b
+        except Exception:  # noqa: BLE001 - keep the first answer
+            pass
     over = avail is not None and a.estimated_build_hours > avail
     if over and dims["time"]["score"] > TIME_CAP_WHEN_OVER:
         notes.append(f"time: {dims['time']['score']} -> {TIME_CAP_WHEN_OVER} "
@@ -124,10 +146,13 @@ def select_shortlist(cands: list[dict], evidence_top: int, llm_top: int) -> list
     """Clusters sent to the LLM rubric. cands are in evidence-rank order and carry
     profile_similarity. With evidence_top > 0 the top clusters by evidence are taken as
     they are, so a strong pain is never dropped for being far from the profile in
-    embedding space. With evidence_top = 0 the workflow's embedding pre-filter is used."""
+    embedding space. With evidence_top = 0 the workflow's embedding pre-filter is used.
+    Either way clusters about the user's own problem come before complaints about one
+    existing product (subject "product", see m3_score.classify_subjects)."""
     if evidence_top > 0:
-        return sorted(cands, key=lambda c: c["rank"])[:evidence_top]
-    return sorted(cands, key=lambda c: (-c["profile_similarity"], c["rank"]))[:llm_top]
+        return sorted(cands, key=lambda c: (not c.get("_relevant", True), is_product(c), c["rank"]))[:evidence_top]
+    return sorted(cands, key=lambda c: (not c.get("_relevant", True), is_product(c), -c["profile_similarity"],
+                                        c["rank"]))[:llm_top]
 
 
 def run_fit(llm: LLM, embedder: Embedder, db: Database, s: Settings,
@@ -138,6 +163,15 @@ def run_fit(llm: LLM, embedder: Embedder, db: Database, s: Settings,
     scores = load_scores(db)
     if only_qualified:
         scores = [x for x in scores if "low_evidence" not in x["flags"]]
+    # Relation of each cluster to the founder's idea (from the idea check). When the idea was
+    # checked, clusters it judged same_problem or related come first and only they become main
+    # pains: an unrelated strong cluster (another industry, another task) never fills a slot.
+    idea = db.get_json("meta", "key", "idea_check") or {}
+    checked = "matched_cluster_ids" in idea
+    relation = {**{c: "related" for c in idea.get("related_cluster_ids", [])},
+                **{c: "same_problem" for c in idea.get("matched_cluster_ids", [])}}
+    relevant = lambda c: not checked or c["cluster_id"] in relation  # noqa: E731
+    scores = sorted(scores, key=lambda c: (not relevant(c), is_product(c), c["rank"]))   # the user's own problems first
     cands = scores[:max(s.fit_top_n, s.fit_evidence_top)]
     if not cands:
         raise SystemExit("No scored clusters to match. Run score first.")
@@ -151,37 +185,49 @@ def run_fit(llm: LLM, embedder: Embedder, db: Database, s: Settings,
         sims = cosine_sim(profile_vec, embedder.embed(pains))[0]
     for c, sim in zip(cands, sims):
         c["profile_similarity"] = round(float(sim), 4)
+        c["_relevant"] = relevant(c)
     shortlist = select_shortlist(cands, s.fit_evidence_top, s.fit_llm_top)
     # Clusters matching the founder's own idea are always assessed, even outside the top-N.
-    idea = db.get_json("meta", "key", "idea_check") or {}
     have = {c["cluster_id"] for c in shortlist}
     for c in scores:
         if c["cluster_id"] in idea.get("matched_cluster_ids", []) and c["cluster_id"] not in have:
             c.setdefault("profile_similarity", None)
             shortlist.append(c)
 
-    results = []
-    for c in shortlist:
+    def one(c: dict) -> dict:
         base = {"cluster_id": c["cluster_id"], "canonical_pain": c["canonical_pain"],
                 "evidence_score": c["evidence_score"], "evidence_rank": c["rank"],
                 "profile_similarity": c.get("profile_similarity"), "flags": c["flags"],
                 "matches_idea": c["cluster_id"] in idea.get("matched_cluster_ids", []),
+                "subject": c.get("subject", "problem"),
+                "idea_relation": relation.get(c["cluster_id"], "unrelated") if checked else None,
                 "missing_profile_fields": profile.get("missing", [])}
         try:
             fit = assess(llm, ptxt, c, pain_context(c, items), available_hours(profile))
         except StructureError as e:
-            results.append({**base, "status": "structure_error", "error": str(e)[:300],
-                            "fit_score": 0.0, "combined": 0.0})
-            continue
+            return {**base, "status": "structure_error", "error": str(e)[:300], "fit_score": 0.0, "combined": 0.0}
         exact = fit.pop("fit_exact")
-        results.append({**base, **fit, "status": "ok",
-                        "combined": round(c["evidence_score"] * exact, 2)})
-    results.sort(key=lambda r: (-r["combined"], r["cluster_id"]))
+        return {**base, **fit, "status": "ok", "combined": round(c["evidence_score"] * exact, 2)}
+
+    # Each cluster is assessed on its own: in parallel, results in shortlist order.
+    with ThreadPoolExecutor(max_workers=max(1, min(s.workers, len(shortlist)))) as ex:
+        results = list(ex.map(one, shortlist))
+    # The user's own problems first; a complaint about one existing product is shown as a main pain
+    # only when it states the founder's idea or when no problem cluster could be assessed.
+    # A cluster that states the founder's idea with enough evidence comes first: the report is about
+    # that idea, so its pain must not sink below unrelated ones (e.g. after a weak fit score).
+    strong = lambda r: r.get("matches_idea", False) and "low_evidence" not in r["flags"]  # noqa: E731
+    rel = lambda r: r.get("idea_relation") is None or r["idea_relation"] != "unrelated"  # noqa: E731
+    results.sort(key=lambda r: (not strong(r), not rel(r), is_product(r), -r["combined"], r["cluster_id"]))
+    any_problem = any(not is_product(r) and r["status"] == "ok" for r in results)
+    any_related = any(rel(r) and r["status"] == "ok" for r in results)
     db.execute("DELETE FROM fit_results")
     for rank, r in enumerate(results, 1):
         r["rank"] = rank
-        strong_idea_match = r.get("matches_idea", False) and "low_evidence" not in r["flags"]
-        r["selected"] = (rank <= s.fit_output or strong_idea_match) and r["status"] == "ok"
+        strong_idea_match = strong(r)
+        shown = ((not is_product(r) or not any_problem or r.get("matches_idea", False))
+                 and (rel(r) or not any_related))     # nothing related at all: show the strongest instead
+        r["selected"] = ((rank <= s.fit_output and shown) or strong_idea_match) and r["status"] == "ok"
         db.put_json("fit_results", "cluster_id", r["cluster_id"], r)
     return results
 

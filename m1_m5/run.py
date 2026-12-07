@@ -184,10 +184,12 @@ def main() -> None:
         from sv.m2_cluster import run_clustering
         show(run_clustering(llm, emb, db, s))
     elif args.cmd == "score":
-        from sv.m3_score import run_annotation, run_scoring
+        from sv.m3_score import classify_subjects, load_scores, run_annotation, run_scoring
         show(run_annotation(llm, db, s))
-        for r in run_scoring(db, s)[:10]:
-            print(f"#{r['rank']:>2} {r['evidence_score']:>6} authors={r['n_authors']:<3} "
+        run_scoring(db, s)
+        show(classify_subjects(llm, db))
+        for r in load_scores(db)[:10]:
+            print(f"#{r['rank']:>2} {r['evidence_score']:>6} authors={r['n_authors']:<3} {r.get('subject', '-'):<7} "
                   f"top5-stable={r['top_k_stability']:.0%} flags={r['flags']} | {r['canonical_pain'][:70]}")
     elif args.cmd == "match":
         from sv.m4_fit import run_fit

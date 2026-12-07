@@ -99,6 +99,18 @@ Rules:
 6. Do not infer the author's identity, location or demographics.
 7. Output JSON only, matching the schema."""
 
+# M3: is a cluster about the user's own problem or a complaint about one existing product?
+M3_SUBJECT_SYSTEM = """You sort pain-point clusters for startup idea validation into two kinds.
+For EACH cluster id listed, return one entry:
+- subject "problem": the pain is about the user's own task or situation and would exist
+  whatever product they use (e.g. "Flatmates argue about who still owes money for groceries",
+  "Tracking shared bills by hand takes hours every month").
+- subject "product": the pain is a complaint about one existing product: its bugs, crashes,
+  sync or balance errors, ads, price rises, paywalls or free-tier limits, removed features,
+  login or support (e.g. "The app limits free users to a few expense entries per day").
+Judge from the pain and the quotes shown. If unsure, answer "problem".
+reason: one short sentence. Output JSON only."""
+
 # Workflow 4.1 user prompt template
 M2_USER_TEMPLATE = '''Domain focus: {domain_keywords}
 Platform: {platform}
