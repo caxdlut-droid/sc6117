@@ -27,7 +27,7 @@ from collections import Counter
 from .llm import LLM, StructureError
 from .m1_profile import load_profile
 from .m2_extract import accepted_items
-from .m3_score import load_scores
+from .m3_score import is_product, load_scores
 from .prompts import M4_SYSTEM
 from .schemas import FitAssessment
 from .textutil import quote_ok
@@ -124,10 +124,12 @@ def select_shortlist(cands: list[dict], evidence_top: int, llm_top: int) -> list
     """Clusters sent to the LLM rubric. cands are in evidence-rank order and carry
     profile_similarity. With evidence_top > 0 the top clusters by evidence are taken as
     they are, so a strong pain is never dropped for being far from the profile in
-    embedding space. With evidence_top = 0 the workflow's embedding pre-filter is used."""
+    embedding space. With evidence_top = 0 the workflow's embedding pre-filter is used.
+    Either way clusters about the user's own problem come before complaints about one
+    existing product (subject "product", see m3_score.classify_subjects)."""
     if evidence_top > 0:
-        return sorted(cands, key=lambda c: c["rank"])[:evidence_top]
-    return sorted(cands, key=lambda c: (-c["profile_similarity"], c["rank"]))[:llm_top]
+        return sorted(cands, key=lambda c: (is_product(c), c["rank"]))[:evidence_top]
+    return sorted(cands, key=lambda c: (is_product(c), -c["profile_similarity"], c["rank"]))[:llm_top]
 
 
 def run_fit(llm: LLM, embedder: Embedder, db: Database, s: Settings,
@@ -138,6 +140,7 @@ def run_fit(llm: LLM, embedder: Embedder, db: Database, s: Settings,
     scores = load_scores(db)
     if only_qualified:
         scores = [x for x in scores if "low_evidence" not in x["flags"]]
+    scores = sorted(scores, key=lambda c: (is_product(c), c["rank"]))   # the user's own problems first
     cands = scores[:max(s.fit_top_n, s.fit_evidence_top)]
     if not cands:
         raise SystemExit("No scored clusters to match. Run score first.")
@@ -166,6 +169,7 @@ def run_fit(llm: LLM, embedder: Embedder, db: Database, s: Settings,
                 "evidence_score": c["evidence_score"], "evidence_rank": c["rank"],
                 "profile_similarity": c.get("profile_similarity"), "flags": c["flags"],
                 "matches_idea": c["cluster_id"] in idea.get("matched_cluster_ids", []),
+                "subject": c.get("subject", "problem"),
                 "missing_profile_fields": profile.get("missing", [])}
         try:
             fit = assess(llm, ptxt, c, pain_context(c, items), available_hours(profile))
@@ -176,12 +180,16 @@ def run_fit(llm: LLM, embedder: Embedder, db: Database, s: Settings,
         exact = fit.pop("fit_exact")
         results.append({**base, **fit, "status": "ok",
                         "combined": round(c["evidence_score"] * exact, 2)})
-    results.sort(key=lambda r: (-r["combined"], r["cluster_id"]))
+    # The user's own problems first; a complaint about one existing product is shown as a main pain
+    # only when it states the founder's idea or when no problem cluster could be assessed.
+    results.sort(key=lambda r: (is_product(r), -r["combined"], r["cluster_id"]))
+    any_problem = any(not is_product(r) and r["status"] == "ok" for r in results)
     db.execute("DELETE FROM fit_results")
     for rank, r in enumerate(results, 1):
         r["rank"] = rank
         strong_idea_match = r.get("matches_idea", False) and "low_evidence" not in r["flags"]
-        r["selected"] = (rank <= s.fit_output or strong_idea_match) and r["status"] == "ok"
+        shown = not is_product(r) or not any_problem or r.get("matches_idea", False)
+        r["selected"] = ((rank <= s.fit_output and shown) or strong_idea_match) and r["status"] == "ok"
         db.put_json("fit_results", "cluster_id", r["cluster_id"], r)
     return results
 

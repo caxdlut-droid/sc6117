@@ -8,7 +8,12 @@ Guardrails:
     annotation is downgraded (emotion >= 3 -> 2, payment -> none);
   * explicit_wtp whose evidence only says the user is forced to pay ("unless you pay
     for pro") and contains no first-person willingness ("I'd pay") -> none.
-Annotations carry a prompt version; changing M3_SYSTEM re-annotates everything."""
+Annotations carry a prompt version; changing M3_SYSTEM re-annotates everything.
+
+classify_subjects() then marks each strong cluster as "problem" (the user's own task or
+situation) or "product" (a complaint about one existing app: crashes, paywalls, removed
+features...). The evidence score is unchanged; M4 ranks problem clusters first and the
+report lists product complaints apart, as gaps competitors leave open."""
 from __future__ import annotations
 
 import json
@@ -20,8 +25,8 @@ from .config import Settings
 from .db import Database
 from .llm import LLM, StructureError
 from .m2_extract import accepted_items
-from .prompts import M3_SYSTEM
-from .schemas import SignalAnnotation
+from .prompts import M3_SUBJECT_SYSTEM, M3_SYSTEM
+from .schemas import SignalAnnotation, SubjectBatch
 from .scoring import ItemSignal, score_cluster, sensitivity
 from .textutil import age_months, quote_ok, sha256_tag
 
@@ -113,6 +118,47 @@ def run_scoring(db: Database, s: Settings) -> list[dict]:
         db.put_json("scores", "cluster_id", r["cluster_id"], r)
     db.put_json("meta", "key", "m3_sensitivity", sens)
     return scored
+
+
+def classify_subjects(llm: LLM, db: Database, top: int = 40, batch: int = 20) -> dict:
+    """Marks the top clusters by evidence as subject "problem" or "product" (stored on the score
+    row). Clusters not judged (beyond `top`, invented or missing ids, a failed call) stay
+    "problem", which is the behaviour before this step existed."""
+    scores = load_scores(db)
+    judged: dict[str, tuple[str, str]] = {}
+    head = scores[:top]
+    for i in range(0, len(head), batch):
+        part = head[i:i + batch]
+        listing = []
+        for c in part:
+            quotes = " | ".join(f'"{e["quote"][:150]}"' for e in (c.get("evidence") or [])[:2])
+            listing.append(f"[{c['cluster_id']}] {c['canonical_pain']}\n  quotes: {quotes or '-'}")
+        try:
+            out = llm.json(SubjectBatch, M3_SUBJECT_SYSTEM, "CLUSTERS\n" + "\n".join(listing),
+                           purpose="m3_subject")
+        except Exception as e:  # noqa: BLE001  - a failed call keeps the default
+            log.warning("subject classification failed: %s", str(e)[:200])
+            continue
+        ids = {c["cluster_id"] for c in part}
+        judged.update({x.cluster_id: (x.subject, x.reason) for x in out.items if x.cluster_id in ids})
+    for c in scores:
+        subject, reason = judged.get(c["cluster_id"], ("problem", "not judged"))
+        c["subject"], c["subject_reason"] = subject, reason
+        db.put_json("scores", "cluster_id", c["cluster_id"], c)
+    return {"problem": sum(c["subject"] == "problem" for c in scores),
+            "product": sum(c["subject"] == "product" for c in scores)}
+
+
+def is_product(c: dict) -> bool:
+    return c.get("subject") == "product"
+
+
+def product_complaints(db: Database, n: int = 8) -> list[dict]:
+    """The strongest clusters that complain about an existing product, for the report."""
+    return [{k: c.get(k) for k in ("cluster_id", "canonical_pain", "evidence_score", "rank", "n_authors",
+                                   "n_platforms", "flags", "subject_reason")}
+            | {"evidence": (c.get("evidence") or [])[:3]}
+            for c in load_scores(db) if is_product(c)][:n]
 
 
 def load_scores(db: Database) -> list[dict]:

@@ -13,6 +13,7 @@ from datetime import datetime, timezone
 from .db import Database
 from .m1_idea import latest_idea
 from .m1_profile import load_profile
+from .m3_score import product_complaints
 from .m4_fit import load_fits
 from .m5_competitors import load_scan
 
@@ -309,6 +310,19 @@ def build_report(db: Database, path: str = "outputs/report.md") -> str:
                       "Gaps are complaints about competitors, still to be validated with target users."]
         L += ["", "**Counter-evidence and gaps**", ""]
         L += [f"- {x}" for x in counter_evidence(f, sc, scan)] or ["- none derived from the stored data"]
+        L.append("")
+    pc = product_complaints(db)
+    if pc:
+        L += ["## Complaints about existing products (gaps competitors leave open)", "",
+              "These clusters complain about one existing app (bugs, paywalls, removed features...) rather than "
+              "about the user's own problem, so they are not ranked as pains above. They show what users of "
+              "current products dislike: possible differentiation, not proof that the problem exists.", "",
+              "| cluster | evidence score (rank) | authors | complaint | example |", "|---|---|---|---|---|"]
+        for c in pc:
+            e = (c.get("evidence") or [{}])[0]
+            ex = f"\"{_cell(e['quote'][:160])}\" [source]({e['source_url']})" if e.get("quote") else "-"
+            L.append(f"| {c['cluster_id']} | {c['evidence_score']} (#{c['rank']}) | {c['n_authors']} | "
+                     f"{_cell(c['canonical_pain'])} | {ex} |")
         L.append("")
     Path(path).parent.mkdir(parents=True, exist_ok=True)
     Path(path).write_text("\n".join(L), encoding="utf-8")

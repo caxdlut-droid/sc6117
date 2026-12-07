@@ -19,7 +19,7 @@
 | | M2 痛点挖掘（HN、Reddit、Google Play、App Store、Product Hunt、文件导入；噪声过滤、抽取、引文校验、聚类、合并） | ✅ | `sv/m2_*.py` |
 | | M2 自动采集：数据库不覆盖想法时，LLM 判断想法类型（App / B2B / 线下服务 / 硬件 / 平台）并给出搜索词，代码按类型选来源：HN、Google Play、App Store、Reddit（需免费 key）、Stack Exchange、网页搜索（Tavily 免费额度或 DuckDuckGo，读论坛、Trustpilot 和普通网页的原文，搜索摘要不算证据）。最多 2 轮；不够就在报告注明“证据覆盖不足” | ✅ | `sv/m2_autocollect.py`、`sv/m2_web.py` |
 | | M2 追问（agent 步骤）：第一轮分析后，LLM 读代码算好的证据摘要，提出最多 2 个待验证问题（人群、矛盾、付费、覆盖、时效），代码按问题定向采集、重跑分析，再只用该问题自己找到的已校验引文回答；找不到就写“未找到证据” | ✅ | `sv/m2_probe.py` |
-| | M3 证据评分（频率、情绪、时效、付费；权重敏感性分析） | ✅ | `sv/m3_score.py`、`sv/scoring.py` |
+| | M3 证据评分（频率、情绪、时效、付费；权重敏感性分析）；区分“用户本身的问题”和“对现有产品的抱怨”，前者排在前面，后者在报告里单列为竞品空白点 | ✅ | `sv/m3_score.py`、`sv/scoring.py` |
 | | M4 创始人匹配（最精简 MVP、工时估算、0–4 分） | ✅ | `sv/m4_fit.py` |
 | | M5 竞品扫描（价格须为页面原文、功能矩阵、空白点、相关性过滤） | ✅ | `sv/m5_competitors.py` |
 | 第二层：用户决策 | 报告快照与 Markdown 下载、返回修改、确认想法、停在这里 | ✅ | `app.py`、`sv/sessions.py` |
@@ -34,7 +34,7 @@
 | 接口与前端 | FastAPI 接口（规划第 3 节全部接口）和同源网页 | ✅ | `app.py`、`static/index.html` |
 | 产品化基础 | 账号登录（邮箱 + 密码，可设邀请码）；每个用户独立的工作区数据库，互相看不到、互不影响；多个用户可以同时验证；服务器重启后中断的任务会标明原因；每人每天的 token、验证次数和 M11 次数上限 | ✅ | `m1_m5/sv/accounts.py`、`m1_m5/sv/workspaces.py`、`app.py` |
 | 实网自检 | `run.py live-check`：每个数据源和模型各发一个真实请求，给出 PASS / FAIL / SKIP 和原因；`--full` 再完整验证一个示例想法 | ✅ | `m1_m5/sv/live_check.py` |
-| 测试 | 离线测试，不需要 key 或网络（m1_m5 110 个、m6_m7 8 个、m9_m10 5 个、m11 22 个） | ✅ | `m1_m5/tests/`、`m6_m7/tests/`、`m9_m10/tests/`、`m11/tests/` |
+| 测试 | 离线测试，不需要 key 或网络（m1_m5 117 个、m6_m7 8 个、m9_m10 5 个、m11 22 个） | ✅ | `m1_m5/tests/`、`m6_m7/tests/`、`m9_m10/tests/`、`m11/tests/` |
 
 核心原则：**LLM 只做抽取、归类和总结，不凭空生成事实。**
 - 每条痛点都带来源链接和经代码校验的原文引文。

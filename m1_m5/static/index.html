@@ -525,6 +525,15 @@ async function showReport(rid) {
       ${(p.counter_evidence || []).length ? '<div><b>Counter-evidence:</b><ul>' + p.counter_evidence.map(c => `<li>${esc(c)}</li>`).join('') + '</ul></div>' : ''}
     </div>`;
   }
+  const pc = rep.product_complaints || [];
+  if (pc.length) {
+    h += `<div class="pain"><h3>Complaints about existing products</h3>
+      <p class="muted">Users dislike these things in apps they already use (bugs, paywalls, removed features). They are kept apart from the pains above: a possible way to stand out, not proof that the problem exists.</p>` +
+      pc.map(c => { const e = (c.evidence || [])[0];
+        return `<p><b>${esc(c.canonical_pain)}</b> <span class="muted">${c.n_authors} authors · evidence ${c.evidence_score}</span>` +
+          (e ? `<blockquote>"${esc(e.quote)}" <a href="${esc(e.source_url)}" target="_blank" rel="noopener">source</a></blockquote>` : '') + '</p>'; }).join('') +
+      '</div>';
+  }
   $('report').innerHTML = h;
 }
 
