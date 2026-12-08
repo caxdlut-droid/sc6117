@@ -139,12 +139,12 @@ class AdaptiveGenerationTests(unittest.TestCase):
         idea = {"target_customer": "local teams", "problem": "Missed updates", "solution": "A shared tool"}
         confirmed = {"idea": idea, "idea_version": 1}
         examples = (
-            ("Inventory dashboard", "operations", "workflow-hero"),
-            ("Neighborhood community marketplace", "community", "service-hero"),
-            ("Timestamped inspection checklist", "studio", "editorial-hero"),
-            ("Warehouse logistics tracker", "field", "field-hero"),
+            ("Inventory dashboard", "operations", "workflow-hero", "art-flow", "Segoe UI"),
+            ("Neighborhood community marketplace", "community", "service-hero", "art-network", "Trebuchet MS"),
+            ("Timestamped inspection checklist", "studio", "editorial-hero", "art-archive", "Georgia"),
+            ("Warehouse logistics tracker", "field", "field-hero", "art-route", "Arial Narrow"),
         )
-        for mvp_text, style, composition in examples:
+        for mvp_text, style, composition, graphic, font in examples:
             with self.subTest(style=style):
                 report = {"idea": idea, "pains": [
                     {"fit": {"cluster_id": "wrong", "idea_relation": "unrelated",
@@ -157,6 +157,8 @@ class AdaptiveGenerationTests(unittest.TestCase):
                 self.assertIn("M4", m9_m10.choose_style(report)[2])
                 rendered = m9_m10.render_landing(draft, report, "example")
                 self.assertIn(f'class="hero {composition}"', rendered)
+                self.assertIn(f'class="art {graphic}" aria-hidden="true"', rendered)
+                self.assertIn(f"--display:{font},", rendered)
 
     def test_thin_pitch_gets_report_support_without_inventing_market_metrics(self):
         from copy import deepcopy

@@ -1,7 +1,7 @@
 """Presentation styles embedded in the standalone M9 and M10 HTML outputs."""
 
 LANDING_CSS = """
-body{overflow-wrap:anywhere}
+body{overflow-wrap:anywhere;font-family:var(--body-type)}
 .wrap{width:min(1240px,100% - 48px);margin:auto}
 .masthead{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:20px 0;border-bottom:1px solid var(--line)}
 .brand{display:inline-flex;align-items:center;gap:10px;font-size:17px;font-weight:800;min-width:0}
