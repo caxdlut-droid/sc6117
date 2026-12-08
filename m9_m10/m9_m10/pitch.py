@@ -7,7 +7,8 @@ from __future__ import annotations
 
 import re
 
-from .common import (E, FONT_LINKS, QUOTES, SANS, clean_points, confirmed_brief, evidence_index,
+from .common import (E, FONT_LINKS, FRESHNESS_JS, QUOTES, SANS, clean_points, confirmed_brief,
+                     evidence_index,
                      highlight_numbers, report_stats, sources_html, esc_text)
 from .prompts import M10_SYSTEM
 from .schemas import PitchContent
@@ -174,4 +175,4 @@ if(['ArrowLeft','PageUp'].includes(e.key)){{e.preventDefault();go(i-1)}}
 if(e.key==='Home')go(0);if(e.key==='End')go(P.length-1);if(e.key==='f')fs.onclick();if(e.key==='n')notes.onclick();}});
 addEventListener('resize',fit);addEventListener('fullscreenchange',()=>setTimeout(fit,50));
 fit();go((parseInt(location.hash.slice(1))||1)-1);
-</script></body></html>"""
+</script>{FRESHNESS_JS}</body></html>"""

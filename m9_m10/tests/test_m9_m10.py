@@ -108,5 +108,18 @@ class PitchTests(unittest.TestCase):
             m9_m10.generate(FakeLLM(PITCH), "advice", CONFIRMED, REPORT)
 
 
+class PreviewFreshnessTests(unittest.TestCase):
+    """Both pages carry the script that swaps an outdated preview for the current idea's page."""
+
+    def test_pages_check_the_current_confirmation(self):
+        land = m9_m10.render_landing(m9_m10.generate(FakeLLM(LANDING), "landing", CONFIRMED, REPORT), REPORT, "gen_1")
+        deck = m9_m10.render_pitch(m9_m10.generate(FakeLLM(PITCH), "pitch", CONFIRMED, REPORT), REPORT)
+        for page in (land, deck):
+            self.assertEqual(page.count("location.replace("), 1)   # script present once
+            self.assertIn("confirmed_id", page)
+            self.assertIn("/api/generations", page)
+        self.assertEqual(deck.count('class="slide'), 6)       # the script adds no slides
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -155,3 +155,60 @@ def clip(text: str, n: int) -> str:
 
 def quotes_for(ids: list[str], idx: dict) -> list[dict]:
     return [idx[i] for i in ids if i in idx and idx[i]["source_url"]]
+
+
+# ------------------------------------------------------------------ keep an opened preview current
+# A preview link stays on the main page after the founder starts a new session or confirms a changed
+# idea, so it can point at pages generated for an earlier idea. When the page is served by the app
+# (/api/generations/<id>/html, no ?version=), this script asks the app which confirmation the founder's
+# current session has. If it differs from the one this page was generated for, it requests the page
+# for the current confirmation (POST /api/generations returns the existing one or generates it) and
+# opens that instead. If the current session has not confirmed an idea yet, it says so on top of the
+# page. Uses only existing endpoints; does nothing when the file is opened from disk.
+FRESHNESS_JS = """<script>
+(async () => {
+  const m = location.pathname.match(/^\\/api\\/generations\\/([^/]+)\\/html$/);
+  if (!m || new URLSearchParams(location.search).has('version')) return;
+  const call = async (url, opt) => {
+    const r = await fetch(url, Object.assign({credentials: 'same-origin', headers: {'Content-Type': 'application/json'}}, opt));
+    if (!r.ok) throw new Error(r.status + ' ' + (await r.text()).slice(0, 160));
+    return r.json();
+  };
+  const notice = (msg, cover) => {
+    let n = document.getElementById('sv-fresh');
+    if (!n) {
+      n = document.createElement('div'); n.id = 'sv-fresh'; n.setAttribute('role', 'status');
+      n.style.cssText = 'position:fixed;z-index:2147483647;display:grid;place-items:center;pointer-events:none';
+      n.innerHTML = '<p style="margin:0;pointer-events:auto;max-width:min(92vw,620px);padding:14px 18px;border-radius:14px;' +
+        'background:#111827;color:#fff;font:15px/1.5 system-ui,-apple-system,sans-serif;box-shadow:0 16px 40px rgba(0,0,0,.35)"></p>';
+      document.body.append(n);
+    }
+    n.style.inset = cover ? '0' : '16px 0 auto 0';
+    n.style.background = cover ? 'rgba(255,255,255,.82)' : 'transparent';
+    n.querySelector('p').textContent = msg;
+  };
+  let busy = false;
+  try {
+    const gen = await call('/api/generations/' + m[1]);
+    const me = await call('/api/me');
+    const sid = localStorage.getItem('sv_session:' + ((me.user && me.user.id) || 'local'));
+    if (!sid) return;
+    const ses = await call('/api/sessions/' + encodeURIComponent(sid));
+    if (ses.confirmed_id === gen.confirmed_id) return;           // this page is for the current idea
+    const what = gen.kind === 'pitch' ? 'pitch deck' : 'landing page';
+    if (!ses.confirmed_id) {
+      notice('This ' + what + ' was made for an earlier idea. Your current session has not confirmed an idea yet: ' +
+             'validate it and click "Confirm this idea" on the main page to get a new one.', false);
+      return;
+    }
+    busy = true;
+    notice('Your idea has changed - generating the new ' + what + '. This can take a minute.', true);
+    const fresh = await call('/api/generations', {method: 'POST',
+      body: JSON.stringify({confirmed_id: ses.confirmed_id, kind: gen.kind})});
+    location.replace('/api/generations/' + encodeURIComponent(fresh.id) + '/html');
+  } catch (e) {
+    if (busy) notice('Could not make the page for your current idea (' + e.message + '). ' +
+                     'This is the page for an earlier idea.', false);
+  }
+})();
+</script>"""

@@ -6,7 +6,8 @@ point without evidence is shown as "to be verified"; the price is always shown a
 assumption; exactly three features."""
 from __future__ import annotations
 
-from .common import (E, FONT_LINKS, SANS, clean_points, clip, confirmed_brief, evidence_index,
+from .common import (E, FONT_LINKS, FRESHNESS_JS, SANS, clean_points, clip, confirmed_brief,
+                     evidence_index,
                      platform_name, quotes_for, report_stats, sources_html, esc_text)
 from .prompts import M9_SYSTEM
 from .schemas import LandingContent
@@ -216,4 +217,4 @@ try{{const r=await fetch('{api_base}/api/generations/{E(gen_id)}/signups',{{meth
 body:JSON.stringify({{email:fd.get('email'),reason:fd.get('reason')||'',would_use:!!fd.get('would_use')}})}});
 m.textContent=r.ok?'Thanks - you are on the list.':'Could not save, please try again.';if(r.ok)e.target.reset();}}
 catch(_){{m.textContent='Could not save, please try again.';}}}});
-</script></body></html>"""
+</script>{FRESHNESS_JS}</body></html>"""
