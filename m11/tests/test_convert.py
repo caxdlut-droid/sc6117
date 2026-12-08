@@ -68,7 +68,7 @@ class ConvertTest(unittest.TestCase):
     def test_1_3_competitors_from_the_idea_pain_and_caveats_once(self):
         for p in REPORTS:
             report = load(p)
-            new = convert.report_to_case(report, p.stem)
+            new = convert.report_to_case(report, p.stem, **convert.LEGACY_1_3)
             old = convert.report_to_case(report, p.stem, **convert.LEGACY_1_2)
             comps = [e for e in new["evidence"] if e["id"].startswith("M5-")]
             self.assertTrue(0 < len(comps) <= 5)
@@ -86,6 +86,25 @@ class ConvertTest(unittest.TestCase):
             # pains, quotes and gaps are the same as in 1.2
             core = lambda c: [e for e in c["evidence"] if e["type"] not in ("Alternative", "Report caveat")]  # noqa: E731
             self.assertEqual(core(new), core(old))
+
+    def test_1_4_adds_product_complaints_as_competitor_gaps(self):
+        report = load(REPORTS[0])
+        shown = report["pains"][0]["fit"]["cluster_id"]
+        pcs = [{"cluster_id": f"C9{i}", "canonical_pain": f"App {i} keeps crashing", "n_authors": 6 + i,
+                "n_platforms": 2, "evidence": [{"quote": f"The app crashed again {i}", "source_url": f"https://x/{i}",
+                                                 "post_date": "2026-01-01"}]} for i in range(4)]
+        report = {**report, "product_complaints": [{"cluster_id": shown, "canonical_pain": "dup"}] + pcs}
+        case = convert.report_to_case(report, "x")
+        gaps = [e for e in case["evidence"] if e["id"].startswith("C9")]
+        self.assertEqual([e["id"] for e in gaps], ["C90", "C91"])       # 3 at most, the shown pain skipped
+        self.assertEqual(gaps[0]["type"], "Competitor gap")
+        self.assertIn("6 authors complain about an existing product", gaps[0]["text"])
+        self.assertEqual(gaps[0]["original"], "The app crashed again 0")
+        ids = [e["id"] for e in case["evidence"]]
+        self.assertEqual(len(ids), len(set(ids)))
+        before = convert.report_to_case(report, "x", **convert.LEGACY_1_3)
+        self.assertEqual(len(case["evidence"]) - len(before["evidence"]), 2)
+        self.assertNotIn("https://", prompts.render_case(case))
 
     def test_without_an_idea_match_the_top_pain_gives_the_competitors(self):
         report = load(REPORTS[0])

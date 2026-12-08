@@ -1,5 +1,5 @@
 {
-  "advice_id": "adv_811e6d4bda5d8803",
+  "advice_id": "adv_1587aa87dd145165",
   "report_id": "rep_example",
   "verdict": "drop",
   "confidence": "medium",
@@ -421,7 +421,7 @@
   ],
   "meta": {
     "prompt_version": "m11_v3",
-    "converter_version": "1.3",
+    "converter_version": "1.4",
     "model": "gpt-4.1-mini",
     "temperature": 0.2,
     "runs_requested": 3,
