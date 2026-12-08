@@ -14,21 +14,51 @@ h2{font-size:clamp(1.9rem,3.2vw,3.25rem);line-height:1.07}
 .sub{color:var(--muted);font-size:clamp(1rem,1.8vw,1.25rem);max-width:44ch;margin:0 0 24px}
 .primary,button{display:inline-block;background:var(--accent);color:var(--button-ink);text-decoration:none;padding:12px 18px;border-radius:8px;font:700 1rem/1.4 system-ui;border:0;cursor:pointer}
 .primary:hover,button:hover{filter:brightness(.9)}:focus-visible{outline:3px solid var(--accent);outline-offset:4px}
-.concept{position:relative;isolation:isolate;min-width:0;padding:clamp(18px,4vw,54px);background:var(--tint);border-radius:var(--surface-radius);overflow:hidden}
-.concept::before,.concept::after{content:"";position:absolute;z-index:-1;width:320px;aspect-ratio:1;border:1px solid var(--accent);opacity:.26;border-radius:50%;right:-128px;top:-165px}
-.concept::after{width:410px;right:-163px;top:-204px}
-.concept-window{background:var(--card);min-width:0;border:1px solid var(--line);border-radius:14px;box-shadow:0 18px 42px #15151725}
-.concept-header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:12px 16px;border-bottom:1px solid var(--line)}
-.concept-label{color:var(--muted);font-size:.75rem;font-weight:700}
-.concept-body{padding:clamp(14px,2.5vw,24px)}
-.concept-body>p{font-weight:650;line-height:1.35;margin-bottom:14px}
+
 .capabilities{display:grid;gap:0;list-style:none;padding:0;margin:0}
-.capabilities li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:start;padding:9px 0;border-top:1px solid var(--line)}
-.capabilities .symbol{display:grid;place-items:center;width:24px;height:24px;border-radius:6px;background:var(--tint);color:var(--accent);font-size:.8rem}
-.capabilities strong,.capabilities small{display:block}.capabilities small{color:var(--muted)}
-body[data-style=operations] .concept::before,body[data-style=operations] .concept::after{border-radius:8%}
-body[data-style=field] .concept::before,body[data-style=field] .concept::after{border-radius:0;rotate:27deg}
-body[data-style=studio] .hero{grid-template-columns:minmax(0,1fr) minmax(0,.68fr)}
+.capabilities li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:start;padding:12px 0;border-top:1px solid var(--line)}
+.capabilities .symbol{display:grid;place-items:center;width:29px;height:29px;flex:none;border-radius:6px;background:var(--tint);color:var(--accent);font:700 .74rem/1 ui-monospace,monospace}
+.capabilities strong,.capabilities small{display:block}.capabilities small{color:var(--muted);line-height:1.4;margin-top:4px}
+
+/* Workflow: a wide process board follows the lead statement. */
+.workflow-hero{display:block;padding:clamp(30px,5vw,72px) 0 42px}
+.workflow-hero .intro{max-width:1000px}
+.workflow-hero h1{text-wrap:pretty}
+.workflow{margin-top:clamp(22px,4vw,46px);border:1px solid var(--line);border-radius:14px;background:var(--card);overflow:hidden}
+.workflow-title{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);align-items:center;gap:12px;background:var(--tint);padding:clamp(14px,2.5vw,28px)}
+.workflow-title h2{font-size:clamp(1.35rem,2.6vw,2.25rem)}
+.workflow .capabilities{grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr))}
+.workflow .capabilities li{padding:clamp(14px,2.5vw,28px);border-inline-end:1px solid var(--line)}
+
+/* Service: a centered introduction with a warm service panel. */
+.service-hero{display:block;text-align:center;padding:clamp(32px,6vw,82px) 0 42px}
+.service-hero .intro{max-width:880px;margin:auto}
+.service-hero .sub{margin-inline:auto}
+.service-panel{margin:clamp(24px,4vw,44px) auto 0;max-width:1040px;padding:clamp(18px,4vw,40px);text-align:left;
+border-radius:var(--surface-radius);background:var(--tint)}
+.service-panel h2{font-size:clamp(1.5rem,3vw,2.5rem);margin-bottom:6px}
+.service-panel .capabilities{grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:10px;margin-top:18px}
+.service-panel .capabilities li{display:block;background:var(--card);border:0;border-radius:16px;padding:14px}
+.service-panel .symbol,.editorial-method .symbol{display:none}
+.editorial-method .capabilities li{display:block}
+
+/* Editorial: make customer evidence part of the opening spread. */
+.editorial-hero{grid-template-columns:minmax(0,1.38fr) minmax(0,.62fr);align-items:end}
+.editorial-hero .problem{display:block;border:0;border-inline-start:1px solid var(--line);padding:0 0 0 clamp(12px,2vw,24px)}
+.editorial-hero .problem h2{font-size:clamp(1.25rem,2.4vw,2rem);margin-bottom:12px}
+.editorial-method{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:clamp(16px,5vw,64px);
+border-block:1px solid var(--line);padding:clamp(22px,5vw,54px) 0}
+.editorial-method h2,.field-spec h2{margin-bottom:10px}
+
+/* Field: a high-contrast lead and a compact operating checklist. */
+.field-hero{background:#12263e;color:#f8fafc;margin:20px 0;padding:clamp(20px,5vw,64px);border-radius:4px}
+.field-hero .sub{color:#d6e7fc}
+.field-hero .primary{background:#d6e7fc;color:#12263e}
+.field-spec{border-left:1px solid #61738a;padding-left:clamp(14px,3vw,32px)}
+.field-spec h2{font-size:clamp(1.4rem,2.6vw,2.35rem)}
+.field-spec .capabilities{margin-top:14px}
+.field-spec .capabilities li{border-color:#61738a}
+.field-spec .capabilities small{color:#d6e7fc}
 .problem{display:grid;grid-template-columns:minmax(0,.72fr) minmax(0,1.28fr);gap:24px;padding:clamp(28px,5vw,64px) 0;border-block:1px solid var(--line)}
 .pts{list-style:none;padding:0;margin:0;font-size:1.08rem}.pts>li{padding:10px 0}.pts>li+li{border-top:1px solid var(--line)}
 .tag{white-space:normal}.src{font-size:.8rem;color:var(--muted);margin-top:5px}.src summary{cursor:pointer}
@@ -40,7 +70,14 @@ form{display:grid;gap:12px}form label{font-weight:600;font-size:.92rem}
 input,textarea{font:inherit;padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--fg)}
 textarea,input[type=email]{display:block;width:100%;margin-top:4px}textarea{resize:vertical}
 #msg{margin:0;font-size:.9rem}#msg:empty{display:none}
-@media(max-width:740px){.wrap{width:calc(100% - 32px)}.hero,body[data-style=studio] .hero,.problem,.layout{grid-template-columns:minmax(0,1fr)}.hero{padding:36px 0}.problem,.layout{gap:16px}}
+@media(max-width:740px){
+.wrap{width:calc(100% - 32px)}
+.hero,.editorial-hero,.editorial-method,.problem,.layout,.workflow-title{grid-template-columns:minmax(0,1fr);gap:16px}
+.hero{padding-block:30px}
+.editorial-hero .problem,.field-spec{border-inline-start:0;border-top:1px solid var(--line);padding:16px 0 0}
+.workflow .capabilities,.service-panel .capabilities{grid-template-columns:minmax(0,1fr)}
+.workflow .capabilities li{border-inline-end:0}
+}
 """
 
 PITCH_CSS = """

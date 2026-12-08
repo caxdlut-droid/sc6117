@@ -247,6 +247,7 @@ class ApiTest(unittest.TestCase):
         self.assertEqual(regen.json()["version"], 3)
 
         self.assertEqual(pitch["style"], land["style"])
+        self.assertEqual(rep["style"], land["style"])
         from unittest.mock import patch
         from sv.llm import StructureError
 

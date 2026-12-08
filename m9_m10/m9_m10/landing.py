@@ -52,23 +52,36 @@ def render_landing(content: dict, report: dict, gen_id: str, api_base: str = "")
     name = E(content["product_name"])
     mark = E(content["product_name"][0].upper()) if content["product_name"] else ""
     features = "".join(
-        f'<li><span class="symbol" aria-hidden="true">✓</span><div><strong>{E(feature["title"])}</strong>'
-        f'<small>{E(feature["description"])}</small></div></li>' for feature in content["features"]
+        f'<li><span class="symbol" aria-hidden="true">{number:02}</span><div><strong>{E(feature["title"])}</strong>'
+        f'<small>{E(feature["description"])}</small></div></li>'
+        for number, feature in enumerate(content["features"], 1)
     )
     nameplate = f'<span class="brand"><span class="mark" aria-hidden="true">{mark}</span>{name}</span>'
+    intro = f"""<div class="intro"><h1>{E(content['headline'])}</h1><p class="sub">{E(content['subheadline'])}</p>
+<a class="primary" href="#signup">{E(content['cta_text'])} <span aria-hidden="true">↗</span></a></div>"""
+    evidence = f'<section class="problem"><h2>The problem</h2><ul class="pts">{pts}</ul></section>'
+    solution = E(content["solution"])
+    steps = f'<ul class="capabilities">{features}</ul>' if features else ""
+    if theme == "operations":
+        main = f"""<section class="hero workflow-hero">{intro}
+<div class="workflow"><div class="workflow-title"><h2>How it works</h2><p>{solution}</p></div>{steps}</div>
+</section>{evidence}"""
+    elif theme == "community":
+        main = f"""<section class="hero service-hero">{intro}
+<div class="service-panel"><h2>How it works</h2><p>{solution}</p>{steps}</div>
+</section>{evidence}"""
+    elif theme == "field":
+        main = f"""<section class="hero field-hero">{intro}<div class="field-spec">
+<h2>How it works</h2><p>{solution}</p>{steps}</div></section>{evidence}"""
+    else:
+        main = f"""<div class="hero editorial-hero">{intro}{evidence}</div>
+<section class="editorial-method"><div><h2>How it works</h2><p>{solution}</p></div>{steps}</section>"""
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>{E(content['product_name'])}</title>
 <style>{BASE_CSS}{style_css(report)}{LANDING_CSS}</style></head>
 <body data-style="{theme}"><div class="wrap">
 <header class="masthead">{nameplate}<a href="#signup">{E(content['cta_text'])}</a></header>
-<main><section class="hero">
-<div><h1>{E(content['headline'])}</h1><p class="sub">{E(content['subheadline'])}</p>
-<a class="primary" href="#signup">{E(content['cta_text'])} <span aria-hidden="true">↗</span></a></div>
-<div class="concept"><div class="concept-window">
-<div class="concept-header">{nameplate}<span class="concept-label">Product concept</span></div>
-<div class="concept-body"><p>{E(content['solution'])}</p><ul class="capabilities">{features}</ul></div>
-</div></div></section>
-<section class="problem"><h2>The problem</h2><ul class="pts">{pts}</ul></section>
+<main>{main}
 <div class="layout"><section><h2>Pricing</h2><p class="price">{E(content['pricing']['text'])}</p>
 <p><span class="tag assume">proposed price - assumption, not yet validated</span></p></section>
 <section id="signup"><h2>{E(content['cta_text'])}</h2>
