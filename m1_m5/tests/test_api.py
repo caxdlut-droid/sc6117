@@ -235,7 +235,7 @@ class ApiTest(unittest.TestCase):
         # the same request returns the existing asset; edits become new versions
         again = self.c.post("/api/generations", json={"confirmed_id": cid, "kind": "landing"}).json()
         self.assertEqual((again["id"], again["version"]), (land["id"], 1))
-        edited = dict(lc, headline="Never argue about bills again")
+        edited = dict(lc, headline="Never argue about bills again", page_options={"announcement": "Pilot signups open"})
         r = self.c.put(f"/api/generations/{land['id']}", json={"content": edited})
         self.assertEqual((r.json()["version"], r.json()["source"]), (2, "edit"))
         self.assertTrue(r.json()["content"]["pricing"]["is_assumption"])
@@ -245,6 +245,7 @@ class ApiTest(unittest.TestCase):
         self.assertEqual(bad.status_code, 422)
         regen = self.c.post("/api/generations", json={"confirmed_id": cid, "kind": "landing", "regenerate": True})
         self.assertEqual(regen.json()["version"], 3)
+        self.assertEqual(regen.json()["content"]["page_options"]["announcement"], "Pilot signups open")
 
         self.assertEqual(pitch["style"], land["style"])
         self.assertEqual(rep["style"], land["style"])

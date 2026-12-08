@@ -11,7 +11,7 @@ from .style import choose_style
 from .common import evidence_index, report_brief
 from .landing import check_landing, generate_landing, render_landing
 from .pitch import SLIDE_ORDER, check_pitch, generate_pitch, prepare_pitch, render_pitch
-from .schemas import LandingContent, PitchContent
+from .schemas import LandingContent, LandingOptions, PitchContent
 
 KINDS = ("landing", "pitch")
 
@@ -53,7 +53,11 @@ def validate_edit(kind: str, content: dict, report: dict, idea: dict | None = No
             if isinstance(point, dict) else point for point in clean["problem_points"]
         ]
     if kind == "landing":
-        return check_landing(LandingContent.model_validate(clean).model_dump(), idx, idea or report.get("idea"))
+        options = clean.pop("page_options", None)
+        result = check_landing(LandingContent.model_validate(clean).model_dump(), idx, idea or report.get("idea"))
+        if options is not None:
+            result["page_options"] = LandingOptions.model_validate(options).model_dump()
+        return result
     if kind == "pitch":
         return check_pitch(PitchContent.model_validate(clean).model_dump(), idx, idea or report.get("idea"))
     raise ValueError(f"unknown kind {kind!r}; use one of {KINDS}")

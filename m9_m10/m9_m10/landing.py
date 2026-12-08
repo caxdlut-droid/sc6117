@@ -14,8 +14,9 @@ from .drafts import landing_draft
 from .style import choose_style, style_css
 from .templates_css import LANDING_CSS
 from .landing_art import LANDING_ART, LANDING_ART_CSS
+from .landing_storefront import STOREFRONT_CSS, STOREFRONT_SCRIPT, difference_section, page_link, storefront
 from .prompts import M9_SYSTEM
-from .schemas import LandingContent
+from .schemas import LandingContent, LandingOptions
 
 
 def generate_landing(llm, confirmed: dict, report: dict) -> dict:
@@ -51,6 +52,20 @@ def render_landing(content: dict, report: dict, gen_id: str, api_base: str = "")
                   f'{sources_html(p["evidence_ids"], idx)}</li>' for p in content["problem_points"])
     theme, _, _ = choose_style(report)
     name = E(content["product_name"])
+    options = LandingOptions.model_validate(content.get("page_options") or {})
+    extras = storefront(options, E(content["headline"]))
+    primary = page_link(options.product_action, "primary")
+    signup_label = E(content["cta_text"])
+    signup_link = f'<a href="#signup">{signup_label}</a>'
+    nav_action = primary or signup_link
+    help_links = []
+    if primary:
+        help_links.append(signup_link)
+    if extras["support"]:
+        help_links.append('<a href="#support">Contact &amp; FAQs</a>')
+    help_html = f'<div class="help-links">{" ".join(help_links)}</div>' if help_links else ""
+    if not primary:
+        primary = f'<a class="primary" href="#signup">{signup_label} <span aria-hidden="true">↗</span></a>'
     mark = E(content["product_name"][0].upper()) if content["product_name"] else ""
     features = "".join(
         f'<li><span class="symbol" aria-hidden="true">{number:02}</span><div><strong>{E(feature["title"])}</strong>'
@@ -59,7 +74,11 @@ def render_landing(content: dict, report: dict, gen_id: str, api_base: str = "")
     )
     nameplate = f'<span class="brand"><span class="mark" aria-hidden="true">{mark}</span>{name}</span>'
     intro = f"""<div class="intro"><h1>{E(content['headline'])}</h1><p class="sub">{E(content['subheadline'])}</p>
-<a class="primary" href="#signup">{E(content['cta_text'])} <span aria-hidden="true">↗</span></a></div>"""
+{primary}{help_html}{extras['offer']}</div>"""
+    product_hero = ""
+    if extras["gallery"]:
+        product_hero = f'<div class="product-hero">{extras["gallery"]}{intro}</div>'
+        intro = ""
     evidence = f'<section class="problem"><h2>The problem</h2><ul class="pts">{pts}</ul></section>'
     solution = E(content["solution"])
     artwork = LANDING_ART[theme]
@@ -80,17 +99,19 @@ def render_landing(content: dict, report: dict, gen_id: str, api_base: str = "")
 <section class="editorial-method"><div><h2>How it works</h2><p>{solution}</p>{artwork}</div>{steps}</section>"""
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>{E(content['product_name'])}</title>
-<style>{BASE_CSS}{style_css(report, landing=True)}{LANDING_CSS}{LANDING_ART_CSS}</style></head>
-<body data-style="{theme}"><div class="wrap">
-<header class="masthead">{nameplate}<a href="#signup">{E(content['cta_text'])}</a></header>
-<main>{main}
+<style>{BASE_CSS}{style_css(report, landing=True)}{LANDING_CSS}{LANDING_ART_CSS}{STOREFRONT_CSS}</style></head>
+<body data-style="{theme}">{extras['announcement']}<div class="wrap">
+<header class="masthead">{nameplate}{nav_action}</header>
+{extras['breadcrumbs']}
+<main class="{'preview-has-gallery' if product_hero else ''}">{product_hero}{main}
+{difference_section(options, report)}
 <div class="layout"><section><h2>Pricing</h2><p class="price">{E(content['pricing']['text'])}</p>
 <p><span class="tag assume">proposed price - assumption, not yet validated</span></p></section>
 <section id="signup"><h2>{E(content['cta_text'])}</h2>
 <form id="f" data-signup-url="{E(signup_url)}"><label>Email<input name="email" type="email" required autocomplete="email" placeholder="you@example.com"></label>
 <label>{E(content['signup_question'])}<textarea name="reason" rows="3" maxlength="1000"></textarea></label>
 <label><input type="checkbox" name="would_use"> I would use this</label>
-<button>{E(content['cta_text'])}</button><p id="msg" class="sub" role="status"></p></form></section></div></main></div>
+<button>{E(content['cta_text'])}</button><p id="msg" class="sub" role="status"></p></form></section></div>{extras['support']}</main></div>
 <script>
 const form=document.getElementById('f'), message=document.getElementById('msg');
 form.addEventListener('submit',async e=>{{e.preventDefault();const fd=new FormData(form);
@@ -101,4 +122,5 @@ if(!r.ok)throw new Error('Signup failed');
 form.reset();message.textContent='Thanks - your response was saved.';
 }}catch{{message.textContent='Could not save, please try again.';}}
 finally{{button.disabled=false;}}}});
+{STOREFRONT_SCRIPT}
 </script></body></html>"""
