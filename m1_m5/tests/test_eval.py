@@ -138,6 +138,18 @@ class EvalRunTest(unittest.TestCase):
         self.assertEqual((fake_system.calls, self.client.calls), (2, 2))
         self.assertIn("verified:2", res["rows"][0]["base_quote_status"])
 
+    def test_m11_only_compares_before_and_after(self):
+        self.run_eval()
+        new = {"verdict": "pivot", "converter": "1.3",
+               "agreement": {"runs": 3, "majority": 3, "votes": {"pivot": 3}, "has_majority": True}}
+        md = ev.rerun_m11(str(self.ideas), str(self.out), m11_fn=lambda rep, rid: new, log=lambda *_: None)
+        self.assertIn("| a | proceed/pivot | drop | drop 2, pivot 1 | pivot | pivot 3 |", md)
+        self.assertIn("- within expected, before: 1/2", md)
+        self.assertIn("- within expected, after: 1/2", md)
+        self.assertIn("- verdicts after: pivot 2", md)
+        self.assertTrue((self.out / "a" / "m11_rerun.json").exists())
+        self.assertEqual(fake_system.calls, 2)                    # nothing else ran again
+
     def test_resume_skips_finished_ideas(self):
         self.run_eval()
         self.run_eval()

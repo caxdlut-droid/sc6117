@@ -265,6 +265,7 @@ uv run python run.py eval                                   # all ideas -> outpu
 uv run python run.py eval --only flaky_ci clinic_noshow     # a subset
 uv run python run.py eval --summary-only                    # rebuild tables, e.g. after labelling
 uv run python run.py eval --recheck                         # check all quote / price links again (no model calls)
+uv run python run.py eval --m11-only                        # only M11 again on the saved reports -> m11_rerun.md
 ```
 Link check statuses: `verified`, `quote_not_found` / `price_not_found` (page read, text not on it),
 `robots_blocked` (robots.txt forbids it, or robots.txt could not be read), `not_found` (404/410),

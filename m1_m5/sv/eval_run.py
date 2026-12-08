@@ -222,6 +222,7 @@ def _m11(rep: dict, report_id: str) -> dict:
         return {"verdict": a["verdict"], "confidence": a["confidence"], "agreement": a["agreement"],
                 "reasons": a["reasons"][:3], "gate_notes": a.get("gate_notes"),
                 "seconds": round(time.time() - t0, 1), "model": ms.model,
+                "converter": a["meta"].get("converter_version"),
                 "tokens": {"prompt": a["meta"]["prompt_tokens"], "completion": a["meta"]["completion_tokens"]}}
     except Exception as e:  # noqa: BLE001
         return {"error": str(e)[:300]}
@@ -446,6 +447,49 @@ def run_eval(s: Settings, ideas_path: str = "eval/ideas.json", out_dir: str = "o
                     for r in _evidence_rows(rep)]
             (folder / "live_quotes.json").write_text(json.dumps(live, ensure_ascii=False, indent=1), "utf-8")
     return summarize(root, ideas)
+
+
+def rerun_m11(ideas_path: str = "eval/ideas.json", out_dir: str = "outputs/eval/latest",
+               m11_fn=None, log=print) -> str:
+    """M11 again on the reports already saved in out_dir (current converter, no other stage
+    re-run): isolates the effect of an M11 change. Writes m11_rerun.json per idea and
+    m11_rerun.md; returns the markdown."""
+    m11_fn = m11_fn or _m11
+    _, ideas = load_set(ideas_path)
+    root, rows = Path(out_dir), []
+    for idea in ideas:
+        f = root / idea["id"]
+        if not (f / "report.json").exists():
+            continue
+        log(f"M11 again: {idea['id']} ...")
+        new = m11_fn(json.loads((f / "report.json").read_text("utf-8")), idea["id"])
+        (f / "m11_rerun.json").write_text(json.dumps(new, ensure_ascii=False, indent=1, default=str), "utf-8")
+        old = (_read(f / "system.json", {}).get("m11") or {})
+        rows.append((idea, old, new))
+    ok = lambda m, i: m.get("verdict") in i.get("acceptable", [])  # noqa: E731
+    votes = lambda m: ", ".join(f"{k} {v}" for k, v in sorted(((m.get("agreement") or {}).get("votes") or {}).items())) \
+        if isinstance(m.get("agreement"), dict) else ""  # noqa: E731
+    lines = ["# M11 on the same reports: before vs after", "",
+             "Only M11 runs again (same saved M1-M5 reports); `converter` is the report-to-M11 converter version.", "",
+             "| idea | expected | before | votes | after | votes |", "|---|---|---|---|---|---|"]
+    for idea, old, new in rows:
+        lines.append(f"| {idea['id']} | {'/'.join(idea.get('acceptable', []))} | {old.get('verdict')} | {votes(old)} | "
+                     f"{new.get('verdict') or new.get('error', '')[:60]} | {votes(new)} |")
+
+    def dist(ms):
+        c: dict[str, int] = {}
+        for m in ms:
+            c[m.get("verdict") or "error"] = c.get(m.get("verdict") or "error", 0) + 1
+        return ", ".join(f"{k} {v}" for k, v in sorted(c.items()))
+    conv = {r[2].get("converter") for r in rows} - {None}
+    lines += ["", f"- converter after: {', '.join(sorted(conv)) or '-'}",
+              f"- verdicts before: {dist([r[1] for r in rows])}", f"- verdicts after: {dist([r[2] for r in rows])}",
+              f"- within expected, before: {sum(ok(o, i) for i, o, _ in rows)}/{len(rows)}",
+              f"- within expected, after: {sum(ok(n, i) for i, _, n in rows)}/{len(rows)}"]
+    md = "\n".join(lines) + "\n"
+    if rows:
+        (root / "m11_rerun.md").write_text(md, encoding="utf-8")
+    return md
 
 
 def _read(p: Path, default):
