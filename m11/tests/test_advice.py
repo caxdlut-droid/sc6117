@@ -30,6 +30,18 @@ class AdviceTest(unittest.TestCase):
         self.assertEqual(c["messages"][0]["content"], prompts.M11_V3_SYSTEM)
         self.assertEqual(c["response_format"], {"type": "json_schema", "json_schema": prompts.M11_SCHEMA})
 
+    def test_prompt_v4_is_selectable(self):
+        from sv11 import prompts_v4
+        fake = FakeOpenAI()
+        llm, s = make(fake, prompt_version="m11_v4")
+        a = adv.advise(llm, s, REPORT)
+        self.assertEqual(fake.calls[0]["messages"][0]["content"], prompts_v4.M11_V4_SYSTEM)
+        self.assertEqual(fake.calls[0]["response_format"], {"type": "json_schema", "json_schema": prompts.M11_SCHEMA})
+        self.assertEqual(a["meta"]["prompt_version"], "m11_v4")
+        self.assertNotEqual(a["advice_id"], adv.advice_id(REPORT, Settings(db_path=":memory:")))
+        with self.assertRaises(ValueError):
+            adv.advise(*make(FakeOpenAI(), prompt_version="m11_v9"), REPORT)
+
     def test_unanimous(self):
         llm, s = make(FakeOpenAI(verdicts=("drop",), confidence="high"))
         a = adv.advise(llm, s, REPORT, "rep_1")

@@ -1,4 +1,5 @@
-"""M11 advice: M1-M5 report -> converted case -> frozen v3 prompt x N runs -> majority verdict.
+"""M11 advice: M1-M5 report -> converted case -> prompt (frozen v3, or v4 with
+M11_PROMPT=m11_v4) x N runs -> majority verdict.
 
 Per run, exactly as in the development evaluation (M11_English_v3_evaluated, m11/run.py):
   model call -> G4-G5 validation (verdict, confidence, known evidence ids, pivot fields)
@@ -15,10 +16,11 @@ import json
 from collections import Counter
 from datetime import datetime, timezone
 
-from . import convert, prompts, rules
+from . import convert, prompts, prompts_v4, rules
 from .config import Settings
 from .llm import LLM
 
+SYSTEMS = {prompts.PROMPT_VERSION: prompts.M11_V3_SYSTEM, prompts_v4.PROMPT_VERSION: prompts_v4.M11_V4_SYSTEM}
 RETRY_OFFSET = 1000   # cache slot of a validation retry, so it never collides with a first call
 
 
@@ -26,9 +28,15 @@ class AdviceError(Exception):
     """No valid run, or nothing in the report to judge."""
 
 
+def system_prompt(version: str) -> str:
+    if version not in SYSTEMS:
+        raise ValueError(f"unknown M11 prompt version {version!r} (choose {', '.join(SYSTEMS)})")
+    return SYSTEMS[version]
+
+
 def advice_id(report: dict, s: Settings) -> str:
     """Same report + same prompt, converter, model and run count -> same advice."""
-    blob = json.dumps([report, prompts.PROMPT_VERSION, convert.CONVERTER_VERSION, s.model, s.temperature,
+    blob = json.dumps([report, s.prompt_version, convert.CONVERTER_VERSION, s.model, s.temperature,
                        s.runs, s.max_pains, s.quotes_per_pain, s.gaps_per_pain], sort_keys=True, ensure_ascii=False)
     return "adv_" + hashlib.sha256(blob.encode()).hexdigest()[:16]
 
@@ -41,8 +49,7 @@ def build_case(report: dict, s: Settings, case_id: str = "report") -> dict:
     return case
 
 
-def run_once(llm: LLM, case: dict, run: int) -> dict:
-    instruction = prompts.M11_V3_SYSTEM
+def run_once(llm: LLM, case: dict, run: int, instruction: str = prompts.M11_V3_SYSTEM) -> dict:
     f = rules.features(case)
     user = prompts.render_case(case)
     out, usage = llm.call(instruction, user, prompts.M11_SCHEMA, run=run)
@@ -93,7 +100,8 @@ def aggregate(runs: list[dict]) -> tuple[dict, dict, list[str]]:
 
 def advise(llm: LLM, s: Settings, report: dict, report_id: str | None = None) -> dict:
     case = build_case(report, s, report_id or "report")
-    runs = [run_once(llm, case, r) for r in range(s.runs)]
+    instruction = system_prompt(s.prompt_version)
+    runs = [run_once(llm, case, r, instruction) for r in range(s.runs)]
     chosen, agreement, notes = aggregate(runs)
     o = chosen["output"]
     return {
@@ -105,7 +113,7 @@ def advise(llm: LLM, s: Settings, report: dict, report_id: str | None = None) ->
         "gate_notes": chosen["gate_notes"], "service_notes": notes,
         "idea": case["idea"], "evidence": case["evidence"],
         "runs": [{k: v for k, v in r.items() if k != "output"} for r in runs],
-        "meta": {"prompt_version": prompts.PROMPT_VERSION, "converter_version": convert.CONVERTER_VERSION,
+        "meta": {"prompt_version": s.prompt_version, "converter_version": convert.CONVERTER_VERSION,
                  "model": s.model, "temperature": s.temperature, "runs_requested": s.runs,
                  "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
                  "prompt_tokens": sum(r["prompt_tokens"] for r in runs),

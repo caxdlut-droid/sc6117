@@ -213,6 +213,24 @@ class EvalRunTest(unittest.TestCase):
         self.assertTrue((self.out / "m11_rerun_1.3.md").exists())
         self.assertEqual(fake_system.calls, 2)                    # nothing else ran again
 
+    def test_m11_only_keeps_prompt_versions_apart(self):
+        self.run_eval()
+        new = {"verdict": "proceed", "converter": "1.4", "prompt": "m11_v4",
+               "agreement": {"runs": 3, "majority": 3, "votes": {"proceed": 3}, "has_majority": True}}
+        md = ev.rerun_m11(str(self.ideas), str(self.out), m11_fn=lambda rep, rid: new, log=lambda *_: None)
+        self.assertTrue((self.out / "a" / "m11_rerun_v4-1.4.json").exists())
+        self.assertTrue((self.out / "m11_rerun_v4-1.4.md").exists())
+        self.assertIn("- separation, before: not drop 0/1 where proceed was acceptable vs 0/1", md)
+        self.assertIn("- separation, after: not drop 1/1 where proceed was acceptable vs 1/1", md)
+
+    def test_separation(self):
+        good, weak = {"acceptable": ["proceed", "pivot"]}, {"acceptable": ["pivot", "drop"]}
+        sep = ev.separation([(good, {"verdict": "proceed"}), (good, {"verdict": "drop"}),
+                             (weak, {"verdict": "drop"}), (weak, {"verdict": "pivot"}), (weak, {"error": "x"})])
+        self.assertEqual(sep, {"good": (1, 2), "weak": (1, 2), "proceed_good": 1, "proceed_weak": 0})
+        self.assertEqual(ev.m11_version({"converter": "1.4"}), "1.4")
+        self.assertEqual(ev.m11_version({"converter": "1.4", "prompt": "m11_v4"}), "v4-1.4")
+
     def test_resume_skips_finished_ideas(self):
         self.run_eval()
         self.run_eval()

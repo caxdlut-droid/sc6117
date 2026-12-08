@@ -19,7 +19,6 @@ from . import advice as adv
 from .config import Settings
 from .db import Database
 from .llm import LLM
-from .prompts import PROMPT_VERSION
 from .schemas import AdviceIn, AdviceOut
 
 STATIC = Path(__file__).resolve().parent.parent / "static"
@@ -38,7 +37,7 @@ def make_router(s: Settings | None = None, llm_client=None) -> APIRouter:
 
     @r.get("/api/m11/health")
     def health():
-        return {"ok": True, "enabled": s.enabled, "prompt_version": PROMPT_VERSION, "model": s.model,
+        return {"ok": True, "enabled": s.enabled, "prompt_version": s.prompt_version, "model": s.model,
                 "runs": s.runs, "key_set": bool(s.openai_api_key or llm_client)}
 
     @r.post("/api/m11/advice", response_model=AdviceOut)

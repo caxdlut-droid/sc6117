@@ -292,7 +292,7 @@ def _m11(rep: dict, report_id: str) -> dict:
         return {"verdict": a["verdict"], "confidence": a["confidence"], "agreement": a["agreement"],
                 "reasons": a["reasons"][:3], "gate_notes": a.get("gate_notes"),
                 "seconds": round(time.time() - t0, 1), "model": ms.model,
-                "converter": a["meta"].get("converter_version"),
+                "converter": a["meta"].get("converter_version"), "prompt": a["meta"].get("prompt_version"),
                 "tokens": {"prompt": a["meta"]["prompt_tokens"], "completion": a["meta"]["completion_tokens"]}}
     except Exception as e:  # noqa: BLE001
         return {"error": str(e)[:300]}
@@ -519,6 +519,33 @@ def run_eval(s: Settings, ideas_path: str = "eval/ideas.json", out_dir: str = "o
     return summarize(root, ideas)
 
 
+def m11_version(m: dict) -> str:
+    """Label of an M11 result: the converter version, prefixed by the prompt when it is not the frozen v3
+    ("1.4" = prompt v3 + converter 1.4, "v4-1.4" = prompt v4 + converter 1.4)."""
+    conv, prompt = m.get("converter") or "x", m.get("prompt") or "m11_v3"
+    return conv if prompt == "m11_v3" else f"{prompt.removeprefix('m11_')}-{conv}"
+
+
+def separation(rows: list[tuple[dict, dict]]) -> dict:
+    """Does M11 tell the groups apart? Share of non-drop verdicts among ideas the team expected to be
+    worth pursuing (acceptable includes proceed) vs the others (acceptable includes drop). Every idea
+    accepts pivot, so 'within expected' alone rewards always answering pivot; this does not."""
+    def share(group):
+        done = [m for _, m in group if m.get("verdict")]
+        return sum(m["verdict"] != "drop" for m in done), len(done)
+    good = [(i, m) for i, m in rows if "proceed" in i.get("acceptable", [])]
+    weak = [(i, m) for i, m in rows if "proceed" not in i.get("acceptable", [])]
+    (g, gn), (w, wn) = share(good), share(weak)
+    return {"good": (g, gn), "weak": (w, wn), "proceed_good": sum(m.get("verdict") == "proceed" for _, m in good),
+            "proceed_weak": sum(m.get("verdict") == "proceed" for _, m in weak)}
+
+
+def _sep_line(name: str, sep: dict) -> str:
+    (g, gn), (w, wn) = sep["good"], sep["weak"]
+    return (f"- separation, {name}: not drop {g}/{gn} where proceed was acceptable vs {w}/{wn} where it was not; "
+            f"proceed {sep['proceed_good']} vs {sep['proceed_weak']}")
+
+
 def rerun_m11(ideas_path: str = "eval/ideas.json", out_dir: str = "outputs/eval/latest",
                m11_fn=None, log=print) -> str:
     """M11 again on the reports already saved in out_dir (current converter, no other stage
@@ -533,7 +560,7 @@ def rerun_m11(ideas_path: str = "eval/ideas.json", out_dir: str = "outputs/eval/
             continue
         log(f"M11 again: {idea['id']} ...")
         new = m11_fn(json.loads((f / "report.json").read_text("utf-8")), idea["id"])
-        for name in {"m11_rerun.json", f"m11_rerun_{new.get('converter') or 'x'}.json"}:   # one copy per version
+        for name in {"m11_rerun.json", f"m11_rerun_{m11_version(new)}.json"}:   # one copy per version
             (f / name).write_text(json.dumps(new, ensure_ascii=False, indent=1, default=str), "utf-8")
         old = (_read(f / "system.json", {}).get("m11") or {})
         rows.append((idea, old, new))
@@ -541,7 +568,8 @@ def rerun_m11(ideas_path: str = "eval/ideas.json", out_dir: str = "outputs/eval/
     votes = lambda m: ", ".join(f"{k} {v}" for k, v in sorted(((m.get("agreement") or {}).get("votes") or {}).items())) \
         if isinstance(m.get("agreement"), dict) else ""  # noqa: E731
     lines = ["# M11 on the same reports: before vs after", "",
-             "Only M11 runs again (same saved M1-M5 reports); `converter` is the report-to-M11 converter version.", "",
+             "Only M11 runs again (same saved M1-M5 reports). Version = converter, prefixed by the prompt when "
+             "it is not the frozen v3 (`v4-1.4` = prompt v4 + converter 1.4).", "",
              "| idea | expected | before | votes | after | votes |", "|---|---|---|---|---|---|"]
     for idea, old, new in rows:
         lines.append(f"| {idea['id']} | {'/'.join(idea.get('acceptable', []))} | {old.get('verdict')} | {votes(old)} | "
@@ -552,11 +580,13 @@ def rerun_m11(ideas_path: str = "eval/ideas.json", out_dir: str = "outputs/eval/
         for m in ms:
             c[m.get("verdict") or "error"] = c.get(m.get("verdict") or "error", 0) + 1
         return ", ".join(f"{k} {v}" for k, v in sorted(c.items()))
-    conv = {r[2].get("converter") for r in rows} - {None}
-    lines += ["", f"- converter after: {', '.join(sorted(conv)) or '-'}",
+    conv = {m11_version(r[2]) for r in rows if r[2].get("verdict")}
+    lines += ["", f"- version after: {', '.join(sorted(conv)) or '-'}",
               f"- verdicts before: {dist([r[1] for r in rows])}", f"- verdicts after: {dist([r[2] for r in rows])}",
               f"- within expected, before: {sum(ok(o, i) for i, o, _ in rows)}/{len(rows)}",
-              f"- within expected, after: {sum(ok(n, i) for i, _, n in rows)}/{len(rows)}"]
+              f"- within expected, after: {sum(ok(n, i) for i, _, n in rows)}/{len(rows)}",
+              _sep_line("before", separation([(i, o) for i, o, _ in rows])),
+              _sep_line("after", separation([(i, n) for i, _, n in rows]))]
     md = "\n".join(lines) + "\n"
     if rows:
         for name in {"m11_rerun.md", *(f"m11_rerun_{c}.md" for c in conv)}:
@@ -692,6 +722,12 @@ def summary_md(rows: list[dict]) -> str:
     lines += ["", "## Verdict distribution", ""] + [
         f"- {'M11' if k == 'm11_verdict' else 'baseline'}: " + ", ".join(f"{v} {n}" for v, n in sorted(d.items()))
         for k, d in verdicts.items()]
+    lines += ["", "Every idea accepts pivot, so 'acceptable' alone rewards always answering pivot. Separation: "
+              "not-drop share where proceed was acceptable vs where it was not (a useful judge scores higher on "
+              "the left).", ""]
+    for who, name in (("m11_verdict", "M11"), ("base_verdict", "baseline")):
+        pairs = [({"acceptable": str(r.get("acceptable") or "").split("/")}, {"verdict": r.get(who)}) for r in rows]
+        lines.append(_sep_line(name, separation(pairs)))
     return "\n".join(lines) + "\n"
 
 
