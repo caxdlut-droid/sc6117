@@ -135,6 +135,29 @@ class AdaptiveGenerationTests(unittest.TestCase):
                              "competitor_scan": {"matrix": {"rows": [{"category": "logistics"}]}}}]}
         self.assertEqual(m9_m10.choose_style(report)[0], "field")
 
+    def test_report_mvp_changes_landing_composition_for_the_same_idea(self):
+        idea = {"target_customer": "local teams", "problem": "Missed updates", "solution": "A shared tool"}
+        confirmed = {"idea": idea, "idea_version": 1}
+        examples = (
+            ("Inventory dashboard", "operations", "workflow-hero"),
+            ("Neighborhood community marketplace", "community", "service-hero"),
+            ("Timestamped inspection checklist", "studio", "editorial-hero"),
+            ("Warehouse logistics tracker", "field", "field-hero"),
+        )
+        for mvp_text, style, composition in examples:
+            with self.subTest(style=style):
+                report = {"idea": idea, "pains": [
+                    {"fit": {"cluster_id": "wrong", "idea_relation": "unrelated",
+                             "mvp_proposal": {"description": "Enterprise dashboard automation"}}},
+                    {"fit": {"cluster_id": "right", "matches_idea": True,
+                             "mvp_proposal": {"description": mvp_text}}},
+                ]}
+                draft = m9_m10.generate_draft("landing", confirmed, report)
+                self.assertEqual(m9_m10.choose_style(report)[0], style)
+                self.assertIn("M4", m9_m10.choose_style(report)[2])
+                rendered = m9_m10.render_landing(draft, report, "example")
+                self.assertIn(f'class="hero {composition}"', rendered)
+
     def test_thin_pitch_gets_report_support_without_inventing_market_metrics(self):
         from copy import deepcopy
 

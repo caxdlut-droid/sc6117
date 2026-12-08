@@ -5,12 +5,12 @@ import re
 # Stable template choices, based on report features rather than model-provided CSS.
 
 STYLES = {
-    "studio": ("Studio", "Editorial, concrete, and approachable", "", "#4238a5", "#e7e1ff", "#fbf9ff"),
+    "studio": ("Studio", "Editorial, concrete, and approachable", "checklist|handover|condition report|timestamp|portfolio|阅读|清单|交接|留档", "#4238a5", "#e7e1ff", "#fbf9ff"),
     "operations": ("Operations", "Precise, structured, and outcome-led",
-                   "workflow|dashboard|automation|compliance|inventory|saas|business|enterprise|工作流|企业|管理",
+                   "workflow|dashboard|automation|compliance|inventory|saas|business|enterprise|forecast|point.of.sale|工作流|企业|管理|备货|预测",
                    "#12554b", "#c6f0df", "#f3fbf7"),
     "community": ("Community", "Warm and plainspoken, with relatable everyday examples",
-                  "flatmate|roommate|student|family|campus|community|pet|creator|学生|合租|家庭|社区|宠物",
+                  "flatmate|roommate|student|family|campus|community|pet|creator|neighbou?rhood|sitter|telegram|学生|合租|家庭|社区|宠物",
                   "#913816", "#ffdac7", "#fff8f2"),
     "field": ("Field", "Practical and confident, with emphasis on how it works in context",
               "logistics|construction|delivery|warehouse|outdoor|fleet|manufactur|物流|仓库|施工|户外",
@@ -20,32 +20,63 @@ STYLES = {
 
 def choose_style(report: dict, idea: dict | None = None) -> tuple[str, str, str]:
     idea = idea or report.get("idea") or {}
-    profile = report.get("profile") or {}
-    idea_text = " ".join(str(idea.get(key) or "") for key in ("target_customer", "problem", "solution"))
     pains = report.get("pains") or []
-    evidence = []
-    for pain in pains:
-        fit = pain.get("fit") or {}
-        score = pain.get("score") or {}
-        scan = pain.get("competitor_scan") or {}
-        evidence.extend((fit.get("canonical_pain"), (fit.get("mvp_proposal") or {}).get("form_factor")))
-        evidence.extend(item.get("quote") for item in (score.get("evidence") or [])[:3])
-        evidence.extend(row.get("category") for row in ((scan.get("matrix") or {}).get("rows") or [])[:5])
-    report_text = " ".join(str(item) for item in evidence if item)
-    profile_text = str(profile.get("profile_text") or "")
-    signals = {}
+    idea_check = report.get("idea_check") or {}
+    nearest = idea_check.get("nearest") or []
+    matched_ids = {row.get("cluster_id") for row in nearest if row.get("relation") == "same_problem"}
+    relevant = [
+        pain for pain in pains
+        if (pain.get("fit") or {}).get("cluster_id") in matched_ids
+        or (pain.get("fit") or {}).get("matches_idea")
+        or (pain.get("fit") or {}).get("idea_relation") == "same_problem"
+    ]
+    # Integrate the highest-ranked relevant cluster rather than letting unrelated
+    # evidence or generic competitor categories drown out the selected idea.
+    candidates = relevant or [pain for pain in pains
+                              if (pain.get("fit") or {}).get("idea_relation") in (None, "related")]
+    pain = candidates[0] if candidates else {}
+    fit, score = pain.get("fit") or {}, pain.get("score") or {}
+    scan = pain.get("competitor_scan") or {}
+    mvp = fit.get("mvp_proposal") or {}
+    profile = report.get("profile") or {}
+    gaps = scan.get("gaps") or []
+    competitors = (scan.get("matrix") or {}).get("rows") or []
+    sources = [
+        ("M4 产品形态", 8, [mvp.get("form_factor"), mvp.get("description")]),
+        ("M1 目标用户与方案", 5, [idea.get("target_customer"), idea.get("solution")]),
+        ("M2 用户场景", 3, [idea.get("problem"), fit.get("canonical_pain"),
+                          *(item.get("quote") for item in (score.get("evidence") or [])[:3])]),
+        ("M3 证据相关性", 2, [row.get("canonical_pain") for row in nearest
+                            if row.get("relation") == "same_problem"][:3]),
+        ("M5 对标与差异", 2, [*(row.get("category") for row in competitors[:4]),
+                            *(gap.get("gap") for gap in gaps[:3])]),
+        ("M1 创始人背景", 1, [profile.get("profile_text")]),
+    ]
+    ranking = {}
     for key, (_, _, pattern, *_) in STYLES.items():
-        if pattern:
-            primary = set(re.findall(pattern, idea_text.lower()))
-            supporting = set(re.findall(pattern, report_text.lower())) - primary
-            founder = set(re.findall(pattern, profile_text.lower())) - primary - supporting
-            signals[key] = (len(primary) * 5 + len(supporting) * 2 + bool(founder),
-                            sorted(primary | supporting))
-    key = max(signals, key=lambda name: signals[name][0])
-    score, matched = signals[key]
-    if score < 2:
-        return "studio", STYLES["studio"][1], "General product brief"
-    return key, STYLES[key][1], ", ".join(matched[:5])
+        weight = 0
+        reasons = []
+        for label, priority, parts in sources:
+            text = " ".join(str(part or "").lower().replace("_", " ") for part in parts)
+            matches = sorted(set(re.findall(pattern, text)))
+            if matches:
+                # Cap each input's influence, even when it repeats many closely related terms.
+                weight += priority * min(len(matches), 2)
+                reasons.append(f"{label} · {', '.join(matches[:2])}")
+        ranking[key] = (weight, reasons)
+    key = max(ranking, key=lambda name: ranking[name][0])
+    weight, reasons = ranking[key]
+    if weight < 2:
+        return "studio", STYLES["studio"][1], "报告未给出明确的产品形态或使用场景"
+    return key, STYLES[key][1], " / ".join(reasons[:3])
+
+
+LANDING_DIRECTIONS = {
+    "operations": "Workflow board: describe the inputs, the processing step, and the actionable output when supported.",
+    "community": "Service-oriented page: use concrete user situations and describe what happens before or after requesting the service.",
+    "studio": "Editorial guide: use a precise headline, evidence-led copy, and a concise description of the artifact or outcome.",
+    "field": "Task-oriented page: describe what happens in the real operating context and what an operator can do next.",
+}
 
 
 def style_css(report: dict) -> str:

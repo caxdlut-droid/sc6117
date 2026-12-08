@@ -582,7 +582,8 @@ def create_app(settings: Settings | None = None, llm_client=None, m11_settings: 
     @app.get("/api/reports/{rid}")
     def get_report(rid: str, ws: Workspace = Depends(current_ws)):
         r = need(ws.store.get_report(rid), "report")
-        return {k: v for k, v in r.items() if k != "markdown"}
+        snapshot = {k: v for k, v in r.items() if k != "markdown"}
+        return with_style(snapshot, r["report"], r["report"].get("idea"))
 
     @app.get("/api/reports/{rid}/export")
     def export_report(rid: str, ws: Workspace = Depends(current_ws)):

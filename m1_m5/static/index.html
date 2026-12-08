@@ -489,6 +489,8 @@ async function showReport(rid) {
   remember(s);
   const ic = rep.idea_check || {};
   let h = `<p>Report <b>${esc(rid)}</b> for idea v${r.idea_version}. Evidence check: ${verdictTag(ic.verdict)} · ${ic.matched_authors ?? 0} authors state this problem.</p>`;
+  if (r.style) h += `<details class="pain"><summary>落地页版式 · ${esc(r.style.key)}</summary>
+    <p>${esc(r.style.signals)}</p></details>`;
   const cov = rep.evidence_coverage;
   if (cov && cov.status === 'insufficient') h += `<p class="warn"><b>Evidence coverage insufficient (证据覆盖不足).</b> ${esc(cov.note || '')}</p>`;
   if (cov && cov.status !== 'covered') (cov.messages || []).forEach(m => { h += `<p class="warn">${esc(m)}</p>`; });

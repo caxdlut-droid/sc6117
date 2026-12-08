@@ -11,7 +11,7 @@ import html
 import json
 from urllib.parse import urlsplit
 
-from .style import choose_style
+from .style import LANDING_DIRECTIONS, choose_style
 
 
 def competitor_rows(pain: dict):
@@ -106,10 +106,12 @@ def clean_points(points: list[dict], idx: dict) -> tuple[list[dict], int]:
 
 
 def confirmed_brief(confirmed: dict, report: dict) -> str:
-    _, direction, signals = choose_style(report, confirmed["idea"])
+    theme, direction, signals = choose_style(report, confirmed["idea"])
     return (f"CONFIRMED IDEA (version {confirmed['idea_version']}):\n"
             f"{json.dumps(confirmed['idea'], ensure_ascii=False)}\n\nVALIDATION REPORT:\n{report_brief(report)}\n\n"
-            f"EDITORIAL DIRECTION: {direction}. Style signals: {signals}. Use signals for tone only.")
+            f"EDITORIAL DIRECTION: {direction}. Report-derived style signals: {signals}. "
+            f"Landing-page composition, when relevant: {LANDING_DIRECTIONS[theme]} "
+            "Use these signals to guide tone and emphasis, not as factual claims.")
 
 
 E = html.escape
