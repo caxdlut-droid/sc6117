@@ -71,14 +71,52 @@ def baseline_user(idea: dict, profile: dict) -> str:
             f"Solution: {idea['solution']}\nFounder profile: {json.dumps(profile, ensure_ascii=False)}")
 
 
+REDDIT_LINK = re.compile(r"reddit\.com/r/([^/?#]+)/comments/([a-z0-9]+)(?:/[^/?#]*/([a-z0-9]+))?", re.I)
+
+
+def _reddit_lookup(url: str) -> tuple[str, str] | None:
+    """Reddit forbids robots on reddit.com, so a reddit link is looked up by its id in the public
+    Arctic Shift archive instead. (status, text): ok with the post or comment text; not_found when
+    no such id exists; wrong_post when the id belongs to another subreddit (the link was made up);
+    unreachable when the archive does not answer. None for links that are not reddit posts."""
+    m = REDDIT_LINK.search(url)
+    if not m:
+        return None
+    import requests
+    sub, post_id, comment_id = m.group(1).lower(), m.group(2), m.group(3)
+    kind, rid = ("comments", comment_id) if comment_id else ("posts", post_id)
+    base = Settings().reddit_archive_url.rstrip("/")
+    for attempt in range(2):
+        time.sleep(0.5 + 4 * attempt)
+        try:
+            r = requests.get(f"{base}/api/{kind}/ids", params={"ids": rid}, timeout=40)
+            body = r.json()
+        except (requests.RequestException, ValueError):
+            continue
+        if r.status_code == 200 and not body.get("error"):
+            rows = body.get("data") or []
+            if not rows:
+                return "not_found", ""
+            row = rows[0]
+            if str(row.get("subreddit", "")).lower() != sub:
+                return "wrong_post", ""
+            text = row.get("body") if comment_id else f"{row.get('title') or ''}\n{row.get('selftext') or ''}"
+            return "ok", text or ""
+    return "unreachable", ""
+
+
 def _fetch(url: str) -> tuple[str, str]:
-    """(status, full visible text). status: ok | robots_blocked | not_found | unreachable.
+    """(status, full visible text). status: ok | robots_blocked | not_found | wrong_post | unreachable.
+    Reddit links are looked up in the Arctic Shift archive by id (_reddit_lookup).
     The whole page is read (no length cut), Discourse topics through their JSON (what M2 read),
     and a refused or failed request is tried once more after a pause (Stack Exchange throttles)."""
     import requests
     from bs4 import BeautifulSoup
     from .m2_web import UA, _discourse_json_url
     from .m5_competitors import robots_allowed
+    found = _reddit_lookup(url)
+    if found is not None:
+        return found
     if not robots_allowed(url):
         return "robots_blocked", ""
     target = _discourse_json_url(url) or url
@@ -114,12 +152,13 @@ def _fetch(url: str) -> tuple[str, str]:
     return "ok", soup.get_text(" ", strip=True)
 
 
-CHECKS = ("verified", "quote_not_found", "price_not_found", "robots_blocked", "not_found", "unreachable",
+CHECKS = ("verified", "quote_not_found", "price_not_found", "wrong_post", "robots_blocked", "not_found", "unreachable",
           "not_checkable", "no_url")
 
 
 def check_link(url: str, quote: str = "", price: str = "", fetch=None) -> str:
-    """verified | quote_not_found | price_not_found | robots_blocked | not_found (404/410) |
+    """verified | quote_not_found | price_not_found | wrong_post (reddit id of another subreddit) |
+    robots_blocked | not_found (404/410, or a reddit id the archive does not have) |
     unreachable | not_checkable (app-store review pages, rendered by script) | no_url.
     fetch(url) -> (status, text); status "ok" means the text is the page."""
     fetch = fetch or _fetch
@@ -269,7 +308,7 @@ def pooled(rows: list[dict], col: str) -> dict:
             tot[k] = tot.get(k, 0) + v
     ver = tot.get("verified", 0)
     checkable = sum(v for k, v in tot.items() if k not in ("not_checkable", "no_url"))
-    read = ver + tot.get("quote_not_found", 0) + tot.get("price_not_found", 0)
+    read = ver + tot.get("quote_not_found", 0) + tot.get("price_not_found", 0) + tot.get("wrong_post", 0)
     return {"counts": tot, "verified": ver, "checkable": checkable, "read": read,
             "share_checkable": round(ver / checkable, 3) if checkable else None,
             "share_read": round(ver / read, 3) if read else None}
@@ -600,7 +639,9 @@ def summary_md(rows: list[dict]) -> str:
     lines += ["", "## Aggregate", ""] + [f"- {k}: {v}" for k, v in agg.items()]
     lines += ["", "## Link checks, pooled over all ideas", "",
               "checkable = all links except app-store review pages (script-rendered); "
-              "read = pages that could be fetched and read (robots.txt blocks, 404s and errors excluded).", "",
+              "read = pages that could be fetched and read (robots.txt blocks, 404s and errors excluded). "
+              "Reddit links are looked up by id in the Arctic Shift archive: wrong_post = the id belongs to "
+              "another subreddit, not_found = no such id.", "",
               "| what | verified / checkable | verified / read | status counts |", "|---|---|---|---|"]
     for col, name in (("live_quote_status", "system quotes"), ("base_quote_status", "baseline quotes"),
                       ("base_price_status", "baseline prices")):

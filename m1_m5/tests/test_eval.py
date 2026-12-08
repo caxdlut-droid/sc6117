@@ -81,6 +81,39 @@ class CheckLinkTest(unittest.TestCase):
                          "price_not_found")
 
 
+class RedditLookupTest(unittest.TestCase):
+    ROWS = {"1yfbo78": {"id": "1yfbo78", "subreddit": "roommates", "title": "Missed payment",
+                        "selftext": "My roommates are kicking me out over one late rent payment."},
+            "9x8v9k": {"id": "9x8v9k", "subreddit": "de", "title": "AfD news", "selftext": ""},
+            "c1": {"id": "c1", "subreddit": "roommates", "body": "We split every bill evenly."}}
+
+    def setUp(self):
+        import requests
+        self._get, self._sleep = requests.get, ev.time.sleep
+        ev.time.sleep = lambda x: None
+
+        def get(url, params=None, timeout=None):
+            rid = params["ids"]
+            data = [self.ROWS[rid]] if rid in self.ROWS else []
+            return SimpleNamespace(status_code=200, json=lambda: {"data": data})
+        requests.get = get
+
+    def tearDown(self):
+        import requests
+        requests.get, ev.time.sleep = self._get, self._sleep
+
+    def test_reddit_links_checked_through_the_archive(self):
+        u = "https://www.reddit.com/r/roommates/comments/1yfbo78/missed/"
+        self.assertEqual(ev.check_link(u, quote="kicking me out over one late rent payment"), "verified")
+        self.assertEqual(ev.check_link(u, quote="a sentence nobody wrote"), "quote_not_found")
+        self.assertEqual(ev.check_link("https://www.reddit.com/r/remote/comments/9x8v9k/how_do_you/", quote="x"),
+                         "wrong_post")
+        self.assertEqual(ev.check_link("https://reddit.com/r/remote/comments/zzzzzz/x/", quote="x"), "not_found")
+        self.assertEqual(ev.check_link("https://www.reddit.com/r/Roommates/comments/1yfbo78/x/c1/",
+                                       quote="split every bill evenly"), "verified")
+        self.assertIsNone(ev._reddit_lookup("https://www.reddit.com/r/roommates/"))
+
+
 class EvalRunTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
