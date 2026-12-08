@@ -56,7 +56,7 @@ class Settings:
     reddit_archive: bool = False
     reddit_archive_url: str = "https://arctic-shift.photon-reddit.com"
     reddit_archive_years: int = 3          # only posts and comments from the last N years
-    reddit_archive_budget: float = 180.0   # seconds of archive searches per collection round
+    reddit_archive_budget: float = 90.0    # seconds of archive searches per collection round
     producthunt_token: str = ""
     tavily_api_key: str = ""               # optional web search (free tier); DuckDuckGo without it
     stackexchange_key: str = ""            # optional; raises the Stack Exchange daily quota

@@ -147,7 +147,7 @@ How it works:
   Reddit, Stack Exchange and the web. Code then searches the stores for apps, fetches Hacker News posts,
   1-3 star reviews, Reddit posts (official API with `REDDIT_CLIENT_ID` / `REDDIT_CLIENT_SECRET`; without a
   key, posts and comments from the public Arctic Shift archive, or PullPush when it is busy; last 3 years,
-  at most `reddit_archive_budget` = 180 s of archive searches per round), Stack Exchange questions (official API, no key; `STACKEXCHANGE_KEY` raises the quota)
+  at most `reddit_archive_budget` = 90 s of archive searches per round), Stack Exchange questions (official API, no key; `STACKEXCHANGE_KEY` raises the quota)
   and **web pages** (`sv/m2_web.py`): web search is Tavily with a free `TAVILY_API_KEY`, else DuckDuckGo;
   search snippets are never evidence, the page is fetched (robots.txt respected, social sites, app stores,
   G2 / Capterra / Amazon / Yelp skipped) and Discourse forums give one post per reply, Trustpilot gives
