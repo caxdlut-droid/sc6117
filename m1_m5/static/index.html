@@ -389,7 +389,7 @@ $('upload').onclick = async () => {
   busy($('upload'), false);
 };
 $('text').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) $('send').click(); });
-$('newSession').onclick = () => { go('chat'); mark('report', false); REPORT = CONF = null; $('reportCard').classList.add('hidden'); $('genCard').classList.add('hidden'); start(); };
+$('newSession').onclick = () => { go('chat'); mark('report', false); REPORT = CONF = null; $('reportCard').classList.add('hidden'); clearGen(); start(); };
 
 $('editBtn').onclick = async () => {
   const f = $('editField').value; let v = $('editValue').value.trim();
@@ -477,6 +477,7 @@ async function poll(tid) {
 const verdictTag = v => `<span class="tag ${v === 'supported' ? 'good' : v === 'weak_evidence' ? 'warn' : 'bad'}">${esc(v)}</span>`;
 async function showReport(rid) {
   const r = await api('GET', `/api/reports/${rid}`); REPORT = r; const rep = r.report;
+  if (CONF && CONF.report_id !== rid) { CONF = null; clearGen(); }   // pages of another report: confirm again
   mark('validate', true);
   $('reportCard').classList.remove('hidden'); $('advice').innerHTML = ''; $('m67').innerHTML = ''; ADVICE = null;
   $('download').href = `/api/reports/${rid}/export`;
@@ -573,7 +574,7 @@ async function drawHistory() {
     <span class="muted">${esc(x.updated_at.slice(0, 16).replace('T', ' '))} · idea v${x.versions} · ${x.reports} report(s)${x.id === SID ? ' · open now' : ''}</span></button></li>`).join('')
     : '<li class="muted">No sessions yet.</li>';
   $('historyList').querySelectorAll('[data-sid]').forEach(b => b.onclick = async () => {
-    REPORT = CONF = null; $('reportCard').classList.add('hidden'); $('genCard').classList.add('hidden'); $('compare').classList.add('hidden');
+    REPORT = CONF = null; $('reportCard').classList.add('hidden'); clearGen(); $('compare').classList.add('hidden');
     try { await start(b.dataset.sid); $('history').classList.add('hidden'); $('historyBtn').setAttribute('aria-expanded', 'false'); go('chat'); }
     catch (e) { alert('This session could not be opened: ' + e.message); }
   });
@@ -656,7 +657,11 @@ $('confirmBtn').onclick = async () => {
 };
 
 // ---------------- generation (layer 3)
+// Generated pages belong to one confirmation: a new session, another session from History or a new
+// confirmation must not show the previous landing page / pitch (their preview links point at old ids).
+function clearGen() { $('gens').innerHTML = ''; delete $('gens').dataset.conf; $('genCard').classList.add('hidden'); }
 function showGen() {
+  if ($('gens').dataset.conf !== CONF.id) { $('gens').innerHTML = ''; $('gens').dataset.conf = CONF.id; }
   $('genCard').classList.remove('hidden');
   $('confInfo').textContent = `Confirmed ${CONF.id}: idea v${CONF.idea_version}, report ${CONF.report_id}.`;
 }
