@@ -52,7 +52,10 @@ body{background:var(--bg);height:100dvh;overflow:hidden;display:grid;grid-templa
 .chapter{color:var(--accent);text-transform:uppercase;letter-spacing:.09em;font-size:.74rem}
 .stage-content{flex:1;display:grid;align-content:center;padding:clamp(18px,5.4vw,78px);gap:clamp(12px,2vw,26px);overflow-wrap:anywhere}
 h2{max-width:23ch;font:700 clamp(2rem,5.8vw,5rem)/1.04 var(--display);letter-spacing:-.043em;margin:0}
-.stage-content.has-support{grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr);align-items:center}
+.stage-content.has-support{grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);align-items:center}
+.stage-content.comparison .claims{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,215px),1fr));gap:10px;border:0}
+.stage-content.comparison .claims>li{border:1px solid var(--line);border-radius:12px;padding:14px;background:var(--bg)}
+.has-support h2{font-size:clamp(1.9rem,4.4vw,4.3rem)}
 .takeaway>.src,.takeaway>.tag{display:inline-block;margin-top:10px}
 .claims{list-style:none;padding:0;margin:0;border-block:1px solid var(--line)}
 .claims>li{padding:13px 0;font-size:clamp(1rem,1.7vw,1.25rem)}.claims>li+li{border-top:1px solid var(--line)}

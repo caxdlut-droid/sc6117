@@ -10,7 +10,7 @@ from .drafts import landing_draft, pitch_draft
 from .style import choose_style
 from .common import evidence_index, report_brief
 from .landing import check_landing, generate_landing, render_landing
-from .pitch import SLIDE_ORDER, check_pitch, generate_pitch, render_pitch
+from .pitch import SLIDE_ORDER, check_pitch, generate_pitch, prepare_pitch, render_pitch
 from .schemas import LandingContent, PitchContent
 
 KINDS = ("landing", "pitch")
@@ -35,7 +35,7 @@ def generate_draft(kind: str, confirmed: dict, report: dict) -> dict:
     if kind == "landing":
         content = check_landing(landing_draft(idea), idx, idea)
     elif kind == "pitch":
-        content = check_pitch(pitch_draft(idea), idx, idea)
+        content = prepare_pitch(pitch_draft(idea), idea, report)
     else:
         raise ValueError(f"unknown kind {kind!r}")
     content["checks"].insert(0, "The model returned unusable content. This draft uses the confirmed idea; review before sharing.")

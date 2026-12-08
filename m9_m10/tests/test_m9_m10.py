@@ -135,6 +135,25 @@ class AdaptiveGenerationTests(unittest.TestCase):
                              "competitor_scan": {"matrix": {"rows": [{"category": "logistics"}]}}}]}
         self.assertEqual(m9_m10.choose_style(report)[0], "field")
 
+    def test_thin_pitch_gets_report_support_without_inventing_market_metrics(self):
+        from copy import deepcopy
+
+        report = deepcopy(REPORT)
+        pain = report["pains"][0]
+        pain["fit"].update(estimated_build_hours=70, available_hours=80)
+        pain["score"].update(total_authors=40, n_platforms=2, payment_breakdown={"stated_wtp": 2, "none": 3})
+        pain["competitor_scan"] = {"matrix": {"rows": [{
+            "name": "Ledger", "category": "direct", "price": "$99", "price_verified": False,
+            "source_url": "https://example.com/pricing",
+        }]}}
+        pitch = m9_m10.generate(FakeLLM({"title": "HallSplit", "slides": []}), "pitch", CONFIRMED, report)
+        slides = {s["key"]: s for s in pitch["slides"]}
+        self.assertIn("5 / 40", str(slides["problem"]))
+        self.assertIn("2 stated willingness", str(slides["customer"]))
+        self.assertIn("70 hours needed versus 80", str(slides["founder_fit"]))
+        self.assertNotIn("$99", str(slides["competition"]))
+        self.assertIn("https://example.com/pricing", m9_m10.render_pitch(pitch, report))
+
     def test_unsafe_source_is_displayed_without_a_link(self):
         idx = {"bad": {"quote": "Feedback", "source_url": "javascript:alert(1)", "platform": "web"}}
         rendered = sources_html(["bad", "unknown"], idx)
