@@ -689,18 +689,30 @@ async function generate(kind, regenerate) {
 }
 function renderGen(box, g) {
   const checks = g.content.checks || [];
+  const options = {announcement: "", breadcrumbs: [], images: [], product_action: null,
+    offer: null, differentiation: "", contact: null, faq: []};
+  const {page_options, ...copy} = g.content;
   box.innerHTML = `<h3>${g.kind === 'landing' ? 'Landing page (M9)' : 'Pitch deck (M10)'} · version ${g.version} of ${g.versions} (${esc(g.source)})</h3>
     <div class="row"><a class="tag" target="_blank" href="/api/generations/${esc(g.id)}/html">Open preview</a>
     <button data-a="regen">Regenerate</button> ${g.kind === 'landing' ? '<button data-a="stats">Sign-ups</button>' : ''}</div>
     ${g.style ? `<p class="muted">Style · ${esc(g.style.direction)} <small>(${esc(g.style.signals)})</small>
        ${g.kind === "landing" ? `<br>字体 · ${esc(g.style.typeface)}　图形 · ${esc(g.style.graphic)}` : ""}</p>` : ''}
     ${checks.length ? `<p class="muted">Checks: ${checks.map(esc).join('; ')}</p>` : ''}
-    <details><summary>Edit copy (JSON)</summary><textarea rows="14">${esc(JSON.stringify(g.content, null, 2))}</textarea>
-    <div class="row"><button class="primary" data-a="save">Save as new version</button></div></details><div class="muted" data-a="out"></div>`;
+    <details><summary>Edit copy (JSON)</summary><textarea rows="14">${esc(JSON.stringify(copy, null, 2))}</textarea>
+    </details>
+    ${g.kind === 'landing' ? `<details><summary>商品素材与转化设置</summary>
+    <p class="muted">填写已确认的内容。链接用 {"label":"名称","url":"https://…"}，图片用 {"url":"https://…","alt":"图片说明"}，优惠用 {"description":"活动说明","code":"实际优惠码"}，常见问题用 {"question":"问题","answer":"回答"}。空项不会显示。</p>
+    <textarea data-a="options" aria-label="商品素材与转化设置" rows="12">${esc(JSON.stringify({...options, ...page_options}, null, 2))}</textarea></details>` : ''}
+    <div class="row"><button class="primary" data-a="save">Save as new version</button></div><div class="muted" data-a="out"></div>`;
   const out = box.querySelector('[data-a="out"]');
   box.querySelector('[data-a="regen"]').onclick = () => generate(g.kind, true);
   box.querySelector('[data-a="save"]').onclick = async () => {
-    try { renderGen(box, await api('PUT', `/api/generations/${g.id}`, {content: JSON.parse(box.querySelector('textarea').value)})); }
+    try {
+      const content = JSON.parse(box.querySelector('textarea').value);
+      const settings = box.querySelector('[data-a="options"]');
+      if (settings) content.page_options = JSON.parse(settings.value);
+      renderGen(box, await api('PUT', `/api/generations/${g.id}`, {content}));
+    }
     catch (e) { out.textContent = 'Not saved: ' + e.message; }
   };
   const st = box.querySelector('[data-a="stats"]');

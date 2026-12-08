@@ -87,6 +87,31 @@ class LandingTests(unittest.TestCase):
             m9_m10.validate_edit("landing", {"headline": "only"}, REPORT)
 
 
+    def test_storefront_fields_are_optional_validated_and_escaped(self):
+        c = m9_m10.generate(FakeLLM(LANDING), "landing", CONFIRMED, REPORT)
+        bare = m9_m10.render_landing(c, REPORT, "gen_1")
+        self.assertNotIn('class="announcement"', bare)
+        self.assertNotIn('class="product-gallery"', bare)
+        options = {
+            "announcement": "Welcome <script>",
+            "breadcrumbs": [{"label": "Collection", "url": "https://store.example/collection"}],
+            "images": [{"url": "https://store.example/ring.jpg", "alt": 'Ring "detail"'}],
+            "product_action": {"label": "View ring", "url": "https://store.example/ring"},
+            "offer": {"description": "First-order 8% offer", "code": "FIRST8"},
+            "differentiation": "Made to order",
+            "faq": [{"question": "What is the fit?", "answer": "See the sizing guide."}],
+        }
+        updated = m9_m10.validate_edit("landing", dict(c, page_options=options), REPORT)
+        page = m9_m10.render_landing(updated, REPORT, "gen_1")
+        self.assertLess(page.index('class="announcement"'), page.index('class="masthead"'))
+        for text in ('aria-label="Breadcrumb"', 'Ring &quot;detail&quot;', 'id="copy-offer"',
+                     'Welcome &lt;script&gt;', 'https://store.example/ring', 'Made to order', 'What is the fit?'):
+            self.assertIn(text, page)
+        with self.assertRaises(ValidationError):
+            m9_m10.validate_edit("landing", dict(c, page_options={
+                "product_action": {"label": "Unsafe", "url": "javascript:alert(1)"}}), REPORT)
+
+
 class PitchTests(unittest.TestCase):
     def test_generate_orders_slides_and_marks_uncited_numbers(self):
         c = m9_m10.generate(FakeLLM(PITCH), "pitch", CONFIRMED, REPORT)

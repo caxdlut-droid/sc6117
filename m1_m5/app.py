@@ -720,6 +720,8 @@ def create_app(settings: Settings | None = None, llm_client=None, m11_settings: 
                 raise
             content = m9_m10.generate_draft(body.kind, conf, rep)
             source = "draft"
+        if body.kind == "landing" and existing and "page_options" in existing["content"]:
+            content["page_options"] = existing["content"]["page_options"]
         g = ws.store.save_generation(conf["id"], body.kind, content, source,
                                      existing["id"] if existing else None)
         accounts.publish(g["id"], ws.user_id)        # the page itself is public by link
