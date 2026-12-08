@@ -153,6 +153,13 @@ class AdaptiveGenerationTests(unittest.TestCase):
         self.assertIn("70 hours needed versus 80", str(slides["founder_fit"]))
         self.assertNotIn("$99", str(slides["competition"]))
         self.assertIn("https://example.com/pricing", m9_m10.render_pitch(pitch, report))
+        named = {"title": "HallSplit", "slides": [
+            slide("competition", "Ledger", ["C1-competitor-1"]),
+        ]}
+        pitch = m9_m10.generate(FakeLLM(named), "pitch", CONFIRMED, report)
+        competition = next(item for item in pitch["slides"] if item["key"] == "competition")
+        self.assertEqual(len(competition["bullets"]), 1)
+        self.assertIn("price: unverified", competition["bullets"][0]["text"])
 
     def test_unsafe_source_is_displayed_without_a_link(self):
         idx = {"bad": {"quote": "Feedback", "source_url": "javascript:alert(1)", "platform": "web"}}

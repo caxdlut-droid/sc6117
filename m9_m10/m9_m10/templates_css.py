@@ -8,7 +8,7 @@ body{overflow-wrap:anywhere}
 .mark{display:grid;place-items:center;flex:none;width:32px;height:32px;background:var(--accent);color:var(--button-ink);border-radius:9px}
 .masthead>a{font-size:14px;font-weight:700;text-underline-offset:4px;text-align:right}
 .hero{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,.88fr);align-items:center;gap:clamp(24px,6vw,86px);padding:clamp(42px,7vw,104px) 0}
-h1,h2,h3,p{margin:0}h1,h2{font-family:var(--display);letter-spacing:-.043em}
+h1,h2,h3,p{margin:0}h1,h2{font-family:var(--display);letter-spacing:-.043em}h1{text-wrap:balance}
 h1{font-size:clamp(2.35rem,5.4vw,5.5rem);line-height:1.01;margin:0 0 20px}
 h2{font-size:clamp(1.9rem,3.2vw,3.25rem);line-height:1.07}
 .sub{color:var(--muted);font-size:clamp(1rem,1.8vw,1.25rem);max-width:44ch;margin:0 0 24px}

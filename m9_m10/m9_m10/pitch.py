@@ -31,9 +31,20 @@ def prepare_pitch(content: dict, idea: dict, report: dict) -> dict:
             bullet["text"].lower() in {"to be validated", "待验证"} for bullet in bullets
         ) and support[slide["key"]]:
             bullets.clear()
-        existing = {bullet["text"].casefold().strip(" .。") for bullet in bullets}
-        extras = [bullet for bullet in support[slide["key"]]
-                  if bullet["text"].casefold().strip(" .。") not in existing]
+        existing = {bullet["text"].casefold().strip(' .。“”"') for bullet in bullets}
+        extras = []
+        for candidate in support[slide["key"]]:
+            if candidate["text"].casefold().strip(' .。“”"') in existing:
+                continue
+            if slide["key"] == "competition":
+                same = next((bullet for bullet in bullets if bullet["evidence_ids"] == candidate["evidence_ids"]), None)
+                if same is not None:
+                    # Complete a bare competitor label without adding a second card.
+                    name = candidate["text"].split(" (", 1)[0]
+                    if same["text"].strip().casefold() == name.casefold():
+                        same.update(candidate)
+                    continue
+            extras.append(candidate)
         if len(bullets) < 3:
             bullets.extend(extras[:4 - len(bullets)])
     return content
