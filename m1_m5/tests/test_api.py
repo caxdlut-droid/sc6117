@@ -16,9 +16,7 @@ import m9_m10
 from app import create_app
 from sv import m5_competitors as m5
 from sv.config import Settings
-from sv.db import Database
 from sv.m2_collect import save_posts
-from sv.sessions import Store
 from sv11.config import Settings as M11Settings
 from tests.test_pipeline import FakeDeepSeek, fake_web, posts
 
@@ -97,13 +95,17 @@ class ApiTest(unittest.TestCase):
         for k, v in patch.items():
             setattr(m5, k, v)
         self.fake, self.openai = FakeDeepSeekApi(), FakeOpenAI()
-        self.m11_s = M11Settings(db_path=str(Path(self.tmp.name) / "m11.db"))
+        self.m11_s = M11Settings(db_path=":memory:")
         self.c = TestClient(create_app(self.s, self.fake, m11_settings=self.m11_s, m11_client=self.openai))
-        save_posts(Database(self.s.db_path), posts())
+        save_posts(self.c.app.state.spaces.get("local").db, posts())
 
     def tearDown(self):
         for k, v in self._orig.items():
             setattr(m5, k, v)
+        self.c.close()
+        self.c.app.state.executor.shutdown()
+        self.c.app.state.spaces.get("local").db.conn.close()
+        self.c.app.state.accounts.conn.close()
         os.chdir(self.cwd)
         self.tmp.cleanup()
 
@@ -244,6 +246,20 @@ class ApiTest(unittest.TestCase):
         regen = self.c.post("/api/generations", json={"confirmed_id": cid, "kind": "landing", "regenerate": True})
         self.assertEqual(regen.json()["version"], 3)
 
+        self.assertEqual(pitch["style"], land["style"])
+        from unittest.mock import patch
+        from sv.llm import StructureError
+
+        with patch.object(m9_m10, "generate", side_effect=StructureError("invalid output")):
+            failed = self.c.post("/api/generations", json={"confirmed_id": cid, "kind": "pitch", "regenerate": True})
+            self.assertEqual(failed.status_code, 502)
+            self.assertEqual(self.c.get(f"/api/generations/{pitch['id']}").json()["version"], 1)
+            conf2 = self.c.post(f"/api/sessions/{sid}/confirm", json={"report_id": task2["report_id"]}).json()
+            draft = self.c.post("/api/generations", json={"confirmed_id": conf2["id"], "kind": "pitch"})
+            self.assertEqual(draft.status_code, 201, draft.text)
+            self.assertEqual(draft.json()["source"], "draft")
+            self.assertEqual(len(draft.json()["content"]["slides"]), 6)
+
         # changing the idea makes earlier reports stale for confirmation
         out = self.say(sid, "Actually the target customer is exchange students.", about="idea")
         self.assertEqual((out["idea"]["version"], out["idea"]["target_customer"]), (3, "exchange students"))
@@ -254,7 +270,7 @@ class ApiTest(unittest.TestCase):
 
     def test_duplicate_submission_and_m11_switch(self):
         sid = self.ready_session()
-        store = Store(Database(self.s.db_path))
+        store = self.c.app.state.spaces.get("local").store
         ses = store.get_session(sid)
         running = store.create_task(sid, "validate")
         ses["active_task"] = running["id"]
@@ -266,7 +282,13 @@ class ApiTest(unittest.TestCase):
                                                                              enabled=False), m11_client=self.openai))
         rid = store.save_report(sid, 2, {"pains": [], "idea_check": {"verdict": "supported"}}, "# r")
         self.assertEqual(off.post("/api/m11/advice", json={"report": {"pains": []}}).status_code, 503)
-        self.assertEqual(off.get(f"/api/reports/{rid}/export").text, "# r")   # saving still works
+        try:
+            self.assertEqual(off.get(f"/api/reports/{rid}/export").text, "# r")   # saving still works
+        finally:
+            off.close()
+            off.app.state.executor.shutdown()
+            off.app.state.spaces.get("local").db.conn.close()
+            off.app.state.accounts.conn.close()
 
 
 if __name__ == "__main__":

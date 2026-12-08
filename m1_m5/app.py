@@ -695,20 +695,31 @@ def create_app(settings: Settings | None = None, llm_client=None, m11_settings: 
             raise HTTPException(404, "generation not found")
         return spaces.get(owner)
 
+    def with_style(g, report, idea):
+        key, direction, signals = m9_m10.choose_style(report, idea)
+        return {**g, "style": {"key": key, "direction": direction, "signals": signals}}
+
     @app.post("/api/generations", status_code=201)
     def generate(body: GenerateIn, ws: Workspace = Depends(current_ws)):
         conf = need(ws.store.get_confirmation(body.confirmed_id), "confirmation")
+        rep = ws.store.get_report(conf["report_id"])["report"]
         existing = ws.store.find_generation(conf["id"], body.kind)
         if existing and not body.regenerate:
-            return existing
+            return with_style(existing, rep, conf["idea"])
         if existing and existing["versions"] >= s.max_generations_per_asset:
             raise HTTPException(429, "generation limit for this asset reached; edit the copy instead")
-        rep = ws.store.get_report(conf["report_id"])["report"]
-        content = llm_call(m9_m10.generate, ws.llm, body.kind, conf, rep)
-        g = ws.store.save_generation(conf["id"], body.kind, content, "model",
+        source = "model"
+        try:
+            content = llm_call(m9_m10.generate, ws.llm, body.kind, conf, rep)
+        except HTTPException as exc:
+            if existing or not isinstance(exc.__cause__, StructureError):
+                raise
+            content = m9_m10.generate_draft(body.kind, conf, rep)
+            source = "draft"
+        g = ws.store.save_generation(conf["id"], body.kind, content, source,
                                      existing["id"] if existing else None)
         accounts.publish(g["id"], ws.user_id)        # the page itself is public by link
-        return g
+        return with_style(g, rep, conf["idea"])
 
     @app.get("/api/generations/{gid}")
     def get_generation(gid: str, version: int | None = None, ws: Workspace = Depends(current_ws)):
@@ -720,10 +731,11 @@ def create_app(settings: Settings | None = None, llm_client=None, m11_settings: 
         conf = ws.store.get_confirmation(g["confirmed_id"])
         rep = ws.store.get_report(conf["report_id"])["report"]
         try:
-            content = m9_m10.validate_edit(g["kind"], body.content, rep)
+            content = m9_m10.validate_edit(g["kind"], body.content, rep, conf["idea"])
         except Exception as e:  # noqa: BLE001  (pydantic ValidationError and friends)
             raise HTTPException(422, f"edited content does not match the {g['kind']} schema: {e}") from e
-        return ws.store.save_generation(g["confirmed_id"], g["kind"], content, "edit", gid)
+        edited = ws.store.save_generation(g["confirmed_id"], g["kind"], content, "edit", gid)
+        return with_style(edited, rep, conf["idea"])
 
     @app.get("/api/generations/{gid}/html", response_class=HTMLResponse)
     def render(gid: str, version: int | None = None):
@@ -732,6 +744,7 @@ def create_app(settings: Settings | None = None, llm_client=None, m11_settings: 
         g = need(ws.store.get_generation(gid, version), "generation")
         conf = ws.store.get_confirmation(g["confirmed_id"])
         rep = ws.store.get_report(conf["report_id"])["report"]
+        rep = {**rep, "idea": conf["idea"]}
         if g["kind"] == "landing":
             return m9_m10.render_landing(g["content"], rep, gid)
         return m9_m10.render_pitch(g["content"], rep)
