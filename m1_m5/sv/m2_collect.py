@@ -124,70 +124,99 @@ def collect_reddit(s: Settings, queries: list[str], subreddits: list[str],
 
 
 _GONE = {"", "[deleted]", "[removed]"}
+PULLPUSH_URL = "https://api.pullpush.io"
+# (Arctic Shift path, its text parameter, PullPush path) per kind: t3 = post, t1 = comment
+_ARCHIVE = {"t3": ("/api/posts/search", "query", "/reddit/search/submission/"),
+            "t1": ("/api/comments/search", "body", "/reddit/search/comment/")}
 
 
-def _archive_get(s: Settings, path: str, params: dict) -> list[dict]:
-    """One Arctic Shift request; a throttled or failed request is tried once more after a pause."""
-    url = s.reddit_archive_url.rstrip("/") + path
+def _json_get(url: str, params: dict, ua: str, timeout: float = 60) -> tuple[int, dict]:
+    r = requests.get(url, params=params, headers={"User-Agent": ua}, timeout=timeout)
+    try:
+        body = r.json()
+    except ValueError:
+        body = {}
+    return r.status_code, body if isinstance(body, dict) else {"data": body}
+
+
+def _archive_get(s: Settings, kind: str, sub: str, q: str, n: int, after: int) -> tuple[list[dict], str]:
+    """Rows from Arctic Shift; when it is busy ("Timeout. Maybe slow down a bit", HTTP 422/429/5xx)
+    after one retry, from PullPush instead. Returns (rows, archive used); raises when both fail."""
+    path, field, pp_path = _ARCHIVE[kind]
+    errors = []
     for attempt in range(2):
         try:
-            r = requests.get(url, params=params, headers={"User-Agent": s.reddit_user_agent}, timeout=45)
-        except requests.RequestException:
-            if attempt:
-                raise
-            time.sleep(3)
-            continue
-        if r.status_code in (429, 500, 502, 503, 504) and not attempt:
-            time.sleep(float(r.headers.get("Retry-After") or 5))
-            continue
-        r.raise_for_status()
-        body = r.json()
-        if isinstance(body, dict) and body.get("error"):
-            raise RuntimeError(f"Arctic Shift: {body['error']}")
-        return (body.get("data") if isinstance(body, dict) else body) or []
-    return []
+            code, body = _json_get(s.reddit_archive_url.rstrip("/") + path,
+                                   {"subreddit": sub, field: q, "after": after, "limit": n}, s.reddit_user_agent)
+        except requests.RequestException as e:
+            code, body = 0, {"error": f"{type(e).__name__}"}
+        if code == 200 and not body.get("error"):
+            return body.get("data") or [], "arctic-shift"
+        errors.append(f"Arctic Shift {code}: {body.get('error') or 'no answer'}")
+        if attempt == 0:
+            time.sleep(5)
+    try:
+        code, body = _json_get(PULLPUSH_URL + pp_path, {"subreddit": sub, "q": q, "after": after, "size": n},
+                               s.reddit_user_agent)
+    except requests.RequestException as e:
+        code, body = 0, {"error": type(e).__name__}
+    if code == 200 and not body.get("error"):
+        return body.get("data") or [], "pullpush"
+    errors.append(f"PullPush {code}: {body.get('error') or 'no answer'}")
+    raise RuntimeError("; ".join(errors))
+
+
+def _archive_row(kind: str, p: dict, sub: str) -> tuple[str, str] | None:
+    """(text, reddit.com link) of one archive record, or None when deleted / too short."""
+    pid = str(p.get("id") or "")
+    if kind == "t3":
+        body = "" if (p.get("selftext") or "") in _GONE else p["selftext"]
+        text = f"{p.get('title') or ''}\n{body}".strip()
+        link = p.get("permalink") or f"/r/{sub}/comments/{pid}/"
+    else:
+        text = "" if (p.get("body") or "") in _GONE else p["body"].strip()
+        post_id = str(p.get("link_id") or "").removeprefix("t3_")
+        link = p.get("permalink") or (f"/r/{sub}/comments/{post_id}/_/{pid}/" if post_id else "")
+    if not pid or len(text) < MIN_CHARS or not link:
+        return None
+    return text, link if link.startswith("http") else f"https://www.reddit.com{link}"
 
 
 def collect_reddit_archive(s: Settings, queries: list[str], subreddits: list[str],
                            per_query: int = 25, delay: float = 1.0) -> list[RawPost]:
-    """Reddit posts (title + body) and comments matching each query in each subreddit, from the
-    public Arctic Shift archive (arctic-shift.photon-reddit.com, no key). Item ids are the same
-    as with the official API (reddit_t3_<id> / reddit_t1_<id>), so both never count twice.
-    Links point to reddit.com; text, date and author come from the archive record."""
+    """Reddit posts (title + body) and comments matching each query in each subreddit, from public
+    archives without a key: Arctic Shift (arctic-shift.photon-reddit.com), falling back to PullPush
+    (api.pullpush.io) when Arctic Shift is busy. Posts for every subreddit and query come first,
+    then comments, and nothing new is asked once s.reddit_archive_budget seconds have passed
+    (archive searches take 5-30 s each). Item ids are the same as with the official API
+    (reddit_t3_<id> / reddit_t1_<id>), so both never count twice; links point to reddit.com."""
     after = int(time.time() - s.reddit_archive_years * 365 * 86400)
-    out, seen = [], set()
-    for sub in subreddits:
-        for q in queries:
-            for kind, path, field in (("t3", "/api/posts/search", "query"), ("t1", "/api/comments/search", "body")):
-                time.sleep(delay)
-                try:
-                    rows = _archive_get(s, path, {"subreddit": sub, field: q, "after": after,
-                                                  "limit": max(1, min(100, per_query)), "sort": "desc"})
-                except Exception as e:  # noqa: BLE001  (service down, unknown subreddit, bad answer)
-                    _fail("reddit", f"r/{sub}: {q} (archive {'posts' if kind == 't3' else 'comments'})", e)
-                    continue
-                for p in rows:
-                    pid = str(p.get("id") or "")
-                    if not pid or f"{kind}_{pid}" in seen:
-                        continue
-                    if kind == "t3":
-                        body = "" if (p.get("selftext") or "") in _GONE else p["selftext"]
-                        text = f"{p.get('title') or ''}\n{body}".strip()
-                        link = p.get("permalink") or f"/r/{sub}/comments/{pid}/"
-                    else:
-                        text = "" if (p.get("body") or "") in _GONE else p["body"].strip()
-                        post_id = str(p.get("link_id") or "").removeprefix("t3_")
-                        link = p.get("permalink") or (f"/r/{sub}/comments/{post_id}/_/{pid}/" if post_id else "")
-                    if len(text) < MIN_CHARS or not link:
-                        continue
-                    seen.add(f"{kind}_{pid}")
-                    author = p.get("author")
-                    out.append(RawPost(
-                        f"reddit_{kind}_{pid}", "reddit",
-                        link if link.startswith("http") else f"https://www.reddit.com{link}", text,
-                        iso_date(p.get("created_utc")),
-                        hash_author(None if author in _GONE or author is None else str(author), s.author_salt),
-                        None, f"r/{sub}: {q} (archive)"))
+    start, out, seen = time.time(), [], set()
+    pairs = [(kind, sub, q) for kind in ("t3", "t1") for sub in subreddits for q in queries]
+    for i, (kind, sub, q) in enumerate(pairs):
+        what = f"r/{sub}: {q} (archive {'posts' if kind == 't3' else 'comments'})"
+        if i and time.time() - start > s.reddit_archive_budget:
+            _fail("reddit", what, f"skipped: Reddit archive time budget of {s.reddit_archive_budget:g} s used "
+                                  f"({len(pairs) - i} of {len(pairs)} searches not run)")
+            break
+        if i:
+            time.sleep(delay)
+        try:
+            rows, used = _archive_get(s, kind, sub, q, max(1, min(100, per_query)), after)
+        except Exception as e:  # noqa: BLE001  (both archives down, unknown subreddit, bad answer)
+            _fail("reddit", what, e)
+            continue
+        for p in rows:
+            row = _archive_row(kind, p, sub)
+            key = f"{kind}_{p.get('id')}"
+            if row is None or key in seen:
+                continue
+            seen.add(key)
+            author = p.get("author")
+            out.append(RawPost(
+                f"reddit_{key}", "reddit", row[1], row[0], iso_date(p.get("created_utc")),
+                hash_author(None if author in _GONE or author is None else str(author), s.author_salt),
+                None, f"r/{sub}: {q} ({used})"))
     return out
 
 

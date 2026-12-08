@@ -19,15 +19,19 @@ COMMENTS = [{"id": "c9", "link_id": "t3_abc1", "author": "u3", "created_utc": NO
 
 
 class FakeGet:
-    def __init__(self, fail_first=False, error=None):
-        self.calls, self.fail_first, self.error = [], fail_first, error
+    """Arctic Shift and PullPush. busy=True: Arctic Shift always answers its 'slow down' error."""
+    def __init__(self, fail_first=False, error=None, busy=False):
+        self.calls, self.fail_first, self.error, self.busy = [], fail_first, error, busy
 
     def __call__(self, url, params=None, headers=None, timeout=None):
         self.calls.append((url, dict(params or {})))
-        if self.fail_first and len(self.calls) == 1:
-            return SimpleNamespace(status_code=429, headers={"Retry-After": "0"})
-        data = {"error": self.error} if self.error else {"data": POSTS if url.endswith("/posts/search") else COMMENTS}
-        return SimpleNamespace(status_code=200, headers={}, json=lambda: data, raise_for_status=lambda: None)
+        arctic = "arctic-shift" in url
+        if (self.fail_first and len(self.calls) == 1) or (self.busy and arctic):
+            return SimpleNamespace(status_code=422, json=lambda: {"data": None, "error": "Timeout. Maybe slow down a bit"})
+        if self.error:
+            return SimpleNamespace(status_code=200, json=lambda: {"error": self.error})
+        posts = url.endswith(("/posts/search", "/submission/"))
+        return SimpleNamespace(status_code=200, json=lambda: {"data": POSTS if posts else COMMENTS})
 
 
 class ArchiveTest(unittest.TestCase):
@@ -70,6 +74,33 @@ class ArchiveTest(unittest.TestCase):
         errs = col.FAILURES[before:]
         self.assertEqual(len(errs), 2)
         self.assertIn("Arctic Shift", errs[0]["error"])
+        self.assertIn("PullPush", errs[0]["error"])
+
+    def test_busy_arctic_shift_falls_back_to_pullpush(self):
+        col.requests.get = fake = FakeGet(busy=True)
+        posts = col.collect_reddit(self.s, ["split rent"], ["roommates"])
+        self.assertEqual([p.item_id for p in posts], ["reddit_t3_abc1", "reddit_t3_abc3", "reddit_t1_c9"])
+        self.assertTrue(all(p.query.endswith("(pullpush)") for p in posts))
+        pp = [(u, q) for u, q in fake.calls if "pullpush" in u]
+        self.assertEqual([u.rsplit("/", 2)[-2] for u, _ in pp], ["submission", "comment"])
+        self.assertEqual(pp[0][1]["q"], "split rent")
+        self.assertEqual(len(fake.calls), 6)                      # 2 Arctic Shift tries + PullPush, twice
+
+    def test_time_budget_stops_further_searches(self):
+        col.requests.get = fake = FakeGet()
+        s = replace(self.s, reddit_archive_budget=0)
+        clock = iter(range(0, 1000, 10))
+        saved = col.time.time
+        col.time.time = lambda: next(clock)
+        try:
+            before = len(col.FAILURES)
+            posts = col.collect_reddit(s, ["a", "b"], ["roommates"])
+        finally:
+            col.time.time = saved
+        self.assertEqual(len(fake.calls), 1)                      # first search only
+        self.assertEqual(len(posts), 2)
+        self.assertIn("time budget", col.FAILURES[before]["error"])
+        self.assertIn("3 of 4 searches not run", col.FAILURES[before]["error"])
 
     def test_mode(self):
         self.assertEqual(col.reddit_mode(Settings(db_path=":memory:")), "")

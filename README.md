@@ -17,7 +17,7 @@
 |---|---|---|---|
 | 第一层：对话验证 | M1 创始人画像与想法：对话输入（追问、版本、修改），或上传创业计划书（PDF / Word / TXT / MD，每项附原文出处） | ✅ | `sv/m1_profile.py`、`sv/m1_idea.py`、`sv/m1_document.py` |
 | | M2 痛点挖掘（HN、Reddit、Google Play、App Store、Product Hunt、文件导入；噪声过滤、抽取、引文校验、聚类、合并） | ✅ | `sv/m2_*.py` |
-| | M2 自动采集：数据库不覆盖想法时，LLM 判断想法类型（App / B2B / 线下服务 / 硬件 / 平台）并给出搜索词，代码按类型选来源：HN、Google Play、App Store、Reddit（有 key 用官方接口，没有 key 用免费的 Arctic Shift 公开归档）、Stack Exchange、网页搜索（Tavily 免费额度或 DuckDuckGo，读论坛、Trustpilot 和普通网页的原文，搜索摘要不算证据）。最多 2 轮；不够就在报告注明“证据覆盖不足” | ✅ | `sv/m2_autocollect.py`、`sv/m2_web.py` |
+| | M2 自动采集：数据库不覆盖想法时，LLM 判断想法类型（App / B2B / 线下服务 / 硬件 / 平台）并给出搜索词，代码按类型选来源：HN、Google Play、App Store、Reddit（有 key 用官方接口，没有 key 用免费的 Reddit 公开归档：Arctic Shift，繁忙时改用 PullPush）、Stack Exchange、网页搜索（Tavily 免费额度或 DuckDuckGo，读论坛、Trustpilot 和普通网页的原文，搜索摘要不算证据）。最多 2 轮；不够就在报告注明“证据覆盖不足” | ✅ | `sv/m2_autocollect.py`、`sv/m2_web.py` |
 | | M2 追问（agent 步骤）：第一轮分析后，LLM 读代码算好的证据摘要，提出最多 2 个待验证问题（人群、矛盾、付费、覆盖、时效），代码按问题定向采集、重跑分析，再只用该问题自己找到的已校验引文回答；找不到就写“未找到证据” | ✅ | `sv/m2_probe.py` |
 | | M3 证据评分（频率、情绪、时效、付费；权重敏感性分析）；区分“用户本身的问题”和“对现有产品的抱怨”，前者排在前面，后者在报告里单列为竞品空白点 | ✅ | `sv/m3_score.py`、`sv/scoring.py` |
 | | M4 创始人匹配（最精简 MVP、工时估算、0–4 分） | ✅ | `sv/m4_fit.py` |
