@@ -1,12 +1,12 @@
 """Render the M9 landing page and M10 pitch deck from the committed web demo, offline.
 
 No API key, database or server is needed: the evidence index is rebuilt from the demo's
-report.md and the copy comes from generated.json. Use it while working on the templates in
-m9_m10/m9_m10/landing.py and pitch.py (render_landing / render_pitch):
+report.md and the copy comes from generated.json (both read from m1_m5/examples/web_demo/,
+nothing there is written). Use it while working on the templates in m9_m10/landing.py and
+pitch.py (render_landing / render_pitch):
 
-  cd m1_m5
-  uv run python tools/render_demo.py                 # writes outputs/landing.html, outputs/pitch.html
-  uv run python tools/render_demo.py --out examples/web_demo
+  cd m9_m10
+  uv run python tools/render_demo.py                 # writes preview/landing.html, preview/pitch.html
 
 Open the written files in a browser. The landing page's sign-up form only works when served by
 the app (it posts to /api/generations/<id>/signups)."""
@@ -18,7 +18,8 @@ import re
 import sys
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent.parent
+HERE = Path(__file__).resolve().parent.parent          # m9_m10/
+DEMO = HERE.parent / "m1_m5" / "examples" / "web_demo"
 sys.path.insert(0, str(HERE))
 
 import m9_m10 as dv  # noqa: E402
@@ -55,8 +56,8 @@ def report_from_markdown(md: str) -> dict:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--demo", default=str(HERE / "examples" / "web_demo"), help="folder with report.md and generated.json")
-    ap.add_argument("--out", default=str(HERE / "outputs"), help="where to write landing.html and pitch.html")
+    ap.add_argument("--demo", default=str(DEMO), help="folder with report.md and generated.json")
+    ap.add_argument("--out", default=str(HERE / "preview"), help="where to write landing.html and pitch.html")
     a = ap.parse_args()
     demo, out = Path(a.demo), Path(a.out)
     report = report_from_markdown((demo / "report.md").read_text(encoding="utf-8"))

@@ -51,9 +51,11 @@ edited = m9_m10.validate_edit("landing", user_content, report) # 编辑后的内
 不需要 key 和网络，就能用示例数据预览模板：
 
 ```bash
-cd m1_m5
-uv run python tools/render_demo.py      # 写出 outputs/landing.html 和 outputs/pitch.html
+cd m9_m10
+uv run python tools/render_demo.py      # 写出 preview/landing.html 和 preview/pitch.html
 ```
+
+示例数据读自 `m1_m5/examples/web_demo/`（只读，不会改动那里的文件）。
 
 ## 单独开发和测试
 
