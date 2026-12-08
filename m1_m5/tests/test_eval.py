@@ -181,6 +181,8 @@ class EvalRunTest(unittest.TestCase):
         self.assertIn("- within expected, after: 1/2", md)
         self.assertIn("- verdicts after: pivot 2", md)
         self.assertTrue((self.out / "a" / "m11_rerun.json").exists())
+        self.assertTrue((self.out / "a" / "m11_rerun_1.3.json").exists())
+        self.assertTrue((self.out / "m11_rerun_1.3.md").exists())
         self.assertEqual(fake_system.calls, 2)                    # nothing else ran again
 
     def test_resume_skips_finished_ideas(self):

@@ -502,7 +502,8 @@ def rerun_m11(ideas_path: str = "eval/ideas.json", out_dir: str = "outputs/eval/
             continue
         log(f"M11 again: {idea['id']} ...")
         new = m11_fn(json.loads((f / "report.json").read_text("utf-8")), idea["id"])
-        (f / "m11_rerun.json").write_text(json.dumps(new, ensure_ascii=False, indent=1, default=str), "utf-8")
+        for name in {"m11_rerun.json", f"m11_rerun_{new.get('converter') or 'x'}.json"}:   # one copy per version
+            (f / name).write_text(json.dumps(new, ensure_ascii=False, indent=1, default=str), "utf-8")
         old = (_read(f / "system.json", {}).get("m11") or {})
         rows.append((idea, old, new))
     ok = lambda m, i: m.get("verdict") in i.get("acceptable", [])  # noqa: E731
@@ -527,7 +528,8 @@ def rerun_m11(ideas_path: str = "eval/ideas.json", out_dir: str = "outputs/eval/
               f"- within expected, after: {sum(ok(n, i) for i, _, n in rows)}/{len(rows)}"]
     md = "\n".join(lines) + "\n"
     if rows:
-        (root / "m11_rerun.md").write_text(md, encoding="utf-8")
+        for name in {"m11_rerun.md", *(f"m11_rerun_{c}.md" for c in conv)}:
+            (root / name).write_text(md, encoding="utf-8")
     return md
 
 

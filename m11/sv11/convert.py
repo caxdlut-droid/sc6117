@@ -18,13 +18,17 @@ Rules:
     serve this pain", "give no payment signal") is kept once. With 1.2 every selected pain's
     scan was merged (15-20 "Alternative" rows) and M11 chose drop for all 10 ideas of the
     end-to-end evaluation (2026-12-08), reading the idea's market as crowded by products that
-    belonged to neighbouring pains. Founder fit (M4) is left out on purpose: M11 judges
+    belonged to neighbouring pains.
+  * 1.4: the report's complaints about existing products (M3 "product" clusters, listed apart
+    from the pains since M1-M5 put customer problems first) are passed as "Competitor gap"
+    evidence, at most 3 clusters with one quote each. Without them M11 saw many competitors
+    and no sign that their users are unhappy, which its rules read as a served market (drop). Founder fit (M4) is left out on purpose: M11 judges
     demand and the market from evidence, and the founder's fit is reported separately by M4."""
 from __future__ import annotations
 
 import re
 
-CONVERTER_VERSION = "1.3"
+CONVERTER_VERSION = "1.4"
 
 PAY_TYPE = {"explicit_wtp": "Willingness to pay", "current_spend": "Willingness to pay",
             "workaround": "Alternative", "switching_intent": "Market response"}
@@ -65,16 +69,19 @@ def _cluster_text(cid: str, pain: str, sc: dict, flags: list[str]) -> str:
 REPEATED_CAVEATS = ("direct competitor(s) already serve this pain", "give no payment signal at all")
 
 
-LEGACY_1_2 = {"competitors_from": "all", "max_competitors": None, "caveats_once": False}
+LEGACY_1_2 = {"competitors_from": "all", "max_competitors": None, "caveats_once": False, "product_complaints": 0}
+LEGACY_1_3 = {"product_complaints": 0}
 
 
 def report_to_case(report: dict, case_id: str, *, max_pains: int = 4, quotes_per_pain: int = 4,
                    gaps_per_pain: int = 2, dedupe_competitors: bool = True,
                    skip_repeated_caveats: bool = False, competitors_from: str = "idea",
-                   max_competitors: int | None = 5, caveats_once: bool = True) -> dict:
+                   max_competitors: int | None = 5, caveats_once: bool = True,
+                   product_complaints: int = 3) -> dict:
     """The flags exist to reproduce earlier converter versions for the ablation:
     1.0 = dedupe off, skip off; 1.1 = dedupe on, skip on; 1.2 = dedupe on, skip off, **LEGACY_1_2;
-    1.3 (default) = dedupe on, competitors from the idea's pains (max 5), repeated caveats once."""
+    1.3 = dedupe on, competitors from the idea's pains (max 5), repeated caveats once,
+    product_complaints=0; 1.4 (default) = 1.3 + up to 3 product-complaint clusters."""
     idea = report.get("idea") or {}
     ic = report.get("idea_check") or {}
     matched = list(ic.get("matched_cluster_ids") or [])
@@ -134,6 +141,17 @@ def report_to_case(report: dict, case_id: str, *, max_pains: int = 4, quotes_per
         for k, note in enumerate(notes, 1):
             ev.append({"id": f"{cid}-N{k}", "type": "Report caveat", "source": "Startup Validator report caveat",
                        "date": None, "text": f"Counter-evidence computed by the report for {cid}: {note}"})
+
+    for pc in (report.get("product_complaints") or [])[:product_complaints]:
+        cid = pc.get("cluster_id")
+        if not cid or cid in shown or any(e["id"] == cid for e in ev):
+            continue
+        q = (pc.get("evidence") or [{}])[0]
+        plat = f", on {pc['n_platforms']} platform(s)" if pc.get("n_platforms") else ""
+        ev.append({"id": cid, "type": "Competitor gap", "source": EVIDENCE_BASE, "date": q.get("post_date"),
+                   "text": f"Cluster {cid}: {pc.get('canonical_pain', '')}. {pc.get('n_authors', '?')} authors "
+                           f"complain about an existing product here{plat}: users of current tools say they fail them.",
+                   "original": _cut(q.get("quote", "")), "url": q.get("source_url") or None})
 
     chosen = list(competitors.values())
     if max_competitors is not None:          # direct competitors first, then substitutes
