@@ -103,6 +103,8 @@ def build_parser() -> argparse.ArgumentParser:
     ev.add_argument("--no-baseline", action="store_true")
     ev.add_argument("--summary-only", action="store_true", help="rebuild summary/failures/labels from saved runs")
     ev.add_argument("--recheck", action="store_true", help="check all quote / price links again (no model calls)")
+    ev.add_argument("--m11-only", action="store_true",
+                    help="run only M11 again on the saved reports (before/after an M11 change)")
     return ap
 
 
@@ -121,7 +123,10 @@ def main() -> None:
         raise SystemExit(live_check(s, full=args.full))
     if args.cmd == "eval":
         from pathlib import Path
-        from sv.eval_run import label_scores, run_eval
+        from sv.eval_run import label_scores, rerun_m11, run_eval
+        if args.m11_only:
+            print(rerun_m11(args.ideas, args.out))
+            return
         res = run_eval(s, args.ideas, args.out, only=args.only, baseline=not args.no_baseline,
                        summary_only=args.summary_only, recheck=args.recheck)
         print(Path(args.out, "summary.md").read_text(encoding="utf-8") if res["rows"] else "no finished ideas yet")

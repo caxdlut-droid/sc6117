@@ -12,13 +12,19 @@ Rules:
     them: Pain point, Willingness to pay, Alternative, Market response, Competitor gap. Report
     caveats get their own type so they do not change the confidence gates.
   * Nothing is summarised by an LLM; every text is built from numbers and quotes in the report.
-  * Pains that match the idea come first. Founder fit (M4) is left out on purpose: M11 judges
+  * Pains that match the idea come first.
+  * 1.3: competitors come only from the pains that state the idea's problem (else the top pain),
+    at most 5, direct ones first; a caveat repeated across pains ("direct competitor(s) already
+    serve this pain", "give no payment signal") is kept once. With 1.2 every selected pain's
+    scan was merged (15-20 "Alternative" rows) and M11 chose drop for all 10 ideas of the
+    end-to-end evaluation (2026-12-08), reading the idea's market as crowded by products that
+    belonged to neighbouring pains. Founder fit (M4) is left out on purpose: M11 judges
     demand and the market from evidence, and the founder's fit is reported separately by M4."""
 from __future__ import annotations
 
 import re
 
-CONVERTER_VERSION = "1.2"
+CONVERTER_VERSION = "1.3"
 
 PAY_TYPE = {"explicit_wtp": "Willingness to pay", "current_spend": "Willingness to pay",
             "workaround": "Alternative", "switching_intent": "Market response"}
@@ -59,11 +65,16 @@ def _cluster_text(cid: str, pain: str, sc: dict, flags: list[str]) -> str:
 REPEATED_CAVEATS = ("direct competitor(s) already serve this pain", "give no payment signal at all")
 
 
+LEGACY_1_2 = {"competitors_from": "all", "max_competitors": None, "caveats_once": False}
+
+
 def report_to_case(report: dict, case_id: str, *, max_pains: int = 4, quotes_per_pain: int = 4,
                    gaps_per_pain: int = 2, dedupe_competitors: bool = True,
-                   skip_repeated_caveats: bool = False) -> dict:
-    """The two flags exist only to reproduce earlier converter versions for the ablation:
-    1.0 = dedupe off, skip off; 1.1 = dedupe on, skip on; 1.2 (default) = dedupe on, skip off."""
+                   skip_repeated_caveats: bool = False, competitors_from: str = "idea",
+                   max_competitors: int | None = 5, caveats_once: bool = True) -> dict:
+    """The flags exist to reproduce earlier converter versions for the ablation:
+    1.0 = dedupe off, skip off; 1.1 = dedupe on, skip on; 1.2 = dedupe on, skip off, **LEGACY_1_2;
+    1.3 (default) = dedupe on, competitors from the idea's pains (max 5), repeated caveats once."""
     idea = report.get("idea") or {}
     ic = report.get("idea_check") or {}
     matched = list(ic.get("matched_cluster_ids") or [])
@@ -71,6 +82,9 @@ def report_to_case(report: dict, case_id: str, *, max_pains: int = 4, quotes_per
                    key=lambda p: (p["fit"]["cluster_id"] not in matched, p["fit"].get("evidence_rank") or 10**6))
     pains = pains[:max_pains]
     shown = {p["fit"]["cluster_id"] for p in pains}
+    idea_pains = {p["fit"]["cluster_id"] for p in pains if p["fit"]["cluster_id"] in matched} \
+        or {p["fit"]["cluster_id"] for p in pains[:1]}
+    seen_caveats: set[str] = set()
     ev: list[dict] = []
 
     # matched clusters that are not among the selected pains: one summary row each
@@ -94,7 +108,10 @@ def report_to_case(report: dict, case_id: str, *, max_pains: int = 4, quotes_per
                        "date": e.get("post_date"),
                        "text": f"A user post in cluster {cid}. Payment signal: {PAY_MEANING.get(sig, sig)}.",
                        "original": _cut(e.get("quote", "")), "url": e.get("source_url") or None})
-        for r in (scan.get("matrix") or {}).get("rows") or []:
+        rows = (scan.get("matrix") or {}).get("rows") or []
+        if competitors_from == "idea" and cid not in idea_pains:
+            rows = []
+        for r in rows:
             key = _competitor_key(r["name"]) if dedupe_competitors else r["name"]
             c = competitors.setdefault(key, {"row": r, "pains": []})
             if cid not in c["pains"] or not dedupe_competitors:
@@ -103,16 +120,25 @@ def report_to_case(report: dict, case_id: str, *, max_pains: int = 4, quotes_per
             ev.append({"id": f"{cid}-G{k}", "type": "Competitor gap", "source": f"{g.get('competitor', 'competitor')} review",
                        "date": None, "text": f"Unmet need in a 1-2 star competitor review: {g['gap']}",
                        "original": _cut(g.get("quote", "")), "url": g.get("source_url") or None})
-        # every caveat M1-M5 computed is kept, including those that repeat the competitor or payment
-        # counts: removing them in converter 1.1 turned a stable drop into a stable proceed on both
-        # example reports (real run, 2026-12-02), so the explicit counter-evidence matters
-        notes = [n for n in p.get("counter_evidence") or []
-                 if not (skip_repeated_caveats and any(x in n for x in REPEATED_CAVEATS))]
+        # caveats are kept: removing the repeated ones entirely (converter 1.1) turned a stable drop
+        # into a stable proceed on both example reports (real run, 2026-12-02). 1.3 keeps each
+        # repeated caveat once, so the counter-evidence stays but is not counted four times.
+        notes = []
+        for n in p.get("counter_evidence") or []:
+            kind = next((x for x in REPEATED_CAVEATS if x in n), None)
+            if kind and (skip_repeated_caveats or (caveats_once and kind in seen_caveats)):
+                continue
+            if kind:
+                seen_caveats.add(kind)
+            notes.append(n)
         for k, note in enumerate(notes, 1):
             ev.append({"id": f"{cid}-N{k}", "type": "Report caveat", "source": "Startup Validator report caveat",
                        "date": None, "text": f"Counter-evidence computed by the report for {cid}: {note}"})
 
-    for n, c in enumerate(competitors.values(), 1):
+    chosen = list(competitors.values())
+    if max_competitors is not None:          # direct competitors first, then substitutes
+        chosen = sorted(chosen, key=lambda c: c["row"].get("category") != "direct")[:max_competitors]
+    for n, c in enumerate(chosen, 1):
         r = c["row"]
         ev.append({"id": f"M5-{n}", "type": "Alternative", "source": "M5 competitor scan", "date": None,
                    "text": f"{r['name']} is a {r.get('category', 'listed')} competitor for {', '.join(c['pains'])}. "

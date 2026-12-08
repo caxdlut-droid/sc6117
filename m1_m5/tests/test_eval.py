@@ -81,6 +81,39 @@ class CheckLinkTest(unittest.TestCase):
                          "price_not_found")
 
 
+class RedditLookupTest(unittest.TestCase):
+    ROWS = {"1yfbo78": {"id": "1yfbo78", "subreddit": "roommates", "title": "Missed payment",
+                        "selftext": "My roommates are kicking me out over one late rent payment."},
+            "9x8v9k": {"id": "9x8v9k", "subreddit": "de", "title": "AfD news", "selftext": ""},
+            "c1": {"id": "c1", "subreddit": "roommates", "body": "We split every bill evenly."}}
+
+    def setUp(self):
+        import requests
+        self._get, self._sleep = requests.get, ev.time.sleep
+        ev.time.sleep = lambda x: None
+
+        def get(url, params=None, timeout=None):
+            rid = params["ids"]
+            data = [self.ROWS[rid]] if rid in self.ROWS else []
+            return SimpleNamespace(status_code=200, json=lambda: {"data": data})
+        requests.get = get
+
+    def tearDown(self):
+        import requests
+        requests.get, ev.time.sleep = self._get, self._sleep
+
+    def test_reddit_links_checked_through_the_archive(self):
+        u = "https://www.reddit.com/r/roommates/comments/1yfbo78/missed/"
+        self.assertEqual(ev.check_link(u, quote="kicking me out over one late rent payment"), "verified")
+        self.assertEqual(ev.check_link(u, quote="a sentence nobody wrote"), "quote_not_found")
+        self.assertEqual(ev.check_link("https://www.reddit.com/r/remote/comments/9x8v9k/how_do_you/", quote="x"),
+                         "wrong_post")
+        self.assertEqual(ev.check_link("https://reddit.com/r/remote/comments/zzzzzz/x/", quote="x"), "not_found")
+        self.assertEqual(ev.check_link("https://www.reddit.com/r/Roommates/comments/1yfbo78/x/c1/",
+                                       quote="split every bill evenly"), "verified")
+        self.assertIsNone(ev._reddit_lookup("https://www.reddit.com/r/roommates/"))
+
+
 class EvalRunTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -137,6 +170,18 @@ class EvalRunTest(unittest.TestCase):
             del PAGES["https://gone.example/a"]
         self.assertEqual((fake_system.calls, self.client.calls), (2, 2))
         self.assertIn("verified:2", res["rows"][0]["base_quote_status"])
+
+    def test_m11_only_compares_before_and_after(self):
+        self.run_eval()
+        new = {"verdict": "pivot", "converter": "1.3",
+               "agreement": {"runs": 3, "majority": 3, "votes": {"pivot": 3}, "has_majority": True}}
+        md = ev.rerun_m11(str(self.ideas), str(self.out), m11_fn=lambda rep, rid: new, log=lambda *_: None)
+        self.assertIn("| a | proceed/pivot | drop | drop 2, pivot 1 | pivot | pivot 3 |", md)
+        self.assertIn("- within expected, before: 1/2", md)
+        self.assertIn("- within expected, after: 1/2", md)
+        self.assertIn("- verdicts after: pivot 2", md)
+        self.assertTrue((self.out / "a" / "m11_rerun.json").exists())
+        self.assertEqual(fake_system.calls, 2)                    # nothing else ran again
 
     def test_resume_skips_finished_ideas(self):
         self.run_eval()

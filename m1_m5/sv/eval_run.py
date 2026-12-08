@@ -71,14 +71,52 @@ def baseline_user(idea: dict, profile: dict) -> str:
             f"Solution: {idea['solution']}\nFounder profile: {json.dumps(profile, ensure_ascii=False)}")
 
 
+REDDIT_LINK = re.compile(r"reddit\.com/r/([^/?#]+)/comments/([a-z0-9]+)(?:/[^/?#]*/([a-z0-9]+))?", re.I)
+
+
+def _reddit_lookup(url: str) -> tuple[str, str] | None:
+    """Reddit forbids robots on reddit.com, so a reddit link is looked up by its id in the public
+    Arctic Shift archive instead. (status, text): ok with the post or comment text; not_found when
+    no such id exists; wrong_post when the id belongs to another subreddit (the link was made up);
+    unreachable when the archive does not answer. None for links that are not reddit posts."""
+    m = REDDIT_LINK.search(url)
+    if not m:
+        return None
+    import requests
+    sub, post_id, comment_id = m.group(1).lower(), m.group(2), m.group(3)
+    kind, rid = ("comments", comment_id) if comment_id else ("posts", post_id)
+    base = Settings().reddit_archive_url.rstrip("/")
+    for attempt in range(2):
+        time.sleep(0.5 + 4 * attempt)
+        try:
+            r = requests.get(f"{base}/api/{kind}/ids", params={"ids": rid}, timeout=40)
+            body = r.json()
+        except (requests.RequestException, ValueError):
+            continue
+        if r.status_code == 200 and not body.get("error"):
+            rows = body.get("data") or []
+            if not rows:
+                return "not_found", ""
+            row = rows[0]
+            if str(row.get("subreddit", "")).lower() != sub:
+                return "wrong_post", ""
+            text = row.get("body") if comment_id else f"{row.get('title') or ''}\n{row.get('selftext') or ''}"
+            return "ok", text or ""
+    return "unreachable", ""
+
+
 def _fetch(url: str) -> tuple[str, str]:
-    """(status, full visible text). status: ok | robots_blocked | not_found | unreachable.
+    """(status, full visible text). status: ok | robots_blocked | not_found | wrong_post | unreachable.
+    Reddit links are looked up in the Arctic Shift archive by id (_reddit_lookup).
     The whole page is read (no length cut), Discourse topics through their JSON (what M2 read),
     and a refused or failed request is tried once more after a pause (Stack Exchange throttles)."""
     import requests
     from bs4 import BeautifulSoup
     from .m2_web import UA, _discourse_json_url
     from .m5_competitors import robots_allowed
+    found = _reddit_lookup(url)
+    if found is not None:
+        return found
     if not robots_allowed(url):
         return "robots_blocked", ""
     target = _discourse_json_url(url) or url
@@ -114,12 +152,13 @@ def _fetch(url: str) -> tuple[str, str]:
     return "ok", soup.get_text(" ", strip=True)
 
 
-CHECKS = ("verified", "quote_not_found", "price_not_found", "robots_blocked", "not_found", "unreachable",
+CHECKS = ("verified", "quote_not_found", "price_not_found", "wrong_post", "robots_blocked", "not_found", "unreachable",
           "not_checkable", "no_url")
 
 
 def check_link(url: str, quote: str = "", price: str = "", fetch=None) -> str:
-    """verified | quote_not_found | price_not_found | robots_blocked | not_found (404/410) |
+    """verified | quote_not_found | price_not_found | wrong_post (reddit id of another subreddit) |
+    robots_blocked | not_found (404/410, or a reddit id the archive does not have) |
     unreachable | not_checkable (app-store review pages, rendered by script) | no_url.
     fetch(url) -> (status, text); status "ok" means the text is the page."""
     fetch = fetch or _fetch
@@ -222,6 +261,7 @@ def _m11(rep: dict, report_id: str) -> dict:
         return {"verdict": a["verdict"], "confidence": a["confidence"], "agreement": a["agreement"],
                 "reasons": a["reasons"][:3], "gate_notes": a.get("gate_notes"),
                 "seconds": round(time.time() - t0, 1), "model": ms.model,
+                "converter": a["meta"].get("converter_version"),
                 "tokens": {"prompt": a["meta"]["prompt_tokens"], "completion": a["meta"]["completion_tokens"]}}
     except Exception as e:  # noqa: BLE001
         return {"error": str(e)[:300]}
@@ -268,7 +308,7 @@ def pooled(rows: list[dict], col: str) -> dict:
             tot[k] = tot.get(k, 0) + v
     ver = tot.get("verified", 0)
     checkable = sum(v for k, v in tot.items() if k not in ("not_checkable", "no_url"))
-    read = ver + tot.get("quote_not_found", 0) + tot.get("price_not_found", 0)
+    read = ver + tot.get("quote_not_found", 0) + tot.get("price_not_found", 0) + tot.get("wrong_post", 0)
     return {"counts": tot, "verified": ver, "checkable": checkable, "read": read,
             "share_checkable": round(ver / checkable, 3) if checkable else None,
             "share_read": round(ver / read, 3) if read else None}
@@ -448,6 +488,49 @@ def run_eval(s: Settings, ideas_path: str = "eval/ideas.json", out_dir: str = "o
     return summarize(root, ideas)
 
 
+def rerun_m11(ideas_path: str = "eval/ideas.json", out_dir: str = "outputs/eval/latest",
+               m11_fn=None, log=print) -> str:
+    """M11 again on the reports already saved in out_dir (current converter, no other stage
+    re-run): isolates the effect of an M11 change. Writes m11_rerun.json per idea and
+    m11_rerun.md; returns the markdown."""
+    m11_fn = m11_fn or _m11
+    _, ideas = load_set(ideas_path)
+    root, rows = Path(out_dir), []
+    for idea in ideas:
+        f = root / idea["id"]
+        if not (f / "report.json").exists():
+            continue
+        log(f"M11 again: {idea['id']} ...")
+        new = m11_fn(json.loads((f / "report.json").read_text("utf-8")), idea["id"])
+        (f / "m11_rerun.json").write_text(json.dumps(new, ensure_ascii=False, indent=1, default=str), "utf-8")
+        old = (_read(f / "system.json", {}).get("m11") or {})
+        rows.append((idea, old, new))
+    ok = lambda m, i: m.get("verdict") in i.get("acceptable", [])  # noqa: E731
+    votes = lambda m: ", ".join(f"{k} {v}" for k, v in sorted(((m.get("agreement") or {}).get("votes") or {}).items())) \
+        if isinstance(m.get("agreement"), dict) else ""  # noqa: E731
+    lines = ["# M11 on the same reports: before vs after", "",
+             "Only M11 runs again (same saved M1-M5 reports); `converter` is the report-to-M11 converter version.", "",
+             "| idea | expected | before | votes | after | votes |", "|---|---|---|---|---|---|"]
+    for idea, old, new in rows:
+        lines.append(f"| {idea['id']} | {'/'.join(idea.get('acceptable', []))} | {old.get('verdict')} | {votes(old)} | "
+                     f"{new.get('verdict') or new.get('error', '')[:60]} | {votes(new)} |")
+
+    def dist(ms):
+        c: dict[str, int] = {}
+        for m in ms:
+            c[m.get("verdict") or "error"] = c.get(m.get("verdict") or "error", 0) + 1
+        return ", ".join(f"{k} {v}" for k, v in sorted(c.items()))
+    conv = {r[2].get("converter") for r in rows} - {None}
+    lines += ["", f"- converter after: {', '.join(sorted(conv)) or '-'}",
+              f"- verdicts before: {dist([r[1] for r in rows])}", f"- verdicts after: {dist([r[2] for r in rows])}",
+              f"- within expected, before: {sum(ok(o, i) for i, o, _ in rows)}/{len(rows)}",
+              f"- within expected, after: {sum(ok(n, i) for i, _, n in rows)}/{len(rows)}"]
+    md = "\n".join(lines) + "\n"
+    if rows:
+        (root / "m11_rerun.md").write_text(md, encoding="utf-8")
+    return md
+
+
 def _read(p: Path, default):
     return json.loads(p.read_text("utf-8")) if p.exists() else default
 
@@ -556,7 +639,9 @@ def summary_md(rows: list[dict]) -> str:
     lines += ["", "## Aggregate", ""] + [f"- {k}: {v}" for k, v in agg.items()]
     lines += ["", "## Link checks, pooled over all ideas", "",
               "checkable = all links except app-store review pages (script-rendered); "
-              "read = pages that could be fetched and read (robots.txt blocks, 404s and errors excluded).", "",
+              "read = pages that could be fetched and read (robots.txt blocks, 404s and errors excluded). "
+              "Reddit links are looked up by id in the Arctic Shift archive: wrong_post = the id belongs to "
+              "another subreddit, not_found = no such id.", "",
               "| what | verified / checkable | verified / read | status counts |", "|---|---|---|---|"]
     for col, name in (("live_quote_status", "system quotes"), ("base_quote_status", "baseline quotes"),
                       ("base_price_status", "baseline prices")):

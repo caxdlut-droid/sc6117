@@ -213,8 +213,11 @@ Output JSON only."""
 
 M5_EXTRACT_SYSTEM = """You extract competitor facts from ONE page snapshot.
 Use ONLY the snapshot text. category:
- direct = a product that solves the same pain for the same user
- indirect_substitute = a different approach (spreadsheet, agency, general tool)
+ direct = a product built mainly to solve this pain for the same kind of user
+ indirect_substitute = a different approach (spreadsheet, agency, general tool), or a broad
+   platform where solving this pain is one feature among many (e.g. an all-in-one test
+   management suite for a flaky-test pain, a general calendar or booking system for a
+   no-show pain)
  not_relevant = unrelated page
 "is_relevant_competitor": true ONLY if the product actually serves the core
  scenario of the pain point (for a bill-splitting pain: several people

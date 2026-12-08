@@ -32,10 +32,10 @@ class ConvertTest(unittest.TestCase):
                     self.assertEqual(e["url"], quotes[e["id"]]["source_url"])
             self.assertIn(case["evidence"][0]["id"], report["idea_check"]["matched_cluster_ids"])
 
-    def test_competitors_deduplicated_and_every_caveat_kept(self):
+    def test_competitors_deduplicated_and_every_caveat_kept_in_1_2(self):
         for p in REPORTS:
             report = load(p)
-            case = convert.report_to_case(report, p.stem)
+            case = convert.report_to_case(report, p.stem, **convert.LEGACY_1_2)
             comps = [e for e in case["evidence"] if e["id"].startswith("M5-")]
             keys = [convert._competitor_key(e["text"].split(" is a")[0]) for e in comps]
             self.assertEqual(len(keys), len(set(keys)), keys)
@@ -60,11 +60,41 @@ class ConvertTest(unittest.TestCase):
         want = {"ntu_shared_bills_2026-12-01": (46, 45, 41, 40), "web_demo_2026-12-01": (42, 41, 38, 37)}
         flags = [(False, False), (True, False), (False, True), (True, True)]
         for p in REPORTS:
-            got = tuple(len(convert.report_to_case(load(p), p.stem, dedupe_competitors=d, skip_repeated_caveats=k)["evidence"])
+            got = tuple(len(convert.report_to_case(load(p), p.stem, dedupe_competitors=d, skip_repeated_caveats=k,
+                                                   **convert.LEGACY_1_2)["evidence"])
                         for d, k in flags)
             self.assertEqual(got, want[p.stem])
-        self.assertEqual(convert.report_to_case(load(REPORTS[0]), "x"),
-                         convert.report_to_case(load(REPORTS[0]), "x", dedupe_competitors=True, skip_repeated_caveats=False))
+
+    def test_1_3_competitors_from_the_idea_pain_and_caveats_once(self):
+        for p in REPORTS:
+            report = load(p)
+            new = convert.report_to_case(report, p.stem)
+            old = convert.report_to_case(report, p.stem, **convert.LEGACY_1_2)
+            comps = [e for e in new["evidence"] if e["id"].startswith("M5-")]
+            self.assertTrue(0 < len(comps) <= 5)
+            self.assertLessEqual(len(comps), sum(e["id"].startswith("M5-") for e in old["evidence"]))
+            matched = set(report["idea_check"]["matched_cluster_ids"])
+            for e in comps:                                   # every competitor belongs to the idea's pain
+                pains = e["text"].split(" competitor for ")[1].split(".")[0].split(", ")
+                self.assertTrue(set(pains) & matched, e["text"])
+            for kind in convert.REPEATED_CAVEATS:            # repeated caveats: once, not dropped
+                n_old = sum(kind in e["text"] for e in old["evidence"])
+                n_new = sum(kind in e["text"] for e in new["evidence"])
+                self.assertEqual(n_new, min(n_old, 1), kind)
+            direct = [e for e in comps if " is a direct " in e["text"]]
+            self.assertEqual(comps[:len(direct)], direct)     # direct competitors first
+            # pains, quotes and gaps are the same as in 1.2
+            core = lambda c: [e for e in c["evidence"] if e["type"] not in ("Alternative", "Report caveat")]  # noqa: E731
+            self.assertEqual(core(new), core(old))
+
+    def test_without_an_idea_match_the_top_pain_gives_the_competitors(self):
+        report = load(REPORTS[0])
+        report = {**report, "idea_check": {**report["idea_check"], "matched_cluster_ids": []}}
+        case = convert.report_to_case(report, "x")
+        top = sorted(report["pains"], key=lambda q: q["fit"].get("evidence_rank") or 10**6)[0]["fit"]["cluster_id"]
+        comps = [e for e in case["evidence"] if e["id"].startswith("M5-")]
+        self.assertTrue(comps)
+        self.assertTrue(all(f"competitor for {top}" in e["text"] for e in comps))
 
     def test_empty_report_gives_no_evidence(self):
         self.assertEqual(convert.report_to_case({}, "x")["evidence"], [])
