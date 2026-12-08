@@ -38,6 +38,7 @@ class ArchiveTest(unittest.TestCase):
     def setUp(self):
         self._get, self._sleep = col.requests.get, col.time.sleep
         col.time.sleep = lambda x: None
+        col._ARCHIVE_PAUSED.clear()
         self.s = Settings(db_path=":memory:", reddit_archive=True)
 
     def tearDown(self):
@@ -75,6 +76,30 @@ class ArchiveTest(unittest.TestCase):
         self.assertEqual(len(errs), 2)
         self.assertIn("Arctic Shift", errs[0]["error"])
         self.assertIn("PullPush", errs[0]["error"])
+
+    def test_429_pauses_both_archives_and_stops_the_batch(self):
+        def get(url, params=None, headers=None, timeout=None):
+            get.calls += 1
+            return SimpleNamespace(status_code=429, json=lambda: {"error": "Too many requests"})
+        get.calls = 0
+        col.requests.get = get
+        before = len(col.FAILURES)
+        self.assertEqual(col.collect_reddit(self.s, ["a", "b", "c"], ["x", "y"]), [])
+        self.assertEqual(get.calls, 2)                         # one ask each, no retry after a 429
+        self.assertIn("stopped: both Reddit archives answered 429", col.FAILURES[-1]["error"])
+        self.assertEqual(len(col.FAILURES) - before, 1)
+        get.calls = 0
+        self.assertEqual(col.collect_reddit(self.s, ["a"], ["x"]), [])   # still paused: nothing asked
+        self.assertEqual(get.calls, 0)
+
+    def test_repeated_failures_stop_the_batch(self):
+        col.requests.get = fake = FakeGet(error="Timeout. Maybe slow down a bit")
+        before = len(col.FAILURES)
+        col.collect_reddit(self.s, ["a", "b", "c", "d"], ["x"])
+        errs = col.FAILURES[before:]
+        self.assertEqual(len(errs), 4)                          # 3 failed searches + the stop note
+        self.assertIn("3 archive searches failed in a row; 5 of 8", errs[-1]["error"])
+        self.assertEqual(len(fake.calls), 3 * 3)               # Arctic Shift twice + PullPush, 3 times
 
     def test_busy_arctic_shift_falls_back_to_pullpush(self):
         col.requests.get = fake = FakeGet(busy=True)

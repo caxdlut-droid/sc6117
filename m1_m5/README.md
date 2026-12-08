@@ -147,7 +147,8 @@ How it works:
   Reddit, Stack Exchange and the web. Code then searches the stores for apps, fetches Hacker News posts,
   1-3 star reviews, Reddit posts (official API with `REDDIT_CLIENT_ID` / `REDDIT_CLIENT_SECRET`; without a
   key, posts and comments from the public Arctic Shift archive, or PullPush when it is busy; last 3 years,
-  at most `reddit_archive_budget` = 90 s of archive searches per round), Stack Exchange questions (official API, no key; `STACKEXCHANGE_KEY` raises the quota)
+  at most `reddit_archive_budget` = 90 s of archive searches per round; an archive that answers 429 is left
+  alone for 10 min, and a round stops after 3 failed searches in a row), Stack Exchange questions (official API, no key; `STACKEXCHANGE_KEY` raises the quota)
   and **web pages** (`sv/m2_web.py`): web search is Tavily with a free `TAVILY_API_KEY`, else DuckDuckGo;
   search snippets are never evidence, the page is fetched (robots.txt respected, social sites, app stores,
   G2 / Capterra / Amazon / Yelp skipped) and Discourse forums give one post per reply, Trustpilot gives
@@ -270,6 +271,8 @@ uv run python run.py eval --m11-only                        # only M11 again on 
 Link check statuses: `verified`, `quote_not_found` / `price_not_found` (page read, text not on it),
 `robots_blocked` (robots.txt forbids it, or robots.txt could not be read), `not_found` (404/410),
 `unreachable` (other errors), `not_checkable` (app-store review pages, rendered by script).
+Reddit links are looked up by id in the Arctic Shift archive (`wrong_post` = the id belongs to another
+subreddit) and Hacker News links in the official HN item API, since both sites refuse bursts of page fetches.
 `summary.md` pools them over all ideas: verified / checkable and verified / pages actually read.
 Output: `summary.md` / `summary.csv` (one row per idea, system vs baseline), `failures.md` (failure
 candidates read off the numbers, to check and write up), `labels.csv` (pains of both systems,
@@ -292,7 +295,8 @@ Rows rated above 3 are skipped unless `--max-rating -1`.
   posts and comments come from the public Arctic Shift archive (`SV_REDDIT_ARCHIVE=0` turns it off; it is a
   third-party archive, so it can lag behind Reddit or be unavailable); Product Hunt needs a developer token.
 * M5 fetches only pages allowed by robots.txt, one request per second. Web search uses `ddgs`;
-  replace `web_search()` with any search API you prefer.
+  replace `web_search()` with any search API you prefer. A free engine that times out 3 times is left
+  out for 30 min (circuit breaker in `sv/m2_web.py`).
 * Not implemented from the workflow's optional extras: GoEmotions/RoBERTa sentiment cross-check,
   Crunchbase / Wayback Machine lookups.
 * The quote check is exact after normalisation, as in workflow 4.1. If the model changes curly quotes,

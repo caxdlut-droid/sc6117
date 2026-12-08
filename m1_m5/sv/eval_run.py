@@ -105,9 +105,38 @@ def _reddit_lookup(url: str) -> tuple[str, str] | None:
     return "unreachable", ""
 
 
+HN_LINK = re.compile(r"news\.ycombinator\.com/item\?id=(\d+)", re.I)
+HN_ITEM = "https://hacker-news.firebaseio.com/v0/item/{}.json"
+
+
+def _hn_lookup(url: str) -> tuple[str, str] | None:
+    """Hacker News throttles page fetches in a burst, so an HN link is read through the official
+    item API by its id (the same text M2 collected through Algolia). (status, text): ok, not_found
+    (no such item, or deleted), unreachable. None for links that are not HN items."""
+    m = HN_LINK.search(url)
+    if not m:
+        return None
+    import requests
+    from .m2_collect import _html_to_text
+    for attempt in range(2):
+        time.sleep(0.3 + 3 * attempt)
+        try:
+            r = requests.get(HN_ITEM.format(m.group(1)), timeout=20)
+            item = r.json()
+        except (requests.RequestException, ValueError):
+            continue
+        if r.status_code != 200:
+            continue
+        if not item or item.get("deleted") or item.get("dead"):
+            return "not_found", ""
+        return "ok", _html_to_text(f"{item.get('title') or ''}\n{item.get('text') or ''}")
+    return "unreachable", ""
+
+
 def _fetch(url: str) -> tuple[str, str]:
     """(status, full visible text). status: ok | robots_blocked | not_found | wrong_post | unreachable.
-    Reddit links are looked up in the Arctic Shift archive by id (_reddit_lookup).
+    Reddit links are looked up in the Arctic Shift archive by id (_reddit_lookup), Hacker News
+    links in the official HN item API (_hn_lookup).
     The whole page is read (no length cut), Discourse topics through their JSON (what M2 read),
     and a refused or failed request is tried once more after a pause (Stack Exchange throttles)."""
     import requests
@@ -115,6 +144,8 @@ def _fetch(url: str) -> tuple[str, str]:
     from .m2_web import UA, _discourse_json_url
     from .m5_competitors import robots_allowed
     found = _reddit_lookup(url)
+    if found is None:
+        found = _hn_lookup(url)
     if found is not None:
         return found
     if not robots_allowed(url):

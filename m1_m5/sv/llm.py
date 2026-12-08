@@ -64,7 +64,7 @@ class LLM:
 
     # ------------------------------------------------------------------
     def json(self, schema: type[BaseModel], system: str, user: str, *,
-             model: str | None = None, purpose: str = "") -> BaseModel:
+             model: str | None = None, purpose: str = "", max_tokens: int | None = None) -> BaseModel:
         model = model or self.s.model_main
         system_full = system + SCHEMA_SUFFIX.format(
             schema=json.dumps(schema.model_json_schema(), ensure_ascii=False))
@@ -83,7 +83,7 @@ class LLM:
             try:
                 resp = self.client.chat.completions.create(
                     model=model, messages=messages, temperature=self.s.temperature,
-                    max_tokens=self.s.max_tokens, response_format={"type": "json_object"})
+                    max_tokens=max_tokens or self.s.max_tokens, response_format={"type": "json_object"})
             except Exception as e:  # noqa: BLE001
                 api_failures += 1
                 if not _retryable(e) or api_failures >= self.s.api_retries:

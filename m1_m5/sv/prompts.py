@@ -245,8 +245,9 @@ Output JSON only."""
 M5_GAP_SYSTEM ="""You find unmet needs in 1-2 star reviews of existing products.
 Input: a pain point, then reviews, each as [review_id] text.
 Return gaps that are still unsolved for users with this pain. For each gap give
-the review_id and a "quote" copied verbatim from that review. Skip any gap you
-cannot quote. Output JSON only."""
+the review_id and a "quote" copied verbatim from that review (one sentence is
+enough). Skip any gap you cannot quote. Return at most 12 gaps: merge reviews that
+describe the same need and keep the most specific one. Output JSON only."""
 
 # ---------------- M1 document input ----------------
 M1_DOCUMENT_SYSTEM = """You read a founder's business plan (or similar document) and

@@ -114,6 +114,34 @@ class RedditLookupTest(unittest.TestCase):
         self.assertIsNone(ev._reddit_lookup("https://www.reddit.com/r/roommates/"))
 
 
+class HackerNewsLookupTest(unittest.TestCase):
+    ITEMS = {"34646231": {"id": 34646231, "type": "comment",
+                          "text": "Our API docs drift from the real endpoints every <i>sprint</i>.<p>Support hates it."},
+             "11": {"id": 11, "deleted": True}}
+
+    def setUp(self):
+        import requests
+        self._get, self._sleep = requests.get, ev.time.sleep
+        ev.time.sleep = lambda x: None
+
+        def get(url, timeout=None):
+            item_id = url.rsplit("/", 1)[1].removesuffix(".json")
+            return SimpleNamespace(status_code=200, json=lambda: self.ITEMS.get(item_id))
+        requests.get = get
+
+    def tearDown(self):
+        import requests
+        requests.get, ev.time.sleep = self._get, self._sleep
+
+    def test_hn_links_checked_through_the_item_api(self):
+        u = "https://news.ycombinator.com/item?id=34646231"
+        self.assertEqual(ev.check_link(u, quote="Our API docs drift from the real endpoints"), "verified")
+        self.assertEqual(ev.check_link(u, quote="nobody said this"), "quote_not_found")
+        self.assertEqual(ev.check_link("https://news.ycombinator.com/item?id=11", quote="x"), "not_found")
+        self.assertEqual(ev.check_link("https://news.ycombinator.com/item?id=999", quote="x"), "not_found")
+        self.assertIsNone(ev._hn_lookup("https://news.ycombinator.com/news"))
+
+
 class EvalRunTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

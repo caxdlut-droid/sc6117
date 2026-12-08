@@ -139,12 +139,30 @@ def _json_get(url: str, params: dict, ua: str, timeout: float = 60) -> tuple[int
     return r.status_code, body if isinstance(body, dict) else {"data": body}
 
 
+ARCHIVE_PAUSE_S = 600        # an archive that answered 429 is not asked again for this long
+ARCHIVE_STOP_AFTER = 3       # consecutive failed searches before the rest of a batch is skipped
+_ARCHIVE_PAUSED: dict[str, float] = {}   # archive -> time until which it is left alone
+
+
+class ArchiveRateLimited(RuntimeError):
+    """Both archives answered 429 (or are paused after one): asking again only adds load."""
+
+
+def _paused(name: str) -> bool:
+    return _ARCHIVE_PAUSED.get(name, 0) > time.time()
+
+
 def _archive_get(s: Settings, kind: str, sub: str, q: str, n: int, after: int) -> tuple[list[dict], str]:
-    """Rows from Arctic Shift; when it is busy ("Timeout. Maybe slow down a bit", HTTP 422/429/5xx)
-    after one retry, from PullPush instead. Returns (rows, archive used); raises when both fail."""
+    """Rows from Arctic Shift; when it is busy ("Timeout. Maybe slow down a bit", HTTP 422/5xx)
+    after one retry, from PullPush instead. An archive that answers 429 (too many requests) is
+    paused for ARCHIVE_PAUSE_S and not retried. Returns (rows, archive used); raises when both
+    fail, ArchiveRateLimited when both are paused."""
     path, field, pp_path = _ARCHIVE[kind]
     errors = []
     for attempt in range(2):
+        if _paused("arctic-shift"):
+            errors.append("Arctic Shift paused after 429")
+            break
         try:
             code, body = _json_get(s.reddit_archive_url.rstrip("/") + path,
                                    {"subreddit": sub, field: q, "after": after, "limit": n}, s.reddit_user_agent)
@@ -153,16 +171,26 @@ def _archive_get(s: Settings, kind: str, sub: str, q: str, n: int, after: int) -
         if code == 200 and not body.get("error"):
             return body.get("data") or [], "arctic-shift"
         errors.append(f"Arctic Shift {code}: {body.get('error') or 'no answer'}")
+        if code == 429:
+            _ARCHIVE_PAUSED["arctic-shift"] = time.time() + ARCHIVE_PAUSE_S
+            break
         if attempt == 0:
             time.sleep(5)
-    try:
-        code, body = _json_get(PULLPUSH_URL + pp_path, {"subreddit": sub, "q": q, "after": after, "size": n},
-                               s.reddit_user_agent)
-    except requests.RequestException as e:
-        code, body = 0, {"error": type(e).__name__}
-    if code == 200 and not body.get("error"):
-        return body.get("data") or [], "pullpush"
-    errors.append(f"PullPush {code}: {body.get('error') or 'no answer'}")
+    if _paused("pullpush"):
+        errors.append("PullPush paused after 429")
+    else:
+        try:
+            code, body = _json_get(PULLPUSH_URL + pp_path, {"subreddit": sub, "q": q, "after": after, "size": n},
+                                   s.reddit_user_agent)
+        except requests.RequestException as e:
+            code, body = 0, {"error": type(e).__name__}
+        if code == 200 and not body.get("error"):
+            return body.get("data") or [], "pullpush"
+        errors.append(f"PullPush {code}: {body.get('error') or 'no answer'}")
+        if code == 429:
+            _ARCHIVE_PAUSED["pullpush"] = time.time() + ARCHIVE_PAUSE_S
+    if _paused("arctic-shift") and _paused("pullpush"):
+        raise ArchiveRateLimited("; ".join(errors))
     raise RuntimeError("; ".join(errors))
 
 
@@ -191,7 +219,7 @@ def collect_reddit_archive(s: Settings, queries: list[str], subreddits: list[str
     (archive searches take 5-30 s each). Item ids are the same as with the official API
     (reddit_t3_<id> / reddit_t1_<id>), so both never count twice; links point to reddit.com."""
     after = int(time.time() - s.reddit_archive_years * 365 * 86400)
-    start, out, seen = time.time(), [], set()
+    start, out, seen, failed_in_row = time.time(), [], set(), 0
     pairs = [(kind, sub, q) for kind in ("t3", "t1") for sub in subreddits for q in queries]
     for i, (kind, sub, q) in enumerate(pairs):
         what = f"r/{sub}: {q} (archive {'posts' if kind == 't3' else 'comments'})"
@@ -203,9 +231,19 @@ def collect_reddit_archive(s: Settings, queries: list[str], subreddits: list[str
             time.sleep(delay)
         try:
             rows, used = _archive_get(s, kind, sub, q, max(1, min(100, per_query)), after)
+        except ArchiveRateLimited as e:
+            _fail("reddit", what, f"stopped: both Reddit archives answered 429 ({e}); "
+                                  f"{len(pairs) - i - 1} of {len(pairs)} searches not run")
+            break
         except Exception as e:  # noqa: BLE001  (both archives down, unknown subreddit, bad answer)
             _fail("reddit", what, e)
+            failed_in_row += 1
+            if failed_in_row >= ARCHIVE_STOP_AFTER:
+                _fail("reddit", what, f"stopped: {failed_in_row} archive searches failed in a row; "
+                                      f"{len(pairs) - i - 1} of {len(pairs)} searches not run")
+                break
             continue
+        failed_in_row = 0
         for p in rows:
             row = _archive_row(kind, p, sub)
             key = f"{kind}_{p.get('id')}"

@@ -39,8 +39,8 @@ SE_SITES = (
     "freelancing", "pm", "ux", "diy", "cooking", "parenting", "travel", "expatriates", "academia",
     "writing", "literature", "photo", "gaming", "fitness", "health", "law", "serverfault", "webmasters",
     "dba", "datascience", "music", "bicycles", "pets", "gardening", "outdoors", "electronics",
-    "softwareengineering", "salesforce", "sharepoint", "sustainability", "interpersonal", "productivity",
-)
+    "softwareengineering", "salesforce", "sharepoint", "sustainability", "interpersonal", "medicalsciences",
+)   # every name must be a live api_site_parameter (productivity and health were closed / renamed)
 # Sites not crawled by collect_web: collected elsewhere, or crawling is forbidden / pointless.
 WEB_SKIP = ("reddit.com", "quora.com", "youtube.com", "facebook.com", "twitter.com", "x.com", "linkedin.com",
             "pinterest.com", "wikipedia.org", "news.ycombinator.com", "tiktok.com", "instagram.com",
@@ -69,6 +69,43 @@ CACHE_HOURS = 24
 _search_lock = threading.Lock()
 _last_search = [0.0]
 _cache: dict[tuple, tuple[float, list[dict]]] = {}
+ENGINE_STRIKES = 3                   # timeouts / connection errors before an engine is left out
+ENGINE_REST = 1800.0                 # seconds an engine is left out (then it is tried again)
+_engine_strikes: dict[str, int] = {}
+_engine_off: dict[str, float] = {}
+
+
+class _EngineErrors(logging.Handler):
+    """Circuit breaker: ddgs logs "Error in engine <name>: <exception>" and still waits the full
+    timeout on that engine in every later search. An engine that times out or cannot connect
+    ENGINE_STRIKES times is left out of the backend list for ENGINE_REST seconds."""
+
+    def emit(self, record: logging.LogRecord) -> None:
+        if not str(record.msg).startswith("Error in engine") or not record.args:
+            return
+        name, err = str(record.args[0]), repr(record.args[1:]).lower()
+        if not any(w in err for w in ("timeout", "timed out", "connect", "reset")):
+            return
+        _engine_strikes[name] = _engine_strikes.get(name, 0) + 1
+        if _engine_strikes[name] >= ENGINE_STRIKES:
+            _engine_strikes[name] = 0
+            _engine_off[name] = time.time() + ENGINE_REST
+            log.warning("free search: engine %s failed %d times; left out for %d min",
+                        name, ENGINE_STRIKES, ENGINE_REST // 60)
+
+
+_ddgs_log = logging.getLogger("ddgs.ddgs")
+_ddgs_log.addHandler(_EngineErrors())
+if _ddgs_log.getEffectiveLevel() > logging.INFO:
+    _ddgs_log.setLevel(logging.INFO)          # the handler needs the INFO records
+    _ddgs_log.propagate = False               # ... without printing them where they were hidden before
+
+
+def ddg_backends() -> str:
+    """DDG_BACKENDS without the engines the circuit breaker has left out (all of them if none is left)."""
+    now = time.time()
+    live = [b for b in DDG_BACKENDS.split(",") if _engine_off.get(b, 0) <= now]
+    return ",".join(live) or DDG_BACKENDS
 
 
 def _ddg_once(query: str, n: int) -> list[dict]:
@@ -81,7 +118,7 @@ def _ddg_once(query: str, n: int) -> list[dict]:
         if wait > 0:
             time.sleep(wait)
         try:
-            hits = DDGS(timeout=10).text(query, max_results=n, backend=DDG_BACKENDS)
+            hits = DDGS(timeout=10).text(query, max_results=n, backend=ddg_backends())
         finally:
             _last_search[0] = time.time()
     return [{"url": h.get("href", ""), "title": h.get("title", "")} for h in hits or []]
@@ -143,10 +180,16 @@ def search_web(s: Settings, query: str, n: int = 8) -> list[dict]:
 
 
 # ------------------------------------------------------------------ Stack Exchange
+_DEAD_SE_SITES: set[str] = set()
+
+
 def collect_stackexchange(s: Settings, queries: list[str], sites: list[str], per_query: int = 30) -> list[RawPost]:
     out = []
     for site in sites:
         for q in queries:
+            if site in _DEAD_SE_SITES:       # the API said the site does not exist: skip its other queries
+                _fail("stackexchange", f"{site}: {q}", RuntimeError("skipped: no such Stack Exchange site"))
+                continue
             params = {"q": q, "site": site, "order": "desc", "sort": "relevance", "filter": "withbody",
                       "pagesize": min(per_query, 100)}
             if s.stackexchange_key:
@@ -159,6 +202,8 @@ def collect_stackexchange(s: Settings, queries: list[str], sites: list[str], per
                     raise RuntimeError(f"{r.status_code} {data.get('error_name', '')} {data.get('error_message', '')}"
                                        .strip())
             except Exception as e:  # noqa: BLE001
+                if "No site found" in str(e):
+                    _DEAD_SE_SITES.add(site)
                 _fail("stackexchange", f"{site}: {q}", e)
                 continue
             for it in data.get("items", []):
