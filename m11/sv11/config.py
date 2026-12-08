@@ -31,6 +31,7 @@ class Settings:
     model: str = "gpt-4.1-mini"
     temperature: float = 0.2
     runs: int = 3                      # verdict = majority of this many independent calls
+    prompt_version: str = "m11_v3"     # m11_v3 (frozen, evaluated) or m11_v4 (new decision structure)
     request_timeout: float = 60.0
     api_retries: int = 3               # transient API errors only (connection, timeout, 429, 5xx)
 
@@ -51,6 +52,7 @@ class Settings:
             model=_s("M11_MODEL", "gpt-4.1-mini"),
             temperature=_f("M11_TEMPERATURE", 0.2),
             runs=_i("M11_RUNS", 3),
+            prompt_version=_s("M11_PROMPT", "m11_v3"),
             request_timeout=_f("M11_REQUEST_TIMEOUT", 60.0),
             api_retries=_i("M11_API_RETRIES", 3),
             max_pains=_i("M11_MAX_PAINS", 4),

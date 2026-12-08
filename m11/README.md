@@ -44,6 +44,9 @@ Errors: 422 nothing to judge in the report (or an unknown request field), 413 re
 3. **Vote.** Invalid runs do not vote. The verdict is the majority; the reasons shown come from the first valid run with that verdict. Service rule (added after the evaluation, not part of the prompt): if the runs disagree, confidence is capped at medium; with no majority, confidence is low.
 4. **Save.** Model answers are cached in `data/m11.db` by (model, prompt, input, temperature, run), and each advice is saved with its converted input and per-run results, so re-requests are free and every verdict can be traced.
 
+## Prompt v4 (`M11_PROMPT=m11_v4`)
+`sv11/prompts_v4.py` changes the decision structure. v3 decides proceed -> pivot -> drop and stops at the first step that applies, so drop is the fallback. Its development cases were founder post-mortems with traffic and revenue figures, while pipeline reports are pre-launch evidence that almost always lists competitors and rarely a paying segment. In the end-to-end evaluation v3 chose drop for 9 of 10 ideas, including those with strong, corroborated pain. v4 first assesses pain, room and direction, then allows drop only on evidence against the idea, which is the blind-label guide's own definition of drop. A competitor that users complain about counts as room, and thin evidence that is not negative gives proceed with low confidence. The renderer, schema, rules and gates are unchanged; v3 stays frozen and is still the default. v4 is not validated on the blind-labelled development set.
+
 ## Frozen parts
 `sv11/prompts.py` (prompt v3, case renderer, output schema) and `sv11/rules.py` are copied verbatim from the evaluated package and frozen on 2026-12-02. `tests/test_frozen.py` checks their SHA-256 and the default model settings (gpt-4.1-mini, temperature 0.2, 3 runs). Changing any of them means the development-set scores no longer describe this service.
 
