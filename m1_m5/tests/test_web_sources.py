@@ -5,6 +5,7 @@ import json
 import unittest
 from dataclasses import replace
 from pathlib import Path
+from types import SimpleNamespace
 
 from sv import m2_collect as col
 from sv import m2_web as web
@@ -262,6 +263,59 @@ class SourceMixTest(Base, Patch):
         self.assertIn("search snippets are never used as evidence", md)
         self.assertIn("Web pages read", md)
         self.assertIn("forum.example.org", md)
+
+
+
+
+class CollectFixesTest(unittest.TestCase):
+    """Holdout-run fixes: dead Stack Exchange sites, the free-search circuit breaker, gap output length."""
+
+    def test_dead_stackexchange_site_is_asked_once(self):
+        from sv import m2_web as w
+        calls = []
+
+        def get(url, params=None, headers=None, timeout=None):
+            calls.append(params["site"])
+            return SimpleNamespace(status_code=400, headers={"content-type": "application/json"},
+                                   json=lambda: {"error_id": 400, "error_name": "bad_parameter",
+                                                 "error_message": "No site found for name `nosuchsite`"})
+        old = w.requests.get
+        w.requests.get = get
+        try:
+            w._DEAD_SE_SITES.discard("nosuchsite")
+            self.assertEqual(w.collect_stackexchange(Settings(db_path=":memory:"), ["a", "b", "c"], ["nosuchsite"]), [])
+        finally:
+            w.requests.get = old
+            w._DEAD_SE_SITES.discard("nosuchsite")
+        self.assertEqual(calls, ["nosuchsite"])
+        self.assertNotIn("productivity", w.SE_SITES)
+
+    def test_engine_that_keeps_timing_out_is_left_out(self):
+        import logging
+        from sv import m2_web as w
+        w._engine_off.clear(); w._engine_strikes.clear()
+        lg = logging.getLogger("ddgs.ddgs")
+        try:
+            for _ in range(w.ENGINE_STRIKES - 1):
+                lg.info("Error in engine %s: %r", "duckduckgo", TimeoutError("operation timed out"))
+            lg.info("Error in engine %s: %r", "yahoo", ValueError("No results found."))   # not a strike
+            self.assertIn("duckduckgo", w.ddg_backends())
+            lg.info("Error in engine %s: %r", "duckduckgo", TimeoutError("operation timed out"))
+            self.assertNotIn("duckduckgo", w.ddg_backends().split(","))
+            self.assertIn("yahoo", w.ddg_backends())
+        finally:
+            w._engine_off.clear(); w._engine_strikes.clear()
+
+    def test_gap_analysis_asks_for_a_longer_answer(self):
+        from sv import m5_competitors as m5
+        seen = {}
+
+        class L:
+            def json(self, schema, system, user, **kw):
+                seen.update(kw)
+                return schema(gaps=[])
+        m5.find_gaps(L(), "pain", {"r1": {"text": "bad app", "competitor": "X", "url": "u"}})
+        self.assertEqual(seen["max_tokens"], 4096)
 
 
 if __name__ == "__main__":

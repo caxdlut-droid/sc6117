@@ -226,7 +226,8 @@ def find_gaps(llm: LLM, pain: str, reviews: dict[str, dict]) -> list[dict]:
         return []
     listing = "\n".join(f"[{k}] {v['text'][:400]}" for k, v in list(reviews.items())[:80])
     try:
-        ga = llm.json(GapAnalysis, M5_GAP_SYSTEM, f"Pain: {pain}\n\n{listing}", purpose="m5_gaps")
+        ga = llm.json(GapAnalysis, M5_GAP_SYSTEM, f"Pain: {pain}\n\n{listing}", purpose="m5_gaps",
+                      max_tokens=4096)   # long gap lists were cut off at the 2048 default
     except StructureError as e:
         log.warning("gap analysis failed: %s", e)
         return []
