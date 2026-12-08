@@ -1,0 +1,14 @@
+[project]
+name = "m6-m7"
+version = "0.1.0"
+description = "Startup Validator M6 market sizing and M7 business model & pricing (from a validation report; numbers computed in Python, every figure sourced or marked as an assumption)"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = ["pydantic>=2.7", "requests>=2.31"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["m6_m7"]

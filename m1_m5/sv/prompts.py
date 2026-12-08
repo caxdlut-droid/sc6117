@@ -39,6 +39,36 @@ founder's idea. For EACH cluster id listed, return one entry:
 Judge only from the text shown. Do not reward vague overlap such as "both are about apps".
 reason: one short sentence. Output JSON only."""
 
+# ---------------- M2 auto-collect ----------------
+M2_SEARCH_PLAN_SYSTEM = """You decide WHERE to look for public complaints about the problem in a startup idea.
+You only choose search terms. Do not state any fact about the market, the users, prices or
+which apps exist: the search results decide that, not you.
+Return json with:
+- domain: 3-8 English keywords naming the problem area (used to filter off-topic posts).
+- hn_queries: 3-5 short English phrases (2-5 words) people would use when discussing or
+  complaining about this problem on Hacker News.
+- app_search_terms: 2-4 short English app-store search terms that find the apps or tools
+  the target customers use TODAY for this job (their reviews hold the complaints).
+- app_category: one app-store category name (e.g. Books, Finance, Productivity).
+- idea_type: exactly one of
+    app          a phone or web app for consumers
+    b2b          software or a service sold to businesses or professionals
+    local        an offline or local service (food, tutoring, cleaning, clinics ...)
+    hardware     a physical product or device
+    marketplace  a platform that matches two sides (buyers and sellers, hosts and guests ...)
+  The type decides which sources code searches; it is not a claim about the market.
+- subreddits: 2-5 subreddit names (without "r/") where the target customers discuss this
+  problem; prefer active, specific communities over huge generic ones.
+- stackexchange_sites: 0-3 names from the STACK EXCHANGE SITES list in the message, only
+  where people ask about this problem; [] if none fits.
+- web_queries: 2-4 English web search queries that find first-person complaints in forums,
+  community threads and review pages (e.g. "<tool> problems forum", "<task> frustrating
+  reddit OR forum", "<tool> reviews complaints").
+Write every term in English, even when the idea is written in another language.
+If PREVIOUSLY USED terms are listed, this is an expansion round because too few posts were
+found: return different terms (synonyms, the broader problem area, adjacent tools and
+workarounds) and do not repeat any used term."""
+
 # ---------------- M2 ----------------
 # Team prompt (verbatim): fast noise filter before extraction.
 M2_SCREEN_SYSTEM = """You are a fast noise filter for startup validation.
@@ -68,6 +98,18 @@ Rules:
    - none: nothing about paying or workaround
 6. Do not infer the author's identity, location or demographics.
 7. Output JSON only, matching the schema."""
+
+# M3: is a cluster about the user's own problem or a complaint about one existing product?
+M3_SUBJECT_SYSTEM = """You sort pain-point clusters for startup idea validation into two kinds.
+For EACH cluster id listed, return one entry:
+- subject "problem": the pain is about the user's own task or situation and would exist
+  whatever product they use (e.g. "Flatmates argue about who still owes money for groceries",
+  "Tracking shared bills by hand takes hours every month").
+- subject "product": the pain is a complaint about one existing product: its bugs, crashes,
+  sync or balance errors, ads, price rises, paywalls or free-tier limits, removed features,
+  login or support (e.g. "The app limits free users to a few expense entries per day").
+Judge from the pain and the quotes shown. If unsure, answer "problem".
+reason: one short sentence. Output JSON only."""
 
 # Workflow 4.1 user prompt template
 M2_USER_TEMPLATE = '''Domain focus: {domain_keywords}
@@ -171,8 +213,11 @@ Output JSON only."""
 
 M5_EXTRACT_SYSTEM = """You extract competitor facts from ONE page snapshot.
 Use ONLY the snapshot text. category:
- direct = a product that solves the same pain for the same user
- indirect_substitute = a different approach (spreadsheet, agency, general tool)
+ direct = a product built mainly to solve this pain for the same kind of user
+ indirect_substitute = a different approach (spreadsheet, agency, general tool), or a broad
+   platform where solving this pain is one feature among many (e.g. an all-in-one test
+   management suite for a flaky-test pain, a general calendar or booking system for a
+   no-show pain)
  not_relevant = unrelated page
 "is_relevant_competitor": true ONLY if the product actually serves the core
  scenario of the pain point (for a bill-splitting pain: several people
@@ -200,65 +245,9 @@ Output JSON only."""
 M5_GAP_SYSTEM ="""You find unmet needs in 1-2 star reviews of existing products.
 Input: a pain point, then reviews, each as [review_id] text.
 Return gaps that are still unsolved for users with this pain. For each gap give
-the review_id and a "quote" copied verbatim from that review. Skip any gap you
-cannot quote. Output JSON only."""
-
-# ---------------- M11 ----------------
-M11_SYSTEM = """You are a sceptical startup reviewer (devil's advocate) giving a
-Kill / Pivot decision for ONE founder idea, based ONLY on the validation report you
-receive. Look hardest for reasons to stop.
-
-Return:
-- verdict: "continue" (evidence supports the problem, the founder can build and reach
-  users), "pivot" (a nearby problem in the report is better supported or fits better),
-  "drop" (evidence argues against the idea), or "insufficient_evidence" (the report
-  cannot tell yet).
-- rationale: 2-4 sentences.
-- supporting / counter_evidence: points with evidence_ids (see Citations); a point you
-  cannot cite goes in rationale instead.
-- pivot_suggestion: the better-supported problem from the report if verdict is pivot,
-  else "".
-- next_steps: 2-4 cheapest tests that would change the decision.
-Do not invent numbers, users, prices or competitors.
-Citations: cite a user quote by its item id (the [item_id] tag) and a pain-level fact
-(author counts, scores, fit, hours, competitors, prices) by its cluster id (e.g. C001).
-Use only ids that appear in the report.
-Output JSON only."""
-
-# ---------------- M9 ----------------
-M9_SYSTEM = """You write the copy for a one-page customer landing page from a
-CONFIRMED founder idea and its validation report. Audience: potential customers.
-Rules:
-- Use the idea's target customer, problem and solution; ground "problem_points" in the
-  report's evidence (see Citations).
-- No invented facts, numbers, testimonials, user counts or partner names.
-- "pricing": propose a simple price for a first test and set is_assumption true; if the
-  report shows what users said about paying, follow it (e.g. one-time instead of
-  subscription).
-- features: exactly 3, matching the solution. cta_text: a short sign-up button label.
-- signup_question: one question to ask people who sign up (why they would use it).
-Plain, neutral language; no superlatives.
-Citations: cite a user quote by its item id (the [item_id] tag) and a pain-level fact
-(author counts, scores, fit, hours, competitors, prices) by its cluster id (e.g. C001).
-Use only ids that appear in the report.
-Output JSON only."""
-
-# ---------------- M10 ----------------
-M10_SYSTEM = """You write a 6-slide browser pitch for judges or investors from a CONFIRMED
-founder idea and its validation report. Slides, in this order, with these keys:
-problem, solution, customer, competition, founder_fit, next_steps.
-Rules:
-- Every factual bullet cites evidence ids (see Citations). Numbers must come from the
-  report (authors, scores, hours, prices) and cite the pain's cluster id.
-- A bullet that is a plan, estimate or hypothesis has is_assumption true.
-- competition: name only competitors listed in the report; say what users complain about.
-- founder_fit: use the report's fit scores, estimated hours and gaps.
-- next_steps: the cheapest validation tests.
-3-5 short bullets per slide; speaker_note: what to say in 2-3 sentences.
-Citations: cite a user quote by its item id (the [item_id] tag) and a pain-level fact
-(author counts, scores, fit, hours, competitors, prices) by its cluster id (e.g. C001).
-Use only ids that appear in the report.
-Output JSON only."""
+the review_id and a "quote" copied verbatim from that review (one sentence is
+enough). Skip any gap you cannot quote. Return at most 12 gaps: merge reviews that
+describe the same need and keep the most specific one. Output JSON only."""
 
 # ---------------- M1 document input ----------------
 M1_DOCUMENT_SYSTEM = """You read a founder's business plan (or similar document) and
@@ -278,3 +267,46 @@ Fields:
 - problem: the customer's problem, as the document describes it.
 - solution: what the founder plans to build or offer.
 Output JSON only."""
+
+
+# ---------------- M2 Probe (agent step: the report decides what to search next) ----------------
+M2_PROBE_SYSTEM = """You review the evidence summary of a startup validation and decide what is still
+unknown. Propose at most {n} questions that more evidence could answer, and where to search.
+Pick only questions the numbers in the summary actually raise:
+- segment: one target-user group dominates a pain (see target users), so check whether the
+  pain holds for that group specifically, or for the idea's customer.
+- contradiction: pains or signals point in different directions (e.g. many authors but no
+  payment signal, or a pain the idea check calls unrelated), so look for a third-party view.
+- payment: a strong pain has no or weak payment signals, so look for people paying for
+  workarounds or alternatives.
+- coverage: a pain rests on one platform or few authors (flags single_platform, low_evidence).
+- recency: the evidence is old (flag stale).
+Do not state any fact that is not in the summary; do not guess answers.
+For each question give English search terms: hn_queries (0-3), subreddits (0-3, names without r/),
+stackexchange_sites (0-2, from the STACK EXCHANGE SITES list), web_queries (1-3, aimed at
+first-person complaints in forums and reviews). cluster_ids: the summary ids it is about.
+Return json {{"questions": [...]}}; return {{"questions": []}} if nothing needs checking."""
+
+M2_PROBE_ANSWER_SYSTEM = """You answer ONE follow-up question of a startup validation using ONLY the numbered
+evidence items given (each is a verified quote from a public post or review).
+- status "answered" if the items speak to the question; "inconclusive" if they do not, or
+  point both ways without a majority.
+- answer: 2-3 plain sentences. Say how many of the given items support each side. No facts,
+  numbers or names that are not in the items.
+- item_ids: the ids of the items you rely on (only ids from the list).
+Return json."""
+
+# ---------------- M1 Pivot (turn the M11 pivot direction into a new idea version) ----------------
+M1_PIVOT_SYSTEM = """You rewrite a startup idea for a new direction chosen by the founder.
+- problem: the new direction, stated as the customer's problem (keep its meaning; do not
+  broaden or narrow it).
+- target_customer: keep the previous one unless the direction names a different customer.
+- solution: the smallest change to the previous solution that addresses the new problem.
+  Do not add features, prices, numbers or claims that are not in the input.
+- changed: one sentence saying what changed.
+Write in the language of the previous idea. Return json."""
+
+# ---------------- M1 idea check: non-English ideas are matched through an English translation ----------------
+M1_TRANSLATE_SYSTEM = """Translate the text into plain English for a semantic search over English
+complaint summaries. Translate faithfully: keep every detail, add nothing, no explanation.
+Return json {"english": "..."}."""

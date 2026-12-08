@@ -2,6 +2,8 @@
 anything without verifiable support is counted as unsupported, not hidden."""
 from __future__ import annotations
 
+from urllib.parse import urlparse
+
 import json
 from collections import Counter
 from pathlib import Path
@@ -11,6 +13,7 @@ from datetime import datetime, timezone
 from .db import Database
 from .m1_idea import latest_idea
 from .m1_profile import load_profile
+from .m3_score import product_complaints
 from .m4_fit import load_fits
 from .m5_competitors import load_scan
 
@@ -106,6 +109,87 @@ def _date(e: dict) -> str:
     return e.get("post_date") or "date unknown"
 
 
+def coverage_lines(cov: dict | None, idea: dict | None) -> list[str]:
+    """Auto-collect outcome (web app validation). Insufficient coverage is stated, not an error."""
+    if not cov or not idea or cov.get("idea_version") != idea.get("version"):
+        return []
+    L = ["## Evidence coverage (auto-collect)", ""]
+    if cov["status"] == "covered":
+        return L + [f"The existing evidence already covers this idea ({cov.get('reason')}); nothing new was collected.", ""]
+    L.append(f"Collected because: {cov.get('reason') or '-'}. Rounds: {cov.get('round')} of {cov.get('max_rounds')}; "
+             f"posts found for this idea: {cov.get('found')} (target {cov.get('target')}), new in the database: "
+             f"{cov.get('new_posts')}.")
+    if cov["status"] == "insufficient":
+        L += ["", "**Evidence coverage insufficient (证据覆盖不足).** " + (cov.get("note") or "")]
+    L += ["", "| source | posts found | new | failed requests |", "|---|---|---|---|"]
+    for k, v in (cov.get("sources") or {}).items():
+        L.append(f"| {k} | {v['found']} | {v['new']} | {v['errors']} |")
+    if cov.get("idea_type"):
+        L += ["", f"Idea type (chosen by the LLM from a fixed list; it decides which sources code searches): "
+                  f"`{cov['idea_type']}`. Web search: {cov.get('search_provider') or '-'}; search snippets are never "
+                  f"used as evidence, only the text of the fetched page."]
+    for q in cov.get("queries") or []:
+        L.append("")
+        extra = ""
+        if q.get("subreddits") or q.get("stackexchange_sites") or q.get("web_queries"):
+            extra = (f"; Reddit {', '.join('r/' + x for x in q.get('subreddits') or []) or '-'}"
+                     f"; Stack Exchange {', '.join(q.get('stackexchange_sites') or []) or '-'}"
+                     f"; web {', '.join(q.get('web_queries') or []) or '-'}")
+        L.append(f"- Round {q['round']} search terms (chosen by the LLM; it decides only where to search): "
+                 f"Hacker News {', '.join(q['hn_queries']) or '-'}; app stores {', '.join(q['app_search_terms']) or '-'}; "
+                 f"category {q.get('app_category') or '-'}{extra}.")
+    read = [pg for pg in cov.get("pages") or [] if pg.get("posts")]
+    if read:
+        L.append(f"- Web pages read ({len(read)} with posts, {len(cov['pages'])} tried): " + "; ".join(
+            f"[{_cell(urlparse(pg['url']).netloc)}]({pg['url']}) {pg['kind']} {pg['posts']}" for pg in read[:15]))
+    if cov.get("apps"):
+        L.append("- Apps found by the store search: " + "; ".join(
+            f"{a['store']} [{_cell(a.get('name') or a['app_id'])}]({a['url']})" if a.get("url") else
+            f"{a['store']} {a['app_id']}" for a in cov["apps"]))
+    for m in cov.get("messages") or []:
+        L.append(f"- {m}")
+    if cov.get("verdict_after"):
+        L.append(f"- Evidence check after collecting: `{cov['verdict_after']}`.")
+    return L + [""]
+
+
+PROBE_STATUS = {"answered": "answered", "inconclusive": "inconclusive", "no_evidence": "no evidence found",
+                "failed": "failed"}
+
+
+def probe_lines(pr: dict | None, idea: dict | None) -> list[str]:
+    """The agent step: questions the first analysis left open, what was searched, the answer."""
+    if not pr or not idea or pr.get("idea_version") != idea.get("version"):
+        return []
+    L = ["## Follow-up questions (agent step)", "",
+         "After the first analysis the LLM read the evidence summary and asked what is still unknown; "
+         "code searched for each question, re-ran the analysis on the new posts, and the answer below "
+         "uses only the verified quotes found for that question."]
+    if pr.get("status") == "failed":
+        return L + ["", f"The questions could not be planned ({pr.get('error') or 'model error'}); the report "
+                        "uses the first analysis.", ""]
+    if not pr.get("questions"):
+        return L + ["", "Nothing needed checking.", ""]
+    for q in pr["questions"]:
+        src = ", ".join(f"{k} {v['found']}" for k, v in (q.get("sources") or {}).items()) or "-"
+        terms = q.get("hn_queries", []) + q.get("web_queries", []) + [f"r/{x}" for x in q.get("subreddits", [])] \
+            + [f"{x}.stackexchange" for x in q.get("stackexchange_sites", [])]
+        L += ["", f"### {q['id']} ({q['kind']}): {q['question']}", "",
+              f"- Why: {q.get('why') or '-'}" + (f" (pains {', '.join(q['cluster_ids'])} of the first analysis)"
+                                                 if q.get("cluster_ids") else ""),
+              f"- Searched: {'; '.join(terms) or '-'}. Posts found: {q.get('collected', 0)} ({src}); "
+              f"accepted as pain items: {q.get('accepted', 0)}.",
+              f"- **{PROBE_STATUS.get(q.get('status'), q.get('status') or 'not answered')}**: {q.get('answer') or '-'}"]
+        for c in q.get("cited") or []:
+            L.append(f"  - [{c['item_id']}]({c['source_url']}) ({c['platform']}) \"{_cell(c['quote'])}\"")
+        if q.get("clusters"):
+            L.append("- Where the new items landed: " + "; ".join(
+                f"{c['cluster_id']} {_cell(c['canonical_pain'])} ({c['items']})" for c in q["clusters"]))
+    for m in pr.get("messages") or []:
+        L.append(f"- {m}")
+    return L + [""]
+
+
 def build_report(db: Database, path: str = "outputs/report.md") -> str:
     t = traceability(db)
     idea = latest_idea(db)
@@ -134,6 +218,8 @@ def build_report(db: Database, path: str = "outputs/report.md") -> str:
     else:
         L.append("_No idea recorded. Run `python run.py idea --text \"...\"`._")
     L.append("")
+    L += coverage_lines(db.get_json("meta", "key", "evidence_coverage"), idea)
+    L += probe_lines(db.get_json("meta", "key", "probes"), idea)
     try:
         prof, _ = load_profile(db)
         L += ["## Founder profile (M1)", "", "```", prof["profile_text"], "```",
@@ -161,7 +247,14 @@ def build_report(db: Database, path: str = "outputs/report.md") -> str:
         L += [f"Weight sensitivity (each weight +/-0.1): top-5 unchanged in {same}/{len(sens['variants'])} "
               f"variants, mean Jaccard {sens['mean_jaccard']}.", ""]
 
-    for f in load_fits(db, selected_only=True):
+    sel = load_fits(db, selected_only=True)
+    if any(f.get("idea_relation") for f in sel):
+        n_rel = sum(f.get("idea_relation") in ("same_problem", "related") for f in sel)
+        L += [f"Pains below: {n_rel} judged by the idea check as the same problem or related to the idea"
+              + ("; nothing in the sample relates to the idea, so the strongest pains are shown instead."
+                 if n_rel == 0 else "; pains unrelated to the idea are left out, even when their evidence is "
+                 "stronger, so fewer than five may be listed."), ""]
+    for f in sel:
         sc = db.get_json("scores", "cluster_id", f["cluster_id"]) or {}
         idea_tag = " (matches your idea)" if f.get("matches_idea") else ""
         pb = sc.get("payment_breakdown") or {}
@@ -224,6 +317,19 @@ def build_report(db: Database, path: str = "outputs/report.md") -> str:
                       "Gaps are complaints about competitors, still to be validated with target users."]
         L += ["", "**Counter-evidence and gaps**", ""]
         L += [f"- {x}" for x in counter_evidence(f, sc, scan)] or ["- none derived from the stored data"]
+        L.append("")
+    pc = product_complaints(db)
+    if pc:
+        L += ["## Complaints about existing products (gaps competitors leave open)", "",
+              "These clusters complain about one existing app (bugs, paywalls, removed features...) rather than "
+              "about the user's own problem, so they are not ranked as pains above. They show what users of "
+              "current products dislike: possible differentiation, not proof that the problem exists.", "",
+              "| cluster | evidence score (rank) | authors | complaint | example |", "|---|---|---|---|---|"]
+        for c in pc:
+            e = (c.get("evidence") or [{}])[0]
+            ex = f"\"{_cell(e['quote'][:160])}\" [source]({e['source_url']})" if e.get("quote") else "-"
+            L.append(f"| {c['cluster_id']} | {c['evidence_score']} (#{c['rank']}) | {c['n_authors']} | "
+                     f"{_cell(c['canonical_pain'])} | {ex} |")
         L.append("")
     Path(path).parent.mkdir(parents=True, exist_ok=True)
     Path(path).write_text("\n".join(L), encoding="utf-8")

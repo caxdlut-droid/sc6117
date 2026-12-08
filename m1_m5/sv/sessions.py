@@ -5,15 +5,15 @@ writes a ValidationReport snapshot (immutable, with its idea version); DecisionA
 (M11) is stored per report; ConfirmedIdea locks one idea version + one report;
 GeneratedAsset (M9 landing / M10 pitch) records both ids and keeps every edited version.
 
-The evidence base (posts, clusters, scores) is shared by all sessions. A validation run
-copies the session's profile and idea into the workspace and runs under one global lock,
-so runs from different sessions are serialised; each run's report is saved as a
-snapshot, so later runs never change an earlier report."""
+A Store lives in one workspace database (one per user, see workspaces.py). Within it the
+evidence base (posts, clusters, scores) is shared by that user's sessions. A validation run
+copies the session's profile and idea into the workspace and runs under the workspace lock,
+so one user's runs are serialised; each run's report is saved as a snapshot, so later runs
+never change an earlier report."""
 from __future__ import annotations
 
 import json
 import secrets
-import threading
 from datetime import datetime, timezone
 
 from .db import Database
@@ -24,7 +24,6 @@ CREATE TABLE IF NOT EXISTS tasks(id TEXT PRIMARY KEY, session_id TEXT, kind TEXT
   created_at TEXT, updated_at TEXT, data TEXT);
 CREATE TABLE IF NOT EXISTS reports(id TEXT PRIMARY KEY, session_id TEXT, idea_version INTEGER,
   created_at TEXT, data TEXT, markdown TEXT);
-CREATE TABLE IF NOT EXISTS advice(report_id TEXT PRIMARY KEY, created_at TEXT, data TEXT);
 CREATE TABLE IF NOT EXISTS confirmations(id TEXT PRIMARY KEY, session_id TEXT, idea_version INTEGER,
   report_id TEXT, created_at TEXT, data TEXT);
 CREATE TABLE IF NOT EXISTS generations(id TEXT PRIMARY KEY, confirmed_id TEXT, kind TEXT,
@@ -35,7 +34,6 @@ CREATE TABLE IF NOT EXISTS signups(id INTEGER PRIMARY KEY AUTOINCREMENT, gen_id 
   email TEXT, would_use INTEGER, reason TEXT);
 """
 
-WORKSPACE_LOCK = threading.Lock()   # one validation at a time touches the shared workspace
 
 
 def now() -> str:
@@ -115,16 +113,6 @@ class Store:
     def list_reports(self, sid: str) -> list[dict]:
         return self.db.query("SELECT id, idea_version, created_at FROM reports WHERE session_id=? "
                              "ORDER BY created_at", (sid,))
-
-    # ---------------- advice
-    def get_advice(self, rid: str) -> dict | None:
-        rows = self.db.query("SELECT data FROM advice WHERE report_id=?", (rid,))
-        return json.loads(rows[0]["data"]) if rows else None
-
-    def save_advice(self, rid: str, data: dict) -> dict:
-        self.db.execute("INSERT OR REPLACE INTO advice(report_id, created_at, data) VALUES (?,?,?)",
-                        (rid, now(), json.dumps(data, ensure_ascii=False)))
-        return data
 
     # ---------------- confirmations
     def confirm(self, session: dict, report: dict) -> dict:

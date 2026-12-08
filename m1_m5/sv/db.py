@@ -50,6 +50,9 @@ class Database:
         self.conn.row_factory = sqlite3.Row
         self.lock = threading.RLock()
         with self.lock:
+            if path != ":memory:":      # several worker threads and requests: readers do not block the writer
+                self.conn.execute("PRAGMA journal_mode=WAL")
+                self.conn.execute("PRAGMA busy_timeout=5000")
             self.conn.executescript(DDL)
             self._migrate()
             self.conn.commit()

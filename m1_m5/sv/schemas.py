@@ -54,6 +54,10 @@ class IdeaExtraction(Strict):
     follow_up_questions: list[str]
 
 
+class Translation(Strict):
+    english: str
+
+
 class IdeaClusterMatch(Strict):
     cluster_id: str
     relation: Literal["same_problem", "related", "unrelated"]
@@ -62,6 +66,51 @@ class IdeaClusterMatch(Strict):
 
 class IdeaMatch(Strict):
     matches: list[IdeaClusterMatch]
+
+
+# ---------------- M2 Auto-collect: where to search (no facts) ----------------
+class SearchPlan(Strict):
+    domain: str = Field(description="3-8 English keywords naming the problem area")
+    hn_queries: list[str] = Field(description="3-5 short English Hacker News search phrases")
+    app_search_terms: list[str] = Field(description="2-4 short English app-store search terms")
+    app_category: str = Field(description="one app-store category name, e.g. Books, Finance")
+    idea_type: str = Field("app", description="one of: app, b2b, local, hardware, marketplace")
+    subreddits: list[str] = Field(default_factory=list, description="2-5 subreddit names without r/")
+    stackexchange_sites: list[str] = Field(default_factory=list, description="0-3 sites from the given list")
+    web_queries: list[str] = Field(default_factory=list, description="2-4 English web search queries")
+
+
+# ---------------- M2 Probe: questions the report leaves open (agent step) ----------------
+ProbeKind = Literal["segment", "contradiction", "payment", "coverage", "recency"]
+
+
+class ProbeQuestion(Strict):
+    question: str = Field(description="one open question the evidence cannot answer yet")
+    kind: ProbeKind
+    why: str = Field(description="which numbers in the summary raise the question")
+    cluster_ids: list[str] = Field(default_factory=list, description="ids of the pains it is about")
+    hn_queries: list[str] = Field(default_factory=list)
+    subreddits: list[str] = Field(default_factory=list)
+    stackexchange_sites: list[str] = Field(default_factory=list)
+    web_queries: list[str] = Field(default_factory=list)
+
+
+class ProbePlan(Strict):
+    questions: list[ProbeQuestion]
+
+
+class ProbeAnswer(Strict):
+    status: Literal["answered", "inconclusive"]
+    answer: str = Field(description="2-3 sentences, only what the given items say")
+    item_ids: list[str] = Field(description="ids of the items the answer rests on")
+
+
+# ---------------- M1 Pivot: the M11 direction as a new idea version ----------------
+class IdeaPivot(Strict):
+    target_customer: str
+    problem: str
+    solution: str
+    changed: str = Field(description="one sentence: what changed from the previous version")
 
 
 # ---------------- M2 Pain-point miner ----------------
@@ -97,6 +146,16 @@ class MergeDecision(Strict):
 
 
 # ---------------- M3 Evidence scorer ----------------
+class ClusterSubject(Strict):
+    cluster_id: str
+    subject: Literal["problem", "product"]
+    reason: Str(200)
+
+
+class SubjectBatch(Strict):
+    items: list[ClusterSubject]
+
+
 class SignalAnnotation(Strict):
     """Workflow 4.3 'signal_annotation'."""
     emotion_intensity: Annotated[int, Field(ge=1, le=5)]
@@ -165,66 +224,6 @@ class GapItem(Strict):
 
 class GapAnalysis(Strict):
     gaps: list[GapItem]
-
-
-# ---------------- M11 Kill / Pivot advice ----------------
-class EvidencePoint(Strict):
-    text: Str(300)
-    evidence_ids: list[str]          # item ids from the report; checked in code
-
-
-class AdviceOut(Strict):
-    verdict: Literal["continue", "pivot", "drop", "insufficient_evidence"]
-    rationale: Str(600)
-    supporting: list[EvidencePoint]
-    counter_evidence: list[EvidencePoint]
-    pivot_suggestion: Str(300)       # "" unless verdict is pivot
-    next_steps: list[Str(200)]
-
-
-# ---------------- M9 Landing page ----------------
-class Feature(Strict):
-    title: Str(60)
-    description: Str(200)
-
-
-class Pricing(Strict):
-    text: Str(120)                   # proposed price; always shown as an assumption
-    is_assumption: bool
-
-
-class LandingContent(Strict):
-    product_name: Str(60)
-    headline: Str(120)
-    subheadline: Str(240)
-    problem_points: list[EvidencePoint]
-    solution: Str(400)
-    features: list[Feature]
-    pricing: Pricing
-    cta_text: Str(40)
-    signup_question: Str(160)
-
-
-# ---------------- M10 Pitch deck ----------------
-SlideKey = Literal["problem", "solution", "customer", "competition", "founder_fit", "next_steps"]
-
-
-class Bullet(Strict):
-    text: Str(240)
-    evidence_ids: list[str]
-    is_assumption: bool
-
-
-class Slide(Strict):
-    key: SlideKey
-    title: Str(100)
-    bullets: list[Bullet]
-    speaker_note: Str(400)
-
-
-class PitchContent(Strict):
-    title: Str(100)
-    slides: list[Slide]
 
 
 # ---------------- M1 document input (business plan) ----------------

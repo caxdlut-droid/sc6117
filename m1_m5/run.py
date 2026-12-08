@@ -79,6 +79,8 @@ def build_parser() -> argparse.ArgumentParser:
     a = sub.add_parser("validate", help="run extract -> cluster -> score -> idea-check -> match -> compete -> report")
     a.add_argument("--domain", default="")
     a.add_argument("--top", type=int, default=3)
+    a.add_argument("--auto-collect", action="store_true",
+                   help="fetch Hacker News / Google Play / App Store posts first when the database does not cover the idea")
 
     r = sub.add_parser("report", help="write outputs/report.md")
     r.add_argument("--json", action="store_true", help="also write outputs/report.json")
@@ -90,20 +92,49 @@ def build_parser() -> argparse.ArgumentParser:
 
     v2 = sub.add_parser("eval-m2", help="P/R/F1 of is_pain_point against labels CSV (item_id,is_pain_point)")
     v2.add_argument("--labels", required=True)
+    lc = sub.add_parser("live-check", help="one real request per data source / model (run locally, not offline)")
+    lc.add_argument("--full", action="store_true", help="also validate a sample idea end to end (uses tokens)")
     v3 = sub.add_parser("eval-m3", help="Spearman/Kendall vs human ranking CSV (cluster_id,human_rank)")
     v3.add_argument("--ranking", required=True)
+    ev = sub.add_parser("eval", help="whole-system evaluation vs a plain-LLM baseline (eval/ideas.json)")
+    ev.add_argument("--ideas", default="eval/ideas.json")
+    ev.add_argument("--out", default="outputs/eval/latest", help="run folder; a finished idea is skipped (resume)")
+    ev.add_argument("--only", nargs="*", help="idea ids to run")
+    ev.add_argument("--no-baseline", action="store_true")
+    ev.add_argument("--summary-only", action="store_true", help="rebuild summary/failures/labels from saved runs")
+    ev.add_argument("--recheck", action="store_true", help="check all quote / price links again (no model calls)")
+    ev.add_argument("--m11-only", action="store_true",
+                    help="run only M11 again on the saved reports (before/after an M11 change)")
     return ap
 
 
 def main() -> None:
     args = build_parser().parse_args()
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
-    logging.getLogger("httpx").setLevel(logging.WARNING)
+    for noisy in ("httpx", "httpx2", "openai", "primp", "huggingface_hub"):   # one line per HTTP call is noise
+        logging.getLogger(noisy).setLevel(logging.WARNING)
     s = Settings.from_env()
     db = Database(s.db_path)
     llm, emb = LLM(s, db), Embedder(s, db)
     show = lambda x: print(json.dumps(x, indent=2, ensure_ascii=False))  # noqa: E731
 
+    if args.cmd == "live-check":
+        from sv.live_check import main as live_check
+        raise SystemExit(live_check(s, full=args.full))
+    if args.cmd == "eval":
+        from pathlib import Path
+        from sv.eval_run import label_scores, rerun_m11, run_eval
+        if args.m11_only:
+            print(rerun_m11(args.ideas, args.out))
+            return
+        res = run_eval(s, args.ideas, args.out, only=args.only, baseline=not args.no_baseline,
+                       summary_only=args.summary_only, recheck=args.recheck)
+        print(Path(args.out, "summary.md").read_text(encoding="utf-8") if res["rows"] else "no finished ideas yet")
+        print(f"{len(res['failures'])} failure candidates -> {args.out}/failures.md")
+        labels = label_scores(Path(args.out))
+        if labels:
+            print("human relevance labels (precision of listed pains):", labels)
+        return
     if args.cmd == "profile":
         from sv.m1_profile import FIELDS, load_profile, parse_value, run_interview, update_profile
         if args.show:
@@ -136,7 +167,7 @@ def main() -> None:
         show(idea_check(emb, db, s, llm))
     elif args.cmd == "validate":
         from sv.pipeline import validate
-        show(validate(llm, emb, db, s, args.domain, args.top))
+        show(validate(llm, emb, db, s, args.domain, args.top, auto_collect=args.auto_collect))
     elif args.cmd == "collect":
         from sv import m2_collect as col
         jobs = []
@@ -176,10 +207,12 @@ def main() -> None:
         from sv.m2_cluster import run_clustering
         show(run_clustering(llm, emb, db, s))
     elif args.cmd == "score":
-        from sv.m3_score import run_annotation, run_scoring
+        from sv.m3_score import classify_subjects, load_scores, run_annotation, run_scoring
         show(run_annotation(llm, db, s))
-        for r in run_scoring(db, s)[:10]:
-            print(f"#{r['rank']:>2} {r['evidence_score']:>6} authors={r['n_authors']:<3} "
+        run_scoring(db, s)
+        show(classify_subjects(llm, db))
+        for r in load_scores(db)[:10]:
+            print(f"#{r['rank']:>2} {r['evidence_score']:>6} authors={r['n_authors']:<3} {r.get('subject', '-'):<7} "
                   f"top5-stable={r['top_k_stability']:.0%} flags={r['flags']} | {r['canonical_pain'][:70]}")
     elif args.cmd == "match":
         from sv.m4_fit import run_fit

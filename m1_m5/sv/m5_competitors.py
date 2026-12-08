@@ -18,6 +18,7 @@ from __future__ import annotations
 import json
 import logging
 import time
+from concurrent.futures import ThreadPoolExecutor
 import urllib.robotparser as robotparser
 from datetime import datetime, timezone
 from urllib.parse import urljoin, urlparse
@@ -85,17 +86,18 @@ def fetch_page(url: str, delay: float = 1.0) -> tuple[str, list[tuple[str, str]]
 
 
 def web_search(query: str, n: int = 8) -> list[dict]:
-    """[{href, title}] from DuckDuckGo via the ddgs package (swap for any search API)."""
+    """[{href, title}]: Tavily when TAVILY_API_KEY is set (free tier), otherwise DuckDuckGo via ddgs."""
+    import os
+    from . import m2_web
     try:
-        from ddgs import DDGS
-    except ImportError:  # pragma: no cover
-        from duckduckgo_search import DDGS
-    try:
-        return [{"href": h.get("href", ""), "title": h.get("title", "")}
-                for h in DDGS().text(query, max_results=n)]
+        hits = m2_web.search_query(query, n, os.environ.get("TAVILY_API_KEY", ""))   # same spacing, retries
+        return [{"href": h["url"], "title": h["title"]} for h in hits]                # and cache as M2
     except Exception as e:  # noqa: BLE001
         log.warning("web search failed for %r: %s", query, e)
         return []
+
+
+SEARCH_FAILURES: list[dict] = []   # store searches that failed (read by M2 auto-collect for its messages)
 
 
 def store_search(query: str, n: int = 3) -> list[dict]:
@@ -116,6 +118,7 @@ def store_search(query: str, n: int = 3) -> list[dict]:
                                      f"Installs: {d.get('installs')}. Rating: {d.get('score')}.")})
     except Exception as e:  # noqa: BLE001
         log.warning("play search failed for %r: %s", query, e)
+        SEARCH_FAILURES.append({"store": "googleplay", "query": query, "error": f"{type(e).__name__}: {e}"})
     try:
         r = requests.get("https://itunes.apple.com/search",
                          params={"term": query, "entity": "software", "country": COUNTRY, "limit": n},
@@ -128,6 +131,7 @@ def store_search(query: str, n: int = 3) -> list[dict]:
                                      f"({a.get('userRatingCount')} ratings).")})
     except Exception as e:  # noqa: BLE001
         log.warning("apple search failed for %r: %s", query, e)
+        SEARCH_FAILURES.append({"store": "appstore", "query": query, "error": f"{type(e).__name__}: {e}"})
     return out
 
 
@@ -222,7 +226,8 @@ def find_gaps(llm: LLM, pain: str, reviews: dict[str, dict]) -> list[dict]:
         return []
     listing = "\n".join(f"[{k}] {v['text'][:400]}" for k, v in list(reviews.items())[:80])
     try:
-        ga = llm.json(GapAnalysis, M5_GAP_SYSTEM, f"Pain: {pain}\n\n{listing}", purpose="m5_gaps")
+        ga = llm.json(GapAnalysis, M5_GAP_SYSTEM, f"Pain: {pain}\n\n{listing}", purpose="m5_gaps",
+                      max_tokens=4096)   # long gap lists were cut off at the 2048 default
     except StructureError as e:
         log.warning("gap analysis failed: %s", e)
         return []
@@ -241,39 +246,47 @@ def scan_one(llm: LLM, db: Database, s: Settings, idea: dict) -> dict:
                     f"Pain: {pain}\nSolution concept: {idea.get('solution_concept', '')}",
                     purpose="m5_queries")
     queries = list(dict.fromkeys(q.strip() for q in plan.queries if q.strip()))[:6]
+    n = max(1, min(s.workers, 6))
     sources: set[str] = set()
     web_urls, seen_hosts, apps = [], set(), {}
-    for q in queries:
-        for hit in web_search(q):
+    # Searches, page reads and extractions run in parallel; results are used in the original order,
+    # so the outcome is the same as one after the other. Each page is on a different host (one page
+    # per host), and the free web search keeps its own spacing (m2_web), so no site is hit harder.
+    for q, (web_hits, store_hits) in zip(queries, _pmap(lambda q: (web_search(q), store_search(q)), queries, n)):
+        for hit in web_hits:
             url = hit.get("href", "")
             host = urlparse(url).netloc
             if url.startswith("http") and host not in seen_hosts and not any(d in host for d in SKIP_DOMAINS):
                 seen_hosts.add(host)
                 web_urls.append(url)
                 sources.add("web")
-        for a in store_search(q):
+        for a in store_hits:
             apps.setdefault((a["store"], a["app_id"]), a)
             sources.add(a["store"])
 
-    comps = []
-    for url in web_urls[:s.max_web_pages]:
+    def from_page(url: str) -> dict | None:
         page = fetch_page(url, s.fetch_delay)
         if not page:
-            continue
+            return None
         text, links = page
         link = pricing_link(url, links)
         if link and (pp := fetch_page(link, s.fetch_delay)):
             text += "\n\nPRICING PAGE (" + link + "):\n" + pp[0]
         snapshot(db, url, text)
-        if d := extract_competitor(llm, pain, url, text):
-            comps.append(d)
-    for (store, app_id), a in list(apps.items())[:s.max_store_apps]:
+        return extract_competitor(llm, pain, url, text)
+
+    def from_app(item) -> dict | None:
+        (store, app_id), a = item
         if not a["url"]:
-            continue
+            return None
         snapshot(db, a["url"], a["snapshot"])
-        if d := extract_competitor(llm, pain, a["url"], a["snapshot"]):
+        d = extract_competitor(llm, pain, a["url"], a["snapshot"])
+        if d:
             d.update(store=store, app_id=app_id)
-            comps.append(d)
+        return d
+
+    comps = [d for d in _pmap(from_page, web_urls[:s.max_web_pages], n) if d]
+    comps += [d for d in _pmap(from_app, list(apps.items())[:s.max_store_apps], n) if d]
 
     comps, filtered = split_relevant(comps)
     db.execute("DELETE FROM competitors WHERE cluster_id=?", (cid,))
@@ -282,8 +295,9 @@ def scan_one(llm: LLM, db: Database, s: Settings, idea: dict) -> dict:
                    (cid, d["source_url"], json.dumps(d, ensure_ascii=False)))
 
     reviews: dict[str, dict] = {}
-    for d in [c for c in comps if c.get("store")][:3]:
-        for r in store_low_reviews(d["store"], d["app_id"]):
+    stores = [c for c in comps if c.get("store")][:3]
+    for d, revs in zip(stores, _pmap(lambda d: store_low_reviews(d["store"], d["app_id"]), stores, 3)):
+        for r in revs:
             reviews[r["review_id"]] = {**r, "competitor": d["name"]}
     gaps = find_gaps(llm, pain, reviews)
 
@@ -362,7 +376,16 @@ def run_competitors(llm: LLM, db: Database, s: Settings, top: int = 3) -> list[d
     # clusters that no longer exist must not linger (they would inflate report counts).
     db.execute("DELETE FROM competitors")
     db.execute("DELETE FROM scans")
-    return [scan_one(llm, db, s, idea) for idea in ideas]
+    # The pains are scanned in parallel (independent searches, pages and LLM calls), in their order.
+    return _pmap(lambda idea: scan_one(llm, db, s, idea), ideas, len(ideas))
+
+
+def _pmap(fn, xs: list, workers: int) -> list:
+    """list(map(fn, xs)) on a small thread pool; results keep the order of xs."""
+    if len(xs) <= 1 or workers <= 1:
+        return [fn(x) for x in xs]
+    with ThreadPoolExecutor(max_workers=min(workers, len(xs))) as ex:
+        return list(ex.map(fn, xs))
 
 
 def load_scan(db: Database, cluster_id: str) -> tuple[dict | None, list[dict]]:

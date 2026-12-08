@@ -18,7 +18,7 @@ from sv.m1_profile import run_interview
 from sv.m2_cluster import run_clustering
 from sv.m2_collect import RawPost, save_posts
 from sv.m2_extract import run_extraction
-from sv.m3_score import run_annotation, run_scoring
+from sv.m3_score import classify_subjects, load_scores, run_annotation, run_scoring
 from sv.m4_fit import run_fit
 from sv.m5_competitors import run_competitors
 from sv.m1_idea import idea_check
@@ -68,6 +68,7 @@ class FakeDeepSeek:
 
     def __init__(self):
         self.calls = 0
+        self.product_words: tuple[str, ...] = ()     # clusters whose pain contains one -> subject "product"
         self.chat = SimpleNamespace(completions=SimpleNamespace(create=self.create))
 
     def create(self, **kw):
@@ -94,6 +95,12 @@ class FakeDeepSeek:
                                  "relation": "same_problem" if "expense" in pain.lower() else "unrelated"}
                                 for cid, pain in rows] + [{"cluster_id": "C999", "relation": "same_problem",
                                                             "reason": "invented id"}]}
+        if system.startswith("You sort pain-point clusters"):
+            rows = re.findall(r"^\[(C\d+)\] (.*)$", user, re.M)
+            return {"items": [{"cluster_id": cid, "reason": "r",
+                               "subject": "product" if any(w in pain.lower() for w in self.product_words) else "problem"}
+                              for cid, pain in rows] + [{"cluster_id": "C999", "subject": "product",
+                                                          "reason": "invented id"}]}
         if system.startswith("You are a fast noise filter"):
             return {"keep": "Announcing" not in user}
         if system.startswith("You are an evidence extractor"):
@@ -328,6 +335,88 @@ class PipelineTest(unittest.TestCase):
         run_fit(self.llm, self.emb, self.db, self.s)
         self.assertEqual(self.client.calls, calls)
 
+
+    def _scored(self):
+        answers = iter(["About 12 hours per week, S$800 budget, I live in NTU hall."] * 5)
+        run_interview(self.llm, self.emb, self.db, self.s, ask=lambda q: next(answers),
+                      say=lambda m: None, first_answer="I like personal finance and know Python.")
+        set_idea(self.db, target_customer="flatmates sharing a flat", solution="a web app that splits shared bills",
+                 problem="Tracking and splitting shared household expenses among flatmates is tedious")
+        save_posts(self.db, posts())
+        run_extraction(self.llm, self.db, self.s, "shared living")
+        run_clustering(self.llm, self.emb, self.db, self.s)
+        run_annotation(self.llm, self.db, self.s)
+        return run_scoring(self.db, self.s)
+
+    def test_product_complaints_ranked_after_the_users_own_problems(self):
+        scored = self._scored()
+        top = scored[0]                                   # the strongest cluster by evidence ...
+        self.assertIn("expense", top["canonical_pain"].lower())
+        self.client.product_words = ("expense",)         # ... is judged a complaint about one product
+        res = classify_subjects(self.llm, self.db)
+        self.assertEqual(res["product"], 1)              # invented id C999 ignored
+        subj = {c["cluster_id"]: c["subject"] for c in load_scores(self.db)}
+        self.assertEqual(subj[top["cluster_id"]], "product")
+        self.assertEqual(load_scores(self.db)[0]["cluster_id"], top["cluster_id"])   # evidence rank unchanged
+
+        idea_check(self.emb, self.db, self.s, self.llm)  # the product cluster states the idea's problem
+        fits = run_fit(self.llm, self.emb, self.db, self.s)
+        # it states the founder's idea with enough evidence: first, whatever its subject or fit
+        self.assertEqual((fits[0]["cluster_id"], fits[0]["selected"]), (top["cluster_id"], True))
+
+        self.db.execute("DELETE FROM meta WHERE key='idea_check'")
+        fits = run_fit(self.llm, self.emb, self.db, self.s)
+        self.assertEqual(fits[0]["subject"], "problem")  # otherwise the user's own problem comes first
+        f = next(x for x in fits if x["cluster_id"] == top["cluster_id"])
+        self.assertGreater(f["rank"], 1)
+        self.assertFalse(f["selected"])                  # and the product complaint is only listed apart
+        rj = report_json(self.db)
+        self.assertNotIn(top["cluster_id"], [p["fit"]["cluster_id"] for p in rj["pains"]])
+        self.assertEqual([c["cluster_id"] for c in rj["product_complaints"]], [top["cluster_id"]])
+        self.assertTrue(rj["product_complaints"][0]["evidence"][0]["quote"])
+        md = Path(build_report(self.db, str(Path(self.tmp.name) / "r.md"))).read_text(encoding="utf-8")
+        self.assertIn("## Complaints about existing products", md)
+        self.assertIn("https://example.org/e", md.split("## Complaints about existing products")[1])
+
+    def test_only_pains_related_to_the_idea_are_listed(self):
+        scored = self._scored()
+        tutor = next(c for c in scored if "tutor" in c["canonical_pain"].lower())
+        expense = next(c for c in scored if "expense" in c["canonical_pain"].lower())
+        idea_check(self.emb, self.db, self.s, self.llm)            # tutoring: unrelated to the idea
+        fits = {f["cluster_id"]: f for f in run_fit(self.llm, self.emb, self.db, self.s)}
+        self.assertEqual(fits[tutor["cluster_id"]]["idea_relation"], "unrelated")
+        self.assertFalse(fits[tutor["cluster_id"]]["selected"])   # not used to fill a slot
+        self.assertTrue(fits[expense["cluster_id"]]["selected"])
+        md = Path(build_report(self.db, str(Path(self.tmp.name) / "r.md"))).read_text(encoding="utf-8")
+        self.assertIn("pains unrelated to the idea are left out", md)
+
+        # nothing in the sample relates to the idea: the strongest pains are shown, and the report says so
+        ic = self.db.get_json("meta", "key", "idea_check")
+        self.db.put_json("meta", "key", "idea_check", {**ic, "matched_cluster_ids": [], "related_cluster_ids": []})
+        fits = {f["cluster_id"]: f for f in run_fit(self.llm, self.emb, self.db, self.s)}
+        self.assertTrue(fits[tutor["cluster_id"]]["selected"] and fits[expense["cluster_id"]]["selected"])
+        md = Path(build_report(self.db, str(Path(self.tmp.name) / "r.md"))).read_text(encoding="utf-8")
+        self.assertIn("nothing in the sample relates to the idea", md)
+
+    def test_follow_up_questions_skip_complaints_about_one_app(self):
+        from sv.m2_probe import evidence_summary
+        scored = self._scored()
+        expense = next(c for c in scored if "expense" in c["canonical_pain"].lower())
+        self.client.product_words = ("expense",)
+        classify_subjects(self.llm, self.db)
+        text, ids = evidence_summary(self.db)
+        self.assertNotIn(expense["cluster_id"], ids)              # the planner cannot aim a question at it
+        self.assertIn("complaints about one existing app left out", text)
+
+    def test_subject_defaults_to_problem_when_the_call_fails(self):
+        self._scored()
+
+        class Broken:
+            def json(self, *a, **k):
+                raise RuntimeError("API down")
+        self.assertEqual(classify_subjects(Broken(), self.db)["product"], 0)
+        self.assertTrue(all(c["subject"] == "problem" for c in load_scores(self.db)))
+        self.assertEqual(report_json(self.db)["product_complaints"], [])
 
     def test_validate_reports_failed_stage(self):
         # no accepted items -> cluster stage fails, the run stops and says why

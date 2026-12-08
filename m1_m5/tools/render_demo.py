@@ -2,7 +2,7 @@
 
 No API key, database or server is needed: the evidence index is rebuilt from the demo's
 report.md and the copy comes from generated.json. Use it while working on the templates in
-sv/deliverables.py (render_landing / render_pitch):
+m9_m10/m9_m10/landing.py and pitch.py (render_landing / render_pitch):
 
   cd m1_m5
   uv run python tools/render_demo.py                 # writes outputs/landing.html, outputs/pitch.html
@@ -21,7 +21,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(HERE))
 
-from sv import deliverables as dv  # noqa: E402
+import m9_m10 as dv  # noqa: E402
 
 _CLUSTER_ROW = re.compile(r"^\| (C\d+) \| (\w+) \| [^|]+\| (\d+) \| [^|]*\| ([^|]+) \|")
 _EVIDENCE = re.compile(r'^- \[([^\]]+)\] "(.*)" \(([\w]+), .*\[source\]\((\S+)\)\s*$')
