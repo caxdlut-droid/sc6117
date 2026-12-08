@@ -1,5 +1,5 @@
-"""M11 advice: M1-M5 report -> converted case -> prompt (frozen v3, or v4 with
-M11_PROMPT=m11_v4) x N runs -> majority verdict.
+"""M11 advice: M1-M5 report -> converted case -> prompt (frozen v3, or v4 / v5 with
+M11_PROMPT=m11_v4 / m11_v5) x N runs -> majority verdict.
 
 Per run, exactly as in the development evaluation (M11_English_v3_evaluated, m11/run.py):
   model call -> G4-G5 validation (verdict, confidence, known evidence ids, pivot fields)
@@ -16,11 +16,12 @@ import json
 from collections import Counter
 from datetime import datetime, timezone
 
-from . import convert, prompts, prompts_v4, rules
+from . import convert, prompts, prompts_v4, prompts_v5, rules
 from .config import Settings
 from .llm import LLM
 
-SYSTEMS = {prompts.PROMPT_VERSION: prompts.M11_V3_SYSTEM, prompts_v4.PROMPT_VERSION: prompts_v4.M11_V4_SYSTEM}
+SYSTEMS = {prompts.PROMPT_VERSION: prompts.M11_V3_SYSTEM, prompts_v4.PROMPT_VERSION: prompts_v4.M11_V4_SYSTEM,
+           prompts_v5.PROMPT_VERSION: prompts_v5.M11_V5_SYSTEM}
 RETRY_OFFSET = 1000   # cache slot of a validation retry, so it never collides with a first call
 
 
