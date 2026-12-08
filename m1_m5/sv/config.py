@@ -51,6 +51,11 @@ class Settings:
     reddit_client_id: str = ""
     reddit_client_secret: str = ""
     reddit_user_agent: str = "startup-validator/0.1"
+    # Without a Reddit key, Reddit posts and comments come from the public Arctic Shift archive
+    # (no key). Off in code defaults (offline tests), on from the environment unless SV_REDDIT_ARCHIVE=0.
+    reddit_archive: bool = False
+    reddit_archive_url: str = "https://arctic-shift.photon-reddit.com"
+    reddit_archive_years: int = 3          # only posts and comments from the last N years
     producthunt_token: str = ""
     tavily_api_key: str = ""               # optional web search (free tier); DuckDuckGo without it
     stackexchange_key: str = ""            # optional; raises the Stack Exchange daily quota
@@ -150,6 +155,8 @@ class Settings:
             reddit_client_id=_s("REDDIT_CLIENT_ID", ""),
             reddit_client_secret=_s("REDDIT_CLIENT_SECRET", ""),
             reddit_user_agent=_s("REDDIT_USER_AGENT", "startup-validator/0.1"),
+            reddit_archive=_s("SV_REDDIT_ARCHIVE", "1") not in ("0", "false", "no"),
+            reddit_archive_url=_s("SV_REDDIT_ARCHIVE_URL", "https://arctic-shift.photon-reddit.com"),
             producthunt_token=_s("PRODUCTHUNT_TOKEN", ""),
             tavily_api_key=_s("TAVILY_API_KEY", ""),
             stackexchange_key=_s("STACKEXCHANGE_KEY", ""),

@@ -1,7 +1,8 @@
 """M2 data collection: pull posts by domain keywords from official APIs / documented
 endpoints, plus import of manually sampled or offline datasets.
 
-  Reddit            official API via PRAW (needs a script app)
+  Reddit            official API via PRAW (needs a script app); without a key the public
+                    Arctic Shift archive of Reddit posts and comments (no key)
   Hacker News       Algolia API (no key)
   Google Play       1-3 star reviews (google-play-scraper)
   Apple App Store   1-3 star reviews from the public customer-reviews RSS feed (no key)
@@ -87,11 +88,20 @@ def collect_hn(s: Settings, queries: list[str], per_query: int = 50) -> list[Raw
 
 
 # ---------------------------------------------------------------- Reddit
+def reddit_mode(s: Settings) -> str:
+    """"api" with a Reddit key, "archive" when the Arctic Shift archive is on, "" otherwise."""
+    if s.reddit_client_id and s.reddit_client_secret:
+        return "api"
+    return "archive" if s.reddit_archive else ""
+
+
 def collect_reddit(s: Settings, queries: list[str], subreddits: list[str],
                    per_query: int = 50) -> list[RawPost]:
-    import praw
     if not (s.reddit_client_id and s.reddit_client_secret):
+        if s.reddit_archive:
+            return collect_reddit_archive(s, queries, subreddits, per_query)
         raise RuntimeError("Reddit credentials missing (REDDIT_CLIENT_ID / REDDIT_CLIENT_SECRET)")
+    import praw
     reddit = praw.Reddit(client_id=s.reddit_client_id, client_secret=s.reddit_client_secret,
                          user_agent=s.reddit_user_agent)
     out = []
@@ -110,6 +120,74 @@ def collect_reddit(s: Settings, queries: list[str], subreddits: list[str],
                         None, f"r/{sub}: {q}"))
             except Exception as e:  # private / banned subreddit, rate limit ...
                 _fail("reddit", f"r/{sub}: {q}", e)
+    return out
+
+
+_GONE = {"", "[deleted]", "[removed]"}
+
+
+def _archive_get(s: Settings, path: str, params: dict) -> list[dict]:
+    """One Arctic Shift request; a throttled or failed request is tried once more after a pause."""
+    url = s.reddit_archive_url.rstrip("/") + path
+    for attempt in range(2):
+        try:
+            r = requests.get(url, params=params, headers={"User-Agent": s.reddit_user_agent}, timeout=45)
+        except requests.RequestException:
+            if attempt:
+                raise
+            time.sleep(3)
+            continue
+        if r.status_code in (429, 500, 502, 503, 504) and not attempt:
+            time.sleep(float(r.headers.get("Retry-After") or 5))
+            continue
+        r.raise_for_status()
+        body = r.json()
+        if isinstance(body, dict) and body.get("error"):
+            raise RuntimeError(f"Arctic Shift: {body['error']}")
+        return (body.get("data") if isinstance(body, dict) else body) or []
+    return []
+
+
+def collect_reddit_archive(s: Settings, queries: list[str], subreddits: list[str],
+                           per_query: int = 25, delay: float = 1.0) -> list[RawPost]:
+    """Reddit posts (title + body) and comments matching each query in each subreddit, from the
+    public Arctic Shift archive (arctic-shift.photon-reddit.com, no key). Item ids are the same
+    as with the official API (reddit_t3_<id> / reddit_t1_<id>), so both never count twice.
+    Links point to reddit.com; text, date and author come from the archive record."""
+    after = int(time.time() - s.reddit_archive_years * 365 * 86400)
+    out, seen = [], set()
+    for sub in subreddits:
+        for q in queries:
+            for kind, path, field in (("t3", "/api/posts/search", "query"), ("t1", "/api/comments/search", "body")):
+                time.sleep(delay)
+                try:
+                    rows = _archive_get(s, path, {"subreddit": sub, field: q, "after": after,
+                                                  "limit": max(1, min(100, per_query)), "sort": "desc"})
+                except Exception as e:  # noqa: BLE001  (service down, unknown subreddit, bad answer)
+                    _fail("reddit", f"r/{sub}: {q} (archive {'posts' if kind == 't3' else 'comments'})", e)
+                    continue
+                for p in rows:
+                    pid = str(p.get("id") or "")
+                    if not pid or f"{kind}_{pid}" in seen:
+                        continue
+                    if kind == "t3":
+                        body = "" if (p.get("selftext") or "") in _GONE else p["selftext"]
+                        text = f"{p.get('title') or ''}\n{body}".strip()
+                        link = p.get("permalink") or f"/r/{sub}/comments/{pid}/"
+                    else:
+                        text = "" if (p.get("body") or "") in _GONE else p["body"].strip()
+                        post_id = str(p.get("link_id") or "").removeprefix("t3_")
+                        link = p.get("permalink") or (f"/r/{sub}/comments/{post_id}/_/{pid}/" if post_id else "")
+                    if len(text) < MIN_CHARS or not link:
+                        continue
+                    seen.add(f"{kind}_{pid}")
+                    author = p.get("author")
+                    out.append(RawPost(
+                        f"reddit_{kind}_{pid}", "reddit",
+                        link if link.startswith("http") else f"https://www.reddit.com{link}", text,
+                        iso_date(p.get("created_utc")),
+                        hash_author(None if author in _GONE or author is None else str(author), s.author_salt),
+                        None, f"r/{sub}: {q} (archive)"))
     return out
 
 

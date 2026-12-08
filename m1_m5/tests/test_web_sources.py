@@ -237,6 +237,20 @@ class SourceMixTest(Base, Patch):
         self.assertIn("reddit", res["sources"])
         self.assertEqual(res["skipped"], {})
 
+    def test_reddit_archive_runs_without_a_key(self):
+        got = []
+        saved = col.collect_reddit
+        col.collect_reddit = lambda s, qs, subs, per_query=50: got.append(subs) or []
+        try:
+            self.s = replace(self.s, reddit_archive=True)
+            self.profile_and_idea(problem="Small clinics rebuild staff rotas by hand every week")
+            res = auto_collect(self.llm, self.db, self.s, latest_idea(self.db), "database empty")
+        finally:
+            col.collect_reddit = saved
+        self.assertEqual(got, [["medicine", "Nursing"]])
+        self.assertIn("reddit", res["sources"])
+        self.assertNotIn("reddit", res["skipped"])
+
     def test_report_states_idea_type_and_pages_read(self):
         m5.store_search = lambda q, n=3: []          # M5 (competitors) may still look at the stores
         self.profile_and_idea(problem="Small clinics rebuild staff rotas by hand every week")

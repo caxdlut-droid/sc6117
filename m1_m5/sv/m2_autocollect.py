@@ -49,7 +49,7 @@ SOURCE_MIX = {   # which sources each idea type searches (code decides, from the
 }
 HOSTS = {"hackernews": "hn.algolia.com", "googleplay": "play.google.com", "appstore": "itunes.apple.com",
          "search:googleplay": "play.google.com", "search:appstore": "itunes.apple.com",
-         "reddit": "oauth.reddit.com", "stackexchange": "api.stackexchange.com", "web": "the web search"}
+         "reddit": "oauth.reddit.com / arctic-shift.photon-reddit.com", "stackexchange": "api.stackexchange.com", "web": "the web search"}
 LABELS = {"en": {"hackernews": "Hacker News", "googleplay": "Google Play", "appstore": "App Store",
                  "search:googleplay": "Google Play app search", "search:appstore": "App Store app search",
                  "reddit": "Reddit", "stackexchange": "Stack Exchange", "web": "Web search"},
@@ -231,12 +231,12 @@ def fetch_round(db: Database, s: Settings, plan: dict, mix: tuple[str, ...], app
     """Runs the collectors of one search plan (code only) and saves the posts.
     Returns {"sources": {name: {ids, new, errors}}, "messages": [...], "pages": [...]}.
     Used by auto-collect rounds and by the probe step (m2_probe)."""
-    reddit_ok = bool(s.reddit_client_id and s.reddit_client_secret)
+    reddit_ok = bool(col.reddit_mode(s))
     hn = plan.get("hn_queries") or []
     pages: list[dict] = []
     out = {"sources": {}, "messages": [], "pages": pages, "reused_at": None}
     key = _cache_key("fetch", {
-        "mix": sorted(mix), "reddit": reddit_ok, "apps": {k: sorted(a["app_id"] for a in v) for k, v in apps.items()},
+        "mix": sorted(mix), "reddit": col.reddit_mode(s), "apps": {k: sorted(a["app_id"] for a in v) for k, v in apps.items()},
         **{k: plan.get(k) or [] for k in ("hn_queries", "subreddits", "stackexchange_sites", "web_queries")},
         "limits": [s.autocollect_hn_per_query, s.autocollect_reviews_per_star, s.autocollect_apple_pages,
                    s.autocollect_reddit_per_query, s.autocollect_se_per_query, s.autocollect_web_pages]})
@@ -327,7 +327,7 @@ def auto_collect(llm: LLM, db: Database, s: Settings, idea: dict, reason: str = 
         if not state["idea_type"]:            # round 1 fixes the type and so the source mix
             state["idea_type"] = plan["idea_type"]
         mix = SOURCE_MIX[state["idea_type"]]
-        reddit_ok = bool(s.reddit_client_id and s.reddit_client_secret)
+        reddit_ok = bool(col.reddit_mode(s))
         for name in mix:                       # show every planned source, even before it returns
             if name != "reddit" or reddit_ok:
                 src(name)
