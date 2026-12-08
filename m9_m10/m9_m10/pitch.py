@@ -8,6 +8,7 @@ from __future__ import annotations
 from .common import BASE_CSS, E, clean_points, confirmed_brief, evidence_index, sources_html
 from .drafts import SLIDE_ORDER, pitch_draft
 from .style import style_css
+from .templates_css import PITCH_CSS
 from .prompts import M10_SYSTEM
 from .schemas import PitchContent
 
@@ -51,33 +52,39 @@ def render_pitch(content: dict, report: dict) -> str:
         from copy import deepcopy
 
         content = check_pitch(deepcopy(content), idx, report.get("idea"))
+    def references(bullet):
+        assumption = ' <span class="tag assume">assumption</span>' if bullet["is_assumption"] else ""
+        return assumption + sources_html(bullet["evidence_ids"], idx)
+
+    sections = {
+        "problem": "Problem", "solution": "Product", "customer": "Customer & opportunity",
+        "competition": "Alternatives", "founder_fit": "Founder fit", "next_steps": "Next steps",
+    }
     slides = []
-    for k, s in enumerate(content["slides"]):
-        bullets = "".join(
-            f'<li>{E(b["text"])}{" <span class=\'tag assume\'>assumption</span>" if b["is_assumption"] else ""}'
-            f'{sources_html(b["evidence_ids"], idx)}</li>' for b in s["bullets"])
-        slides.append(f'<section class="slide{" on" if k == 0 else ""}" data-key="{E(s["key"])}">'
-                      f'<p class="chapter">{E(s["key"].replace("_", " "))}</p>'
-                      f'<h2>{E(s["title"])}</h2><ul class="claims">{bullets}</ul>'
-                      f'<p class="note">{E(s["speaker_note"])}</p></section>')
+    default_titles = {slide["key"]: slide["title"].lower() for slide in pitch_draft({})["slides"]}
+    for k, slide in enumerate(content["slides"]):
+        key = slide["key"]
+        title = slide["title"]
+        bullets = slide["bullets"]
+        takeaways = {key.replace("_", " "), sections[key].lower(), default_titles[key]}
+        promoted = None
+        if bullets and title.strip().lower().rstrip(".:") in takeaways and len(bullets[0]["text"]) <= 110:
+            promoted, *bullets = bullets
+            title = promoted["text"]
+        supporting = "".join(f'<li>{E(b["text"])}{references(b)}</li>' for b in bullets)
+        claims = f'<ul class="claims">{supporting}</ul>' if supporting else ""
+        css_class = "stage-content has-support" if supporting else "stage-content"
+        evidence = references(promoted) if promoted else ""
+        slides.append(
+            f'<section class="slide{" on" if k == 0 else ""}" data-key="{E(key)}"><div class="stage">'
+            f'<header class="stage-head"><b>{E(content["title"])}</b>'
+            f'<span class="chapter">{E(sections[key])}</span></header>'
+            f'<div class="{css_class}"><div class="takeaway"><h2>{E(title)}</h2>{evidence}</div>{claims}</div>'
+            f'<p class="note">{E(slide["speaker_note"])}</p></div></section>'
+        )
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>{E(content['title'])}</title>
-<style>{BASE_CSS}{style_css(report)}
-body{{background:linear-gradient(135deg,var(--bg) 40%,var(--tint));height:100dvh;overflow:hidden;display:grid;grid-template-rows:minmax(0,1fr) auto}}.slide{{display:none;min-height:0;padding:clamp(20px,6vh,68px) max(5vw,calc((100vw - 1080px)/2));overflow:auto}}
-.slide.on{{display:block}}h2{{font:700 clamp(30px,6vw,76px)/1.04 var(--display);letter-spacing:-.035em;margin:.3em 0 .55em;overflow-wrap:anywhere}}li{{margin:12px 0;font-size:clamp(16px,2vw,22px)}}
-.chapter{{color:var(--accent);font-weight:700;text-transform:uppercase;letter-spacing:.13em}}
-.claims{{list-style:none;padding:0;margin:0}}.claims>li{{border-top:1px solid var(--line);padding:12px 0;overflow-wrap:anywhere}}
-.slide[data-key="solution"] .claims{{background:var(--card);border-left:5px solid var(--accent);border-radius:var(--surface-radius);padding:12px 20px}}
-.slide[data-key="solution"] .claims>li:first-child{{border:0}}
-.slide[data-key="next_steps"] .claims{{list-style:decimal;padding-left:1.5em}}
-.slide[data-key="next_steps"] .claims>li::marker{{color:var(--accent);font-weight:bold}}
-nav button:disabled{{opacity:.45;cursor:default}}#status{{min-width:3em;text-align:center}}
-:focus-visible{{outline:3px solid var(--accent);outline-offset:3px}}
-.src{{font-size:13px;color:var(--muted)}}.note{{display:none;color:var(--muted);border-top:1px solid var(--line);padding-top:8px}}
-body.notes .note{{display:block}}nav{{grid-row:2;min-height:66px;padding:8px;display:flex;flex-wrap:wrap;gap:4px;
-align-items:center;justify-content:center;border-top:1px solid var(--line);background:var(--card)}}
-nav button{{font:inherit;padding:6px clamp(6px,1.3vw,14px);border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--fg);cursor:pointer}}
-</style></head><body>{''.join(slides)}
+<style>{BASE_CSS}{style_css(report)}{PITCH_CSS}</style></head><body>{''.join(slides)}
 <nav><button id="prev">← Prev</button><span id="status" aria-live="polite"></span><button id="next">Next →</button>
 <button id="notes">Notes</button><button id="fs">Full screen</button></nav>
 <script>
