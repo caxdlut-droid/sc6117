@@ -15,7 +15,9 @@ PAGES = {"https://forum.example/t/1": "I chase every client for weeks. Late invo
 
 
 def fake_fetch(url):
-    return (PAGES[url], []) if url in PAGES else None
+    if url in PAGES:
+        return "ok", PAGES[url]
+    return ("robots_blocked", "") if "reddit" in url else ("not_found", "")
 
 
 class BaselineClient:
@@ -56,7 +58,8 @@ def fake_system(s, idea, profile, folder):
     fake_system.calls += 1
     return {"ok": True, "seconds": 660, "stages": [{"stage": "collect", "ok": True, "seconds": 300}],
             "tokens": {"prompt": 1_000_000, "completion": 100_000},
-            "m11": {"verdict": "drop", "confidence": "medium", "agreement": 0.67, "reasons": ["few authors"],
+            "m11": {"verdict": "drop", "confidence": "medium", "agreement": {"runs": 3, "majority": 2, "votes": {"drop": 2, "pivot": 1},
+                                                              "has_majority": True}, "reasons": [{"claim": "few authors", "evidence_ids": ["E1"]}],
                     "tokens": {"prompt": 0, "completion": 0}},
             "m7": {"recommended": "subscription"}}
 
@@ -67,7 +70,9 @@ class CheckLinkTest(unittest.TestCase):
                                        fetch=fake_fetch), "verified")
         self.assertEqual(ev.check_link("https://forum.example/t/1", quote="made up", fetch=fake_fetch),
                          "quote_not_found")
-        self.assertEqual(ev.check_link("https://gone.example/a", quote="x", fetch=fake_fetch), "unreachable")
+        self.assertEqual(ev.check_link("https://gone.example/a", quote="x", fetch=fake_fetch), "not_found")
+        self.assertEqual(ev.check_link("https://www.reddit.com/r/x/comments/abcdef/", quote="x", fetch=fake_fetch),
+                         "robots_blocked")
         self.assertEqual(ev.check_link("https://play.google.com/x", quote="x", fetch=fake_fetch), "not_checkable")
         self.assertEqual(ev.check_link("n/a", quote="x", fetch=fake_fetch), "no_url")
         self.assertEqual(ev.check_link("https://tool.example/pricing", price="S$15/month", fetch=fake_fetch),
@@ -108,16 +113,30 @@ class EvalRunTest(unittest.TestCase):
         self.assertEqual(a["base_price_verified"], 0.5)
         self.assertEqual((a["prices_shown"], a["prices_quoted_verbatim"]), (2, 1))
         self.assertFalse(a["m11_in_acceptable"])
+        self.assertEqual(a["m11_agreement"], 0.67)
         self.assertTrue(res["rows"][1]["m11_in_acceptable"])
         self.assertTrue(a["base_in_acceptable"])
         self.assertEqual(a["system_usd"], 0.56)                  # 1M in * 0.40 + 0.1M out * 1.60
         for name in ("summary.csv", "summary.md", "failures.md", "labels.csv", "labels_key.json"):
             self.assertTrue((self.out / name).exists(), name)
+        md = (self.out / "summary.md").read_text(encoding="utf-8")
+        self.assertIn("| baseline quotes | 2/6 (33%) | 2/4 (50%) |", md)     # 2 ideas pooled
+        self.assertIn("- M11: drop 2", md)
         kinds = {f["kind"] for f in res["failures"]}
         self.assertTrue({"source_coverage", "weak_evidence", "single_platform", "citation_reset", "price_unverified",
                          "verdict_disagreement", "verdict_instability", "slow", "baseline_hallucination",
                          "baseline_price"} <= kinds)
         self.assertGreaterEqual(len(res["failures"]), 10)
+
+    def test_recheck_needs_no_model_call(self):
+        self.run_eval()
+        PAGES["https://gone.example/a"] = "x"                     # the page is back
+        try:
+            res = self.run_eval(recheck=True)
+        finally:
+            del PAGES["https://gone.example/a"]
+        self.assertEqual((fake_system.calls, self.client.calls), (2, 2))
+        self.assertIn("verified:2", res["rows"][0]["base_quote_status"])
 
     def test_resume_skips_finished_ideas(self):
         self.run_eval()
