@@ -1,0 +1,59 @@
+{
+ "_note": "Held-out set: written after converter 1.3/1.4 were tuned on eval/ideas.json, and run once with the final system. 'acceptable' is fixed BEFORE the run and must not be edited after seeing results.",
+ "profile": {
+  "interests": [
+   "small business tools",
+   "consumer apps"
+  ],
+  "skills": [
+   "Python",
+   "web apps",
+   "data analysis"
+  ],
+  "budget_sgd": 800,
+  "hours_per_week": 12,
+  "network": [
+   "NTU students",
+   "a few Singapore SME owners"
+  ],
+  "location": "Singapore"
+ },
+ "ideas": [
+  {
+   "id": "tuition_admin",
+   "type": "b2b_saas",
+   "target_customer": "small tuition centres in Singapore with 2-10 tutors",
+   "problem": "Tracking attendance, make-up classes and unpaid fees across WhatsApp chats and spreadsheets takes hours every week and fees get missed",
+   "solution": "a simple admin app that records attendance, schedules make-up classes and sends fee reminders to parents",
+   "acceptable": [
+    "proceed",
+    "pivot"
+   ],
+   "why": "recurring admin pain for small businesses that already pay for tools; generic school software is heavy and not made for small centres"
+  },
+  {
+   "id": "api_doc_drift",
+   "type": "developer_tool",
+   "target_customer": "software teams that publish REST APIs",
+   "problem": "API documentation drifts out of sync with the real API, so integrators hit errors and support tickets pile up",
+   "solution": "a CI check that compares the OpenAPI spec with real traffic and flags undocumented or changed endpoints",
+   "acceptable": [
+    "proceed",
+    "pivot"
+   ],
+   "why": "developer pain widely discussed; teams pay for API tooling; existing tools are partial"
+  },
+  {
+   "id": "surplus_food",
+   "type": "marketplace",
+   "target_customer": "bakeries and cafes in Singapore with unsold food at closing time",
+   "problem": "Shops throw away unsold food every evening while nearby customers would buy it at a discount",
+   "solution": "an app where shops list surplus food at closing time and nearby users reserve and pick it up",
+   "acceptable": [
+    "pivot",
+    "drop"
+   ],
+   "why": "real problem but Too Good To Go and Treatsure already run this model in Singapore; thin margins"
+  }
+ ]
+}
