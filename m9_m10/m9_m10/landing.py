@@ -11,7 +11,8 @@ from urllib.parse import quote
 from .common import BASE_CSS, E, clean_points, confirmed_brief, evidence_index, sources_html
 
 from .drafts import landing_draft
-from .style import style_css
+from .style import choose_style, style_css
+from .templates_css import LANDING_CSS
 from .prompts import M9_SYSTEM
 from .schemas import LandingContent
 
@@ -47,39 +48,34 @@ def render_landing(content: dict, report: dict, gen_id: str, api_base: str = "")
     signup_url = f"{api_base}/api/generations/{quote(gen_id, safe='')}/signups"
     pts = "".join(f'<li>{E(p["text"])} {"<span class=\'tag assume\'>to be verified</span>" if p.get("unverified") else ""}'
                   f'{sources_html(p["evidence_ids"], idx)}</li>' for p in content["problem_points"])
-    feats = "".join(f'<div class="card"><h3>{E(f["title"])}</h3><p>{E(f["description"])}</p></div>'
-                    for f in content["features"])
+    theme, _, _ = choose_style(report)
+    name = E(content["product_name"])
+    mark = E(content["product_name"][0].upper()) if content["product_name"] else ""
+    features = "".join(
+        f'<li><span class="symbol" aria-hidden="true">✓</span><div><strong>{E(feature["title"])}</strong>'
+        f'<small>{E(feature["description"])}</small></div></li>' for feature in content["features"]
+    )
+    nameplate = f'<span class="brand"><span class="mark" aria-hidden="true">{mark}</span>{name}</span>'
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>{E(content['product_name'])}</title>
-<style>{BASE_CSS}{style_css(report)}
-body{{overflow-wrap:anywhere}}
-.wrap{{width:min(1100px,100% - 32px);margin:auto;padding:24px 0 64px}}
-.hero{{border-radius:var(--surface-radius);padding:clamp(24px,7vw,88px);background:linear-gradient(130deg,var(--tint),var(--card));border:1px solid var(--line)}}
-.brand{{font-weight:750;color:var(--accent)}}h1{{font:700 clamp(36px,7vw,86px)/1.02 var(--display);letter-spacing:-.045em;margin:.25em 0;max-width:20ch}}
-h2{{font:700 clamp(24px,4vw,42px)/1.12 var(--display);letter-spacing:-.02em}}
-.primary{{display:inline-block;background:var(--accent);color:var(--button-ink);text-decoration:none;padding:12px 20px;border-radius:8px;font-weight:700}}
-:focus-visible{{outline:3px solid var(--accent);outline-offset:3px}}
-.sub{{color:var(--muted);font-size:19px}}.grid{{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}}
-.card{{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}}
-section{{margin:0;padding:clamp(22px,5vw,54px) clamp(4px,3vw,32px);border-bottom:1px solid var(--line)}}ul.pts li{{margin:10px 0}}.src{{font-size:13px;color:var(--muted)}}
-form{{display:grid;gap:10px;max-width:480px}}input,textarea,button{{font:inherit;padding:10px;border-radius:8px;
-border:1px solid var(--line);background:var(--card);color:var(--fg)}}button{{background:var(--accent);color:var(--button-ink);border:0;cursor:pointer}}
-textarea,input[type=email]{{width:100%}}#signup{{background:var(--tint);border-radius:20px;margin-top:32px}}
-.layout{{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:16px;align-items:start}}
-@media(max-width:700px){{.layout{{grid-template-columns:minmax(0,1fr)}}}}
-.price{{font-size:22px;font-weight:600}}</style></head><body><div class="wrap">
-<header class="hero"><p class="brand">{E(content['product_name'])}</p>
-<h1>{E(content['headline'])}</h1><p class="sub">{E(content['subheadline'])}</p>
-<a class="primary" href="#signup">{E(content['cta_text'])}</a></header>
-<section><h2>The problem</h2><ul class="pts">{pts}</ul></section>
-<section><h2>Our approach</h2><p>{E(content['solution'])}</p><div class="grid">{feats}</div></section>
+<style>{BASE_CSS}{style_css(report)}{LANDING_CSS}</style></head>
+<body data-style="{theme}"><div class="wrap">
+<header class="masthead">{nameplate}<a href="#signup">{E(content['cta_text'])}</a></header>
+<main><section class="hero">
+<div><h1>{E(content['headline'])}</h1><p class="sub">{E(content['subheadline'])}</p>
+<a class="primary" href="#signup">{E(content['cta_text'])} <span aria-hidden="true">↗</span></a></div>
+<div class="concept"><div class="concept-window">
+<div class="concept-header">{nameplate}<span class="concept-label">Product concept</span></div>
+<div class="concept-body"><p>{E(content['solution'])}</p><ul class="capabilities">{features}</ul></div>
+</div></div></section>
+<section class="problem"><h2>The problem</h2><ul class="pts">{pts}</ul></section>
 <div class="layout"><section><h2>Pricing</h2><p class="price">{E(content['pricing']['text'])}</p>
 <p><span class="tag assume">proposed price - assumption, not yet validated</span></p></section>
 <section id="signup"><h2>{E(content['cta_text'])}</h2>
 <form id="f" data-signup-url="{E(signup_url)}"><label>Email<input name="email" type="email" required autocomplete="email" placeholder="you@example.com"></label>
 <label>{E(content['signup_question'])}<textarea name="reason" rows="3" maxlength="1000"></textarea></label>
 <label><input type="checkbox" name="would_use"> I would use this</label>
-<button>{E(content['cta_text'])}</button><p id="msg" class="sub" role="status"></p></form></section></div></div>
+<button>{E(content['cta_text'])}</button><p id="msg" class="sub" role="status"></p></form></section></div></main></div>
 <script>
 const form=document.getElementById('f'), message=document.getElementById('msg');
 form.addEventListener('submit',async e=>{{e.preventDefault();const fd=new FormData(form);
