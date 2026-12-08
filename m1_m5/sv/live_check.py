@@ -77,9 +77,12 @@ def checks(s: Settings) -> list[tuple[str, callable]]:
         return "PASS", f"{m.model}: {r.choices[0].message.content!r}"
 
     def reddit():
-        if not (s.reddit_client_id and s.reddit_client_secret):
-            return "SKIP", "REDDIT_CLIENT_ID / SECRET not set (free 'script' app at reddit.com/prefs/apps)"
-        return _count(col.collect_reddit(s, ["split rent"], ["roommates"], per_query=5), "posts")
+        mode = col.reddit_mode(s)
+        if not mode:
+            return "SKIP", "no REDDIT_CLIENT_ID / SECRET and SV_REDDIT_ARCHIVE=0"
+        posts = col.collect_reddit(s, ["split rent"], ["roommates"], per_query=5)
+        st, msg = _count(posts, "posts and comments" if mode == "archive" else "posts")
+        return st, (f"via Arctic Shift archive (no key): {msg}" if mode == "archive" else msg)
 
     def web_search():
         hits = web.search_web(s, "splitwise alternative roommates forum", 5)
