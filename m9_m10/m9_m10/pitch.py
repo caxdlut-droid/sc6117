@@ -8,6 +8,7 @@ from __future__ import annotations
 from .common import BASE_CSS, E, clean_points, confirmed_brief, evidence_index, sources_html
 from .drafts import SLIDE_ORDER, pitch_draft
 from .style import style_css
+from .pitch_support import pitch_support
 from .templates_css import PITCH_CSS
 from .prompts import M10_SYSTEM
 from .schemas import PitchContent
@@ -17,7 +18,25 @@ from .schemas import PitchContent
 def generate_pitch(llm, confirmed: dict, report: dict) -> dict:
     """llm: any object with json(schema, system, user, purpose=...) returning a schema instance."""
     out = llm.json(PitchContent, M10_SYSTEM, confirmed_brief(confirmed, report), purpose="m10_pitch")
-    return check_pitch(out.model_dump(), evidence_index(report), confirmed["idea"])
+    return prepare_pitch(out.model_dump(), confirmed["idea"], report)
+
+
+def prepare_pitch(content: dict, idea: dict, report: dict) -> dict:
+    """Fill thin generated slides from the report; user edits remain author-controlled."""
+    content = check_pitch(content, evidence_index(report), idea)
+    support = pitch_support(idea, report)
+    for slide in content["slides"]:
+        bullets = slide["bullets"]
+        if slide["key"] in {"competition", "founder_fit"} and all(
+            bullet["text"].lower() in {"to be validated", "待验证"} for bullet in bullets
+        ) and support[slide["key"]]:
+            bullets.clear()
+        existing = {bullet["text"].casefold().strip(" .。") for bullet in bullets}
+        extras = [bullet for bullet in support[slide["key"]]
+                  if bullet["text"].casefold().strip(" .。") not in existing]
+        if len(bullets) < 3:
+            bullets.extend(extras[:4 - len(bullets)])
+    return content
 
 
 def check_pitch(content: dict, idx: dict, idea: dict | None = None) -> dict:
@@ -74,6 +93,8 @@ def render_pitch(content: dict, report: dict) -> str:
         supporting = "".join(f'<li>{E(b["text"])}{references(b)}</li>' for b in bullets)
         claims = f'<ul class="claims">{supporting}</ul>' if supporting else ""
         css_class = "stage-content has-support" if supporting else "stage-content"
+        if key in {"competition", "founder_fit"} and not promoted and len(bullets) > 1:
+            css_class = "stage-content comparison"
         evidence = references(promoted) if promoted else ""
         slides.append(
             f'<section class="slide{" on" if k == 0 else ""}" data-key="{E(key)}"><div class="stage">'
