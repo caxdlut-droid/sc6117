@@ -50,6 +50,7 @@ from pydantic import BaseModel, Field
 
 import m6_m7
 import m9_m10
+from m9_m10.style import LANDING_ART_DIRECTION
 from sv import pipeline
 from sv11.api import make_router as m11_router
 from sv11.config import Settings as M11Settings
@@ -698,7 +699,9 @@ def create_app(settings: Settings | None = None, llm_client=None, m11_settings: 
 
     def with_style(g, report, idea):
         key, direction, signals = m9_m10.choose_style(report, idea)
-        return {**g, "style": {"key": key, "direction": direction, "signals": signals}}
+        typeface, _, _, graphic = LANDING_ART_DIRECTION[key]
+        return {**g, "style": {"key": key, "direction": direction, "signals": signals,
+                               "typeface": typeface, "graphic": graphic}}
 
     @app.post("/api/generations", status_code=201)
     def generate(body: GenerateIn, ws: Workspace = Depends(current_ws)):

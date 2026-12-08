@@ -79,14 +79,28 @@ LANDING_DIRECTIONS = {
 }
 
 
-def style_css(report: dict) -> str:
+LANDING_ART_DIRECTION = {
+    "operations": ("Segoe UI / Aptos", "Segoe UI, Aptos, Arial, Microsoft YaHei, sans-serif",
+                   "Segoe UI, Arial, Microsoft YaHei, sans-serif", "流程轨道与节点"),
+    "community": ("Trebuchet MS / Verdana", "Trebuchet MS, Verdana, Microsoft YaHei, sans-serif",
+                  "Verdana, Microsoft YaHei, sans-serif", "社区关系与服务连接"),
+    "studio": ("Georgia / Cambria", "Georgia, Cambria, Songti SC, SimSun, serif",
+               "Cambria, Georgia, Songti SC, SimSun, serif", "文档、照片与记录"),
+    "field": ("Arial Narrow / Bahnschrift", "Arial Narrow, Bahnschrift, Arial, Microsoft YaHei, sans-serif",
+              "Bahnschrift, Arial, Microsoft YaHei, sans-serif", "网格地图与任务路线"),
+}
+
+def style_css(report: dict, *, landing: bool = False) -> str:
     key, _, _ = choose_style(report)
     _, _, _, accent, tint, bg = STYLES[key]
     typeface = "Georgia, serif" if key in {"community", "studio"} else "system-ui, sans-serif"
+    body_type = "system-ui, sans-serif"
+    if landing:
+        _, typeface, body_type, _ = LANDING_ART_DIRECTION[key]
     silhouette = {"studio": "34px", "operations": "12px", "community": "42px", "field": "4px"}
     return (f":root{{--accent:{accent};--tint:{tint};--bg:{bg};--fg:#161c21;"
             f"--muted:#45525b;--card:#fff;--line:#b9c3c9;--warn:#844600;"
-            f"--display:{typeface};--surface-radius:{silhouette[key]};--button-ink:#fff}}"
+            f"--display:{typeface};--body-type:{body_type};--surface-radius:{silhouette[key]};--button-ink:#fff}}"
             f"@media(prefers-color-scheme:dark){{:root{{--accent:{tint};--tint:{accent};"
             "--bg:#12171c;--fg:#f2f4f6;--muted:#d2dbe4;--card:#222c35;--line:#596774;"
             "--warn:#ffcf95;--button-ink:#161c21;color-scheme:dark}}")

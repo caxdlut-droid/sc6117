@@ -490,7 +490,7 @@ async function showReport(rid) {
   const ic = rep.idea_check || {};
   let h = `<p>Report <b>${esc(rid)}</b> for idea v${r.idea_version}. Evidence check: ${verdictTag(ic.verdict)} · ${ic.matched_authors ?? 0} authors state this problem.</p>`;
   if (r.style) h += `<details class="pain"><summary>落地页版式 · ${esc(r.style.key)}</summary>
-    <p>${esc(r.style.signals)}</p></details>`;
+    <p>${esc(r.style.signals)}</p><p>字体 · ${esc(r.style.typeface)}　图形 · ${esc(r.style.graphic)}</p></details>`;
   const cov = rep.evidence_coverage;
   if (cov && cov.status === 'insufficient') h += `<p class="warn"><b>Evidence coverage insufficient (证据覆盖不足).</b> ${esc(cov.note || '')}</p>`;
   if (cov && cov.status !== 'covered') (cov.messages || []).forEach(m => { h += `<p class="warn">${esc(m)}</p>`; });
@@ -692,7 +692,8 @@ function renderGen(box, g) {
   box.innerHTML = `<h3>${g.kind === 'landing' ? 'Landing page (M9)' : 'Pitch deck (M10)'} · version ${g.version} of ${g.versions} (${esc(g.source)})</h3>
     <div class="row"><a class="tag" target="_blank" href="/api/generations/${esc(g.id)}/html">Open preview</a>
     <button data-a="regen">Regenerate</button> ${g.kind === 'landing' ? '<button data-a="stats">Sign-ups</button>' : ''}</div>
-    ${g.style ? `<p class="muted">Style · ${esc(g.style.direction)} <small>(${esc(g.style.signals)})</small></p>` : ''}
+    ${g.style ? `<p class="muted">Style · ${esc(g.style.direction)} <small>(${esc(g.style.signals)})</small>
+       ${g.kind === "landing" ? `<br>字体 · ${esc(g.style.typeface)}　图形 · ${esc(g.style.graphic)}` : ""}</p>` : ''}
     ${checks.length ? `<p class="muted">Checks: ${checks.map(esc).join('; ')}</p>` : ''}
     <details><summary>Edit copy (JSON)</summary><textarea rows="14">${esc(JSON.stringify(g.content, null, 2))}</textarea>
     <div class="row"><button class="primary" data-a="save">Save as new version</button></div></details><div class="muted" data-a="out"></div>`;

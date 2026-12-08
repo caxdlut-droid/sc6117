@@ -13,6 +13,7 @@ from .common import BASE_CSS, E, clean_points, confirmed_brief, evidence_index, 
 from .drafts import landing_draft
 from .style import choose_style, style_css
 from .templates_css import LANDING_CSS
+from .landing_art import LANDING_ART, LANDING_ART_CSS
 from .prompts import M9_SYSTEM
 from .schemas import LandingContent
 
@@ -61,24 +62,25 @@ def render_landing(content: dict, report: dict, gen_id: str, api_base: str = "")
 <a class="primary" href="#signup">{E(content['cta_text'])} <span aria-hidden="true">↗</span></a></div>"""
     evidence = f'<section class="problem"><h2>The problem</h2><ul class="pts">{pts}</ul></section>'
     solution = E(content["solution"])
+    artwork = LANDING_ART[theme]
     steps = f'<ul class="capabilities">{features}</ul>' if features else ""
     if theme == "operations":
         main = f"""<section class="hero workflow-hero">{intro}
-<div class="workflow"><div class="workflow-title"><h2>How it works</h2><p>{solution}</p></div>{steps}</div>
+<div class="workflow"><div class="workflow-title"><div><h2>How it works</h2><p>{solution}</p></div>{artwork}</div>{steps}</div>
 </section>{evidence}"""
     elif theme == "community":
         main = f"""<section class="hero service-hero">{intro}
-<div class="service-panel"><h2>How it works</h2><p>{solution}</p>{steps}</div>
+<div class="service-panel"><div class="service-lead"><div><h2>How it works</h2><p>{solution}</p></div>{artwork}</div>{steps}</div>
 </section>{evidence}"""
     elif theme == "field":
         main = f"""<section class="hero field-hero">{intro}<div class="field-spec">
-<h2>How it works</h2><p>{solution}</p>{steps}</div></section>{evidence}"""
+{artwork}<h2>How it works</h2><p>{solution}</p>{steps}</div></section>{evidence}"""
     else:
         main = f"""<div class="hero editorial-hero">{intro}{evidence}</div>
-<section class="editorial-method"><div><h2>How it works</h2><p>{solution}</p></div>{steps}</section>"""
+<section class="editorial-method"><div><h2>How it works</h2><p>{solution}</p>{artwork}</div>{steps}</section>"""
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>{E(content['product_name'])}</title>
-<style>{BASE_CSS}{style_css(report)}{LANDING_CSS}</style></head>
+<style>{BASE_CSS}{style_css(report, landing=True)}{LANDING_CSS}{LANDING_ART_CSS}</style></head>
 <body data-style="{theme}"><div class="wrap">
 <header class="masthead">{nameplate}<a href="#signup">{E(content['cta_text'])}</a></header>
 <main>{main}
