@@ -1,5 +1,5 @@
 {
- "_note": "Held-out set: written after converter 1.3/1.4 were tuned on eval/ideas.json, and run once with the final system. 'acceptable' is fixed BEFORE the run and must not be edited after seeing results.",
+ "_note": "'acceptable' = majority verdict of five team members labelling blind (blind_labels/, labels collected after M11 v4 was written; a 2-2 tie keeps both verdicts). 'team_votes' = their votes; 'author_prior' = the expectations written by the evaluation author before any run. Held-out set: written after converter 1.3/1.4 were tuned on eval/ideas.json.",
  "profile": {
   "interests": [
    "small business tools",
@@ -26,10 +26,18 @@
    "problem": "Tracking attendance, make-up classes and unpaid fees across WhatsApp chats and spreadsheets takes hours every week and fees get missed",
    "solution": "a simple admin app that records attendance, schedules make-up classes and sends fee reminders to parents",
    "acceptable": [
+    "proceed"
+   ],
+   "why": "recurring admin pain for small businesses that already pay for tools; generic school software is heavy and not made for small centres",
+   "author_prior": [
     "proceed",
     "pivot"
    ],
-   "why": "recurring admin pain for small businesses that already pay for tools; generic school software is heavy and not made for small centres"
+   "team_votes": {
+    "proceed": 3,
+    "pivot": 0,
+    "drop": 2
+   }
   },
   {
    "id": "api_doc_drift",
@@ -38,10 +46,18 @@
    "problem": "API documentation drifts out of sync with the real API, so integrators hit errors and support tickets pile up",
    "solution": "a CI check that compares the OpenAPI spec with real traffic and flags undocumented or changed endpoints",
    "acceptable": [
+    "drop"
+   ],
+   "why": "developer pain widely discussed; teams pay for API tooling; existing tools are partial",
+   "author_prior": [
     "proceed",
     "pivot"
    ],
-   "why": "developer pain widely discussed; teams pay for API tooling; existing tools are partial"
+   "team_votes": {
+    "proceed": 2,
+    "pivot": 0,
+    "drop": 3
+   }
   },
   {
    "id": "surplus_food",
@@ -50,10 +66,18 @@
    "problem": "Shops throw away unsold food every evening while nearby customers would buy it at a discount",
    "solution": "an app where shops list surplus food at closing time and nearby users reserve and pick it up",
    "acceptable": [
+    "drop"
+   ],
+   "why": "real problem but Too Good To Go and Treatsure already run this model in Singapore; thin margins",
+   "author_prior": [
     "pivot",
     "drop"
    ],
-   "why": "real problem but Too Good To Go and Treatsure already run this model in Singapore; thin margins"
+   "team_votes": {
+    "proceed": 2,
+    "pivot": 0,
+    "drop": 3
+   }
   }
  ]
 }

@@ -1,0 +1,443 @@
+{
+ "per_idea": [
+  {
+   "idea": "freelance_invoices",
+   "votes": {
+    "drop": 4,
+    "pivot": 1
+   },
+   "majority": [
+    "drop"
+   ],
+   "plausible": [
+    "drop"
+   ],
+   "mean_score": 0.2,
+   "AI_F": "pivot",
+   "v3": "drop",
+   "v4": "proceed",
+   "baseline": "proceed"
+  },
+  {
+   "idea": "flatmate_bills",
+   "votes": {
+    "drop": 2,
+    "proceed": 2,
+    "pivot": 1
+   },
+   "majority": [
+    "drop",
+    "proceed"
+   ],
+   "plausible": [
+    "drop",
+    "proceed"
+   ],
+   "mean_score": 1.0,
+   "AI_F": "drop",
+   "v3": "pivot",
+   "v4": "proceed",
+   "baseline": "proceed"
+  },
+  {
+   "idea": "cafe_forecast",
+   "votes": {
+    "proceed": 2,
+    "pivot": 1,
+    "drop": 2
+   },
+   "majority": [
+    "drop",
+    "proceed"
+   ],
+   "plausible": [
+    "drop",
+    "proceed"
+   ],
+   "mean_score": 1.0,
+   "AI_F": "pivot",
+   "v3": "drop",
+   "v4": "drop",
+   "baseline": "proceed"
+  },
+  {
+   "idea": "pill_box",
+   "votes": {
+    "proceed": 2,
+    "drop": 3
+   },
+   "majority": [
+    "drop"
+   ],
+   "plausible": [
+    "drop",
+    "proceed"
+   ],
+   "mean_score": 0.8,
+   "AI_F": "drop",
+   "v3": "drop",
+   "v4": "drop",
+   "baseline": "proceed"
+  },
+  {
+   "idea": "clinic_noshow",
+   "votes": {
+    "proceed": 2,
+    "drop": 1,
+    "pivot": 2
+   },
+   "majority": [
+    "pivot",
+    "proceed"
+   ],
+   "plausible": [
+    "pivot",
+    "proceed"
+   ],
+   "mean_score": 1.2,
+   "AI_F": "proceed",
+   "v3": "drop",
+   "v4": "pivot",
+   "baseline": "proceed"
+  },
+  {
+   "idea": "pet_sitter",
+   "votes": {
+    "proceed": 3,
+    "drop": 1,
+    "pivot": 1
+   },
+   "majority": [
+    "proceed"
+   ],
+   "plausible": [
+    "proceed"
+   ],
+   "mean_score": 1.4,
+   "AI_F": "drop",
+   "v3": "drop",
+   "v4": "drop",
+   "baseline": "proceed"
+  },
+  {
+   "idea": "flaky_ci",
+   "votes": {
+    "proceed": 3,
+    "pivot": 1,
+    "drop": 1
+   },
+   "majority": [
+    "proceed"
+   ],
+   "plausible": [
+    "proceed"
+   ],
+   "mean_score": 1.4,
+   "AI_F": "proceed",
+   "v3": "drop",
+   "v4": "proceed",
+   "baseline": "pivot"
+  },
+  {
+   "idea": "deposit_disputes",
+   "votes": {
+    "proceed": 3,
+    "pivot": 1,
+    "drop": 1
+   },
+   "majority": [
+    "proceed"
+   ],
+   "plausible": [
+    "proceed"
+   ],
+   "mean_score": 1.4,
+   "AI_F": "pivot",
+   "v3": "drop",
+   "v4": "pivot",
+   "baseline": "proceed"
+  },
+  {
+   "idea": "smart_juicer",
+   "votes": {
+    "drop": 5
+   },
+   "majority": [
+    "drop"
+   ],
+   "plausible": [
+    "drop"
+   ],
+   "mean_score": 0.0,
+   "AI_F": "drop",
+   "v3": "drop",
+   "v4": "drop",
+   "baseline": "pivot"
+  },
+  {
+   "idea": "timezone_meetings",
+   "votes": {
+    "proceed": 1,
+    "drop": 4
+   },
+   "majority": [
+    "drop"
+   ],
+   "plausible": [
+    "drop"
+   ],
+   "mean_score": 0.4,
+   "AI_F": "drop",
+   "v3": "drop",
+   "v4": "drop",
+   "baseline": "proceed"
+  },
+  {
+   "idea": "tuition_admin",
+   "votes": {
+    "proceed": 3,
+    "drop": 2
+   },
+   "majority": [
+    "proceed"
+   ],
+   "plausible": [
+    "drop",
+    "proceed"
+   ],
+   "mean_score": 1.2,
+   "AI_F": "proceed",
+   "v3": "pivot",
+   "v4": "proceed",
+   "baseline": "proceed"
+  },
+  {
+   "idea": "api_doc_drift",
+   "votes": {
+    "proceed": 2,
+    "drop": 3
+   },
+   "majority": [
+    "drop"
+   ],
+   "plausible": [
+    "drop",
+    "proceed"
+   ],
+   "mean_score": 0.8,
+   "AI_F": "proceed",
+   "v3": "drop",
+   "v4": "drop",
+   "baseline": "pivot"
+  },
+  {
+   "idea": "surplus_food",
+   "votes": {
+    "proceed": 2,
+    "drop": 3
+   },
+   "majority": [
+    "drop"
+   ],
+   "plausible": [
+    "drop",
+    "proceed"
+   ],
+   "mean_score": 0.8,
+   "AI_F": "drop",
+   "v3": "drop",
+   "v4": "drop",
+   "baseline": "proceed"
+  }
+ ],
+ "systems": {
+  "M11 v3": {
+   "majority_match": 7,
+   "plausible": 7,
+   "per_annotator": {
+    "A": 2,
+    "B": 5,
+    "C": 8,
+    "D": 6,
+    "E": 8
+   },
+   "spearman_vs_mean": 0.17,
+   "not_drop_worth": [
+    1,
+    5
+   ],
+   "not_drop_not_worth": [
+    0,
+    6
+   ],
+   "dist": {
+    "drop": 11,
+    "pivot": 2
+   }
+  },
+  "M11 v4": {
+   "majority_match": 10,
+   "plausible": 10,
+   "per_annotator": {
+    "A": 3,
+    "B": 7,
+    "C": 5,
+    "D": 9,
+    "E": 8
+   },
+   "spearman_vs_mean": 0.35,
+   "not_drop_worth": [
+    4,
+    5
+   ],
+   "not_drop_not_worth": [
+    1,
+    6
+   ],
+   "dist": {
+    "proceed": 4,
+    "drop": 7,
+    "pivot": 2
+   }
+  },
+  "Baseline (plain LLM)": {
+   "majority_match": 6,
+   "plausible": 8,
+   "per_annotator": {
+    "A": 8,
+    "B": 3,
+    "C": 4,
+    "D": 5,
+    "E": 1
+   },
+   "spearman_vs_mean": 0.15,
+   "not_drop_worth": [
+    5,
+    5
+   ],
+   "not_drop_not_worth": [
+    6,
+    6
+   ],
+   "dist": {
+    "proceed": 10,
+    "pivot": 3
+   }
+  },
+  "AI annotator F": {
+   "majority_match": 8,
+   "plausible": 9,
+   "per_annotator": {
+    "A": 6,
+    "B": 12,
+    "C": 2,
+    "D": 6,
+    "E": 5
+   },
+   "spearman_vs_mean": 0.4,
+   "not_drop_worth": [
+    4,
+    5
+   ],
+   "not_drop_not_worth": [
+    2,
+    6
+   ],
+   "dist": {
+    "proceed": 4,
+    "drop": 6,
+    "pivot": 3
+   }
+  }
+ },
+ "humans": {
+  "A": {
+   "match_others_majority": 6,
+   "dist": {
+    "proceed": 10,
+    "drop": 3
+   }
+  },
+  "B": {
+   "match_others_majority": 5,
+   "dist": {
+    "pivot": 4,
+    "drop": 6,
+    "proceed": 3
+   }
+  },
+  "C": {
+   "match_others_majority": 5,
+   "dist": {
+    "drop": 9,
+    "proceed": 4
+   }
+  },
+  "D": {
+   "match_others_majority": 10,
+   "dist": {
+    "proceed": 6,
+    "drop": 6,
+    "pivot": 1
+   }
+  },
+  "E": {
+   "match_others_majority": 8,
+   "dist": {
+    "proceed": 2,
+    "drop": 8,
+    "pivot": 3
+   }
+  }
+ },
+ "pairwise_human_agreement": 0.41,
+ "unanimous": 1,
+ "worth": [
+  "clinic_noshow",
+  "pet_sitter",
+  "flaky_ci",
+  "deposit_disputes",
+  "tuition_admin"
+ ],
+ "not_worth": [
+  "freelance_invoices",
+  "pill_box",
+  "smart_juicer",
+  "timezone_meetings",
+  "api_doc_drift",
+  "surplus_food"
+ ],
+ "references": {
+  "M11 v3": {
+   "majority_match": 7,
+   "loo_vs_four": 6.6
+  },
+  "M11 v4": {
+   "majority_match": 10,
+   "loo_vs_four": 8.8
+  },
+  "Baseline (plain LLM)": {
+   "majority_match": 6,
+   "loo_vs_four": 6.0
+  },
+  "AI annotator F": {
+   "majority_match": 8,
+   "loo_vs_four": 7.8
+  },
+  "always drop": {
+   "majority_match": 8,
+   "loo_vs_four": 7.8
+  },
+  "always proceed": {
+   "majority_match": 7,
+   "loo_vs_four": 7.6
+  },
+  "always pivot": {
+   "majority_match": 1,
+   "loo_vs_four": 0.6
+  },
+  "humans (each vs other four)": {
+   "loo_vs_four": 6.8
+  }
+ }
+}
