@@ -1,0 +1,1787 @@
+[
+ {
+  "case_id": "B01",
+  "idea": "Decorative canvas prints of custom \"fake tweets\", £30 each, for young consumers.",
+  "evidence": [
+   {
+    "id": "B01-S",
+    "type": "Founder self-report",
+    "source": "Founder retrospective",
+    "date": null,
+    "text": "Influencer promotion brought about 17,000 unique visitors and about 20 orders on the landing page (conversion about 0.11%). Buyers had to write the tweet themselves; there were no templates. Competitors already sell ready-made tweet canvases."
+   }
+  ],
+  "labels": {
+   "A": "pivot",
+   "B": "pivot",
+   "C": "drop",
+   "D": "pivot",
+   "E": "pivot",
+   "F": "pivot"
+  }
+ },
+ {
+  "case_id": "B02",
+  "idea": "A Slack tool that reminds developers to review pending pull requests, about $2 per developer per month.",
+  "evidence": [
+   {
+    "id": "B02-S",
+    "type": "Founder self-report",
+    "source": "Founder retrospective",
+    "date": null,
+    "text": "Several people in a CTO chat group confirmed that pull-request backlogs are a common problem. There are several similar open-source projects on GitHub. Trial users at large companies asked for many changes and converted after they were asked to pay."
+   }
+  ],
+  "labels": {
+   "A": "proceed",
+   "B": "pivot",
+   "C": "proceed",
+   "D": "proceed",
+   "E": "drop",
+   "F": "pivot"
+  }
+ },
+ {
+  "case_id": "B03",
+  "idea": "A self-serve follower-growth tool for Instagram creators with free sign-up.",
+  "evidence": [
+   {
+    "id": "B03-S",
+    "type": "Founder self-report",
+    "source": "Founder retrospective",
+    "date": null,
+    "text": "About 50 sign-ups in each of the first two months, but few became active users. Results need 1-2 weeks of continuous use. The features depend on Instagram's platform rules."
+   }
+  ],
+  "labels": {
+   "A": "drop",
+   "B": "drop",
+   "C": "drop",
+   "D": "drop",
+   "E": "pivot",
+   "F": "pivot"
+  }
+ },
+ {
+  "case_id": "B04",
+  "idea": "A project management tool for indie developers (simple pricing, lifetime deal, dark mode, API).",
+  "evidence": [
+   {
+    "id": "B04-S",
+    "type": "Case summary",
+    "source": "Case summary",
+    "date": null,
+    "text": "23 upvotes on Product Hunt. First-month revenue was $227, mostly from other developers; retention 12%. The first outside customer was a marketing agency that wanted a client portal, white-labelling and comments without an account; its pain is client feedback scattered across email and chat."
+   },
+   {
+    "id": "B04-1",
+    "type": "Evidence",
+    "source": "Reddit r/agency",
+    "date": "2025-02-15",
+    "text": "Midway through our contracts, we send out a Google survey form to gather insights on our services, communication, and overall client experience."
+   },
+   {
+    "id": "B04-2",
+    "type": "Evidence",
+    "source": "Reddit r/agency",
+    "date": "2025-02-15",
+    "text": "We used to collect feedback with forms, but clients often gave vague responses like the layout looks off, without enough context to act on. So many back and forth comments, it was frustrating. We started using a tool called Feedbucket to solve this."
+   },
+   {
+    "id": "B04-3",
+    "type": "Evidence",
+    "source": "Reddit r/agency",
+    "date": "2023-08-11",
+    "text": "Seems like everyone has their own process, but curious how everyone collects, triages, and tracks feedback from clients."
+   },
+   {
+    "id": "B04-4",
+    "type": "Evidence",
+    "source": "Reddit r/agency",
+    "date": "2023-08-11",
+    "text": "We only allow one user on the client side to collate and enter all their internal feedback in Figma (to avoid conflicting feedback between multiple stakeholders on their end)."
+   }
+  ],
+  "labels": {
+   "A": "pivot",
+   "B": "pivot",
+   "C": "pivot",
+   "D": "pivot",
+   "E": "pivot",
+   "F": "proceed"
+  }
+ },
+ {
+  "case_id": "B05",
+  "idea": "An AI resume builder that helps job seekers pass ATS screening.",
+  "evidence": [
+   {
+    "id": "B05-S",
+    "type": "Case summary",
+    "source": "Case summary",
+    "date": null,
+    "text": "In 2026 many AI resume builders launched on Product Hunt, several calling themselves #1, each with 0-8 followers. Many are free or $2.99 per use."
+   },
+   {
+    "id": "B05-1",
+    "type": "Evidence",
+    "source": "Product Hunt",
+    "date": "2026-02-15",
+    "text": "The #1 AI resume builder, tailoring your resume to job ／ 4 followers"
+   },
+   {
+    "id": "B05-2",
+    "type": "Evidence",
+    "source": "Product Hunt",
+    "date": "2026-02-10",
+    "text": "#1 AI Resume Builder & ATS Checker (Powered by Gemini) ／ 3 followers"
+   },
+   {
+    "id": "B05-3",
+    "type": "Evidence",
+    "source": "Product Hunt",
+    "date": "2026-02-16",
+    "text": "AI Resume Builder - Beat ATS ／ 3 followers"
+   },
+   {
+    "id": "B05-4",
+    "type": "Evidence",
+    "source": "Product Hunt",
+    "date": null,
+    "text": "Free preview, $2.99 PDF download - no subscription ／ 5 followers"
+   },
+   {
+    "id": "B05-5",
+    "type": "Evidence",
+    "source": "Product Hunt",
+    "date": "2026-06-24",
+    "text": "Free ATS resume checker + AI builder that beats the bots ／ 6 followers"
+   },
+   {
+    "id": "B05-6",
+    "type": "Evidence",
+    "source": "Product Hunt",
+    "date": null,
+    "text": "ResuGrow ／ 0 followers"
+   },
+   {
+    "id": "B05-7",
+    "type": "Evidence",
+    "source": "Google Trends",
+    "date": "retrieved 2026-12-01",
+    "text": "Google Trends, worldwide: interest in \"ai resume builder\" rose from near 0 in 2022 to about 22-23 in 2025 and fell to 12 in the second half of 2026 (relative values on the same chart as \"pomodoro timer\")."
+   },
+   {
+    "id": "B05-8",
+    "type": "Evidence",
+    "source": "Reddit r/resumes",
+    "date": "2026-09-18",
+    "text": "AI tools also seem interesting because they can help with writing, tailoring and ATS optimization, but I’ve noticed that many of them keep the useful features behind a paid subscription."
+   },
+   {
+    "id": "B05-9",
+    "type": "Evidence",
+    "source": "Reddit r/resumes",
+    "date": "2025-05-05",
+    "text": "I paid for 2 of them just to get worst version of chatGPT+. Very generic."
+   },
+   {
+    "id": "B05-10",
+    "type": "Evidence",
+    "source": "Reddit r/resumes",
+    "date": "2025-05-05",
+    "text": "If they don't offer any personal contact, then I would avoid paying for their services."
+   }
+  ],
+  "labels": {
+   "A": "drop",
+   "B": "proceed",
+   "C": "drop",
+   "D": "drop",
+   "E": "drop",
+   "F": "drop"
+  }
+ },
+ {
+  "case_id": "B06",
+  "idea": "A tool that collects customer testimonials and displays them on websites.",
+  "evidence": [
+   {
+    "id": "B06-S",
+    "type": "Founder self-report",
+    "source": "Founder retrospective",
+    "date": null,
+    "text": "Before building, the founder messaged potential customers and gave trials only to those who confirmed the pain. Users said existing tools are expensive, complex and poorly supported. The product took a month to build and got its first paying customer about a month later."
+   }
+  ],
+  "labels": {
+   "A": "proceed",
+   "B": "pivot",
+   "C": "proceed",
+   "D": "proceed",
+   "E": "proceed",
+   "F": "drop"
+  }
+ },
+ {
+  "case_id": "B07",
+  "idea": "A budgeting app for former Mint users.",
+  "evidence": [
+   {
+    "id": "B07-S",
+    "type": "Case summary",
+    "source": "Case summary",
+    "date": null,
+    "text": "Mint shut down in March 2024 (about 3.6 million active users in 2021). The official migration target, Credit Karma, has no monthly budgets or custom categories. Some users switched to paid Tiller or Monarch (about $89 per year). Monarch has a 2.0 rating on Trustpilot."
+   },
+   {
+    "id": "B07-1",
+    "type": "Evidence",
+    "source": "CNBC",
+    "date": "2023-11-07",
+    "text": "there seems to be no consensus on a free app"
+   },
+   {
+    "id": "B07-2",
+    "type": "Evidence",
+    "source": "NerdWallet",
+    "date": "2024",
+    "text": "setting monthly budgets and customized categories didn't make the cut."
+   },
+   {
+    "id": "B07-3",
+    "type": "Evidence",
+    "source": "CNBC",
+    "date": "2023",
+    "text": "estimated 3.6 million active users as of 2021"
+   },
+   {
+    "id": "B07-4",
+    "type": "Evidence",
+    "source": "Intuit community",
+    "date": "2023-11-29",
+    "text": "I moved over to Tiller about a month before Mint shutdown was announced."
+   },
+   {
+    "id": "B07-5",
+    "type": "Evidence",
+    "source": "Trustpilot",
+    "date": "2025-11 – 2026-09",
+    "text": "otherwise I never would have paid $89 for this. ／ It is CONSTANTLY miscategorizing my expenses"
+   },
+   {
+    "id": "B07-6",
+    "type": "Evidence",
+    "source": "Google Trends",
+    "date": "retrieved 2026-12-01",
+    "text": "Google Trends, US, quarterly means with three terms on one chart: \"monarch money\" rose from 2 in 2023Q3 to 11 in 2023Q4 and has been stable at 20-24 since 2025Q3; \"ynab\" is at 18-40; \"mint budget\" only 1-6."
+   }
+  ],
+  "labels": {
+   "A": "proceed",
+   "B": "drop",
+   "C": "proceed",
+   "D": "proceed",
+   "E": "proceed",
+   "F": "pivot"
+  }
+ },
+ {
+  "case_id": "B08",
+  "idea": "A tool for early-stage founders and product managers to collect user feedback and let users vote on it.",
+  "evidence": [
+   {
+    "id": "B08-S",
+    "type": "Founder self-report",
+    "source": "Founder retrospective",
+    "date": null,
+    "text": "The founder had collected user feedback in spreadsheets and found it hard to keep up. A landing page with a demo video got 300+ sign-ups in two months."
+   }
+  ],
+  "labels": {
+   "A": "proceed",
+   "B": "drop",
+   "C": "proceed",
+   "D": "proceed",
+   "E": "proceed",
+   "F": "drop"
+  }
+ },
+ {
+  "case_id": "B09",
+  "idea": "A professional food-composition analysis tool for nutrition and food experts.",
+  "evidence": [
+   {
+    "id": "B09-S",
+    "type": "Founder self-report",
+    "source": "Founder retrospective",
+    "date": null,
+    "text": "Ordinary users found it too cumbersome and almost none signed up."
+   }
+  ],
+  "labels": {
+   "A": "drop",
+   "B": "drop",
+   "C": "drop",
+   "D": "drop",
+   "E": "drop",
+   "F": "proceed"
+  }
+ },
+ {
+  "case_id": "B10",
+  "idea": "Software that helps SaaS companies build and optimise their pricing pages.",
+  "evidence": [
+   {
+    "id": "B10-S",
+    "type": "Founder self-report",
+    "source": "Founder retrospective",
+    "date": null,
+    "text": "Early customers repeatedly asked for help with pricing before installing the product. When the team offered a paid pricing service, customers paid for it, and it worked clearly better than the product itself."
+   }
+  ],
+  "labels": {
+   "A": "pivot",
+   "B": "drop",
+   "C": "proceed",
+   "D": "pivot",
+   "E": "proceed",
+   "F": "proceed"
+  }
+ },
+ {
+  "case_id": "B11",
+  "idea": "An AI rendering tool for architects and interior designers with a node-based interface and a one-time payment.",
+  "evidence": [
+   {
+    "id": "B11-S",
+    "type": "Founder self-report",
+    "source": "Founder retrospective",
+    "date": null,
+    "text": "Revenue of about $100-150 per month for two years; conversion below 1%. Users repeatedly said the learning curve is too steep."
+   }
+  ],
+  "labels": {
+   "A": "pivot",
+   "B": "drop",
+   "C": "drop",
+   "D": "drop",
+   "E": "drop",
+   "F": "pivot"
+  }
+ },
+ {
+  "case_id": "B12",
+  "idea": "A Reddit marketing and lead-generation tool for SaaS founders.",
+  "evidence": [
+   {
+    "id": "B12-S",
+    "type": "Founder self-report",
+    "source": "Founder retrospective",
+    "date": null,
+    "text": "Similar tools already make money. Before writing code the founder got 30 waitlist users through direct messages, and the first paying customers came from the same channel."
+   }
+  ],
+  "labels": {
+   "A": "proceed",
+   "B": "pivot",
+   "C": "drop",
+   "D": "proceed",
+   "E": "proceed",
+   "F": "pivot"
+  }
+ },
+ {
+  "case_id": "B13",
+  "idea": "A free group expense-splitting app with unlimited expenses (a Splitwise alternative).",
+  "evidence": [
+   {
+    "id": "B13-S",
+    "type": "Case summary",
+    "source": "Case summary",
+    "date": null,
+    "text": "Splitwise's free plan limits users to 3-4 expenses per day, and complaints about this concentrate in app-store and Trustpilot reviews. Users widely find Splitwise Pro too expensive and do not want to pay. Several free alternatives already exist. A similar new product had only 15 followers and 0 reviews on Product Hunt."
+   },
+   {
+    "id": "B13-1",
+    "type": "Evidence",
+    "source": "App Store review",
+    "date": null,
+    "text": "With the Splitwise free tier you can add up to four new expenses per day. ／ a daily limit of 3 expenses"
+   },
+   {
+    "id": "B13-2",
+    "type": "Evidence",
+    "source": "Trustpilot",
+    "date": "2023–2026",
+    "text": "2.0 ／ All reviews (73)"
+   },
+   {
+    "id": "B13-3",
+    "type": "Evidence",
+    "source": "Trustpilot",
+    "date": "2026-04-22 / 2026-04-28",
+    "text": "£40 a year with only an annual subscription is overkill ／ the constant prompts for going pro are annoying"
+   },
+   {
+    "id": "B13-4",
+    "type": "Evidence",
+    "source": "AlternativeTo",
+    "date": null,
+    "text": "Spliit, which is free and open source. ／ Tricount is Freemium and Proprietary"
+   },
+   {
+    "id": "B13-5",
+    "type": "Evidence",
+    "source": "Lifehacker AU",
+    "date": "2024-02",
+    "text": "Tricount lets you split expenses without creating an account ／ Venmo includes expense splitting now"
+   },
+   {
+    "id": "B13-6",
+    "type": "Evidence",
+    "source": "Product Hunt",
+    "date": "2026",
+    "text": "15 followers ／ No reviews yet ／ Built by a college student"
+   },
+   {
+    "id": "B13-7",
+    "type": "Evidence",
+    "source": "Google Trends",
+    "date": "retrieved 2026-12-01",
+    "text": "Google Trends, worldwide: interest in \"splitwise alternative\" was near 0 before the first half of 2023, rose to 40 in the first half of 2024 (peak in the week of 2023-12-31) and fell back to 15 in the second half of 2026."
+   },
+   {
+    "id": "B13-8",
+    "type": "Evidence",
+    "source": "Reddit r/personalfinance",
+    "date": "2023-11-29",
+    "text": "There is now a limit of 3 transactions per day and a requirement to watch a 10 second video ad before entering a transaction."
+   },
+   {
+    "id": "B13-9",
+    "type": "Evidence",
+    "source": "Reddit r/personalfinance",
+    "date": "2023-12-27",
+    "text": "I'm trying tricount and so far it does the job but no API access."
+   },
+   {
+    "id": "B13-10",
+    "type": "Evidence",
+    "source": "Reddit r/ynab",
+    "date": "2023-10-25",
+    "text": "Splitwise keeps saying I have reached my maximum daily number of transactions when I have only used like two that day."
+   },
+   {
+    "id": "B13-11",
+    "type": "Evidence",
+    "source": "Reddit r/ynab",
+    "date": "2023-10-25",
+    "text": "Will be moving away from it and making myself a basic spreadsheet instead I think!"
+   },
+   {
+    "id": "B13-12",
+    "type": "Evidence",
+    "source": "Reddit r/ynab",
+    "date": "2023-10-25",
+    "text": "I ended up just caving and buying the pro because we have already been using it."
+   },
+   {
+    "id": "B13-13",
+    "type": "Evidence",
+    "source": "Reddit r/personalfinance",
+    "date": "2023-12-07",
+    "text": "I understand they want to make money and I can deal with advertisement, but this culture of everything turning into a subscription plan is the worst."
+   }
+  ],
+  "labels": {
+   "A": "drop",
+   "B": "pivot",
+   "C": "drop",
+   "D": "drop",
+   "E": "drop",
+   "F": "pivot"
+  }
+ },
+ {
+  "case_id": "B14",
+  "idea": "An \"AI full-stack engineer\" for developers that generates complete application code.",
+  "evidence": [
+   {
+    "id": "B14-S",
+    "type": "Founder self-report",
+    "source": "Founder retrospective",
+    "date": null,
+    "text": "After launch, the main actual users were non-technical business owners who wanted to build AI apps for their own business but could not fix even small bugs."
+   }
+  ],
+  "labels": {
+   "A": "pivot",
+   "B": "drop",
+   "C": "pivot",
+   "D": "pivot",
+   "E": "proceed",
+   "F": "pivot"
+  }
+ },
+ {
+  "case_id": "B15",
+  "idea": "A lightweight CRM for indie developers.",
+  "evidence": [
+   {
+    "id": "B15-S",
+    "type": "Case summary",
+    "source": "Case summary",
+    "date": null,
+    "text": "Indie developers usually do not urgently need a CRM; most keep using Notion or move to an established CRM. Over 17 days the founder repeatedly wrote scripts to track who was following the project."
+   },
+   {
+    "id": "B15-1",
+    "type": "Evidence",
+    "source": "Reddit r/indiehackers",
+    "date": "2025-05-13",
+    "text": "The moment you try to onboard as a solo operator, you hit a wall of features, dashboards, and a long setup process."
+   },
+   {
+    "id": "B15-2",
+    "type": "Evidence",
+    "source": "Reddit r/indiehackers",
+    "date": "2025-05-13",
+    "text": "I started with hubspot and tbh i just ignore most of it. Honestly, starting off, i think a spreadsheet is totally fine and practical."
+   },
+   {
+    "id": "B15-3",
+    "type": "Evidence",
+    "source": "Reddit r/SideProject",
+    "date": "2025-12-02",
+    "text": "After hitting HubSpot's paywall one too many times and realizing I was paying $50/month just to track 500 contacts, I decided to build my own CRM."
+   }
+  ],
+  "labels": {
+   "A": "pivot",
+   "B": "drop",
+   "C": "drop",
+   "D": "drop",
+   "E": "drop",
+   "F": "pivot"
+  }
+ },
+ {
+  "case_id": "B16",
+  "idea": "Paid campaign material packs for tabletop role-playing game masters.",
+  "evidence": [
+   {
+    "id": "B16-S",
+    "type": "Founder self-report",
+    "source": "Founder retrospective",
+    "date": null,
+    "text": "Community members post similar content for free on Reddit every day, mostly more complete. The founder is not part of the target community. Nobody has checked whether anyone would pay."
+   }
+  ],
+  "labels": {
+   "A": "drop",
+   "B": "drop",
+   "C": "drop",
+   "D": "drop",
+   "E": "drop",
+   "F": "drop"
+  }
+ },
+ {
+  "case_id": "B17",
+  "idea": "A link shortener with link-engagement analytics for marketers, as a companion to an existing social-media scheduling product.",
+  "evidence": [
+   {
+    "id": "B17-S",
+    "type": "Founder self-report",
+    "source": "Founder retrospective",
+    "date": null,
+    "text": "The parent product has 3,000+ paying users. The waitlist has 650+ people. A soft launch to the parent product's paying users brought over $40,000 in pre-sales in the first week."
+   }
+  ],
+  "labels": {
+   "A": "proceed",
+   "B": "proceed",
+   "C": "proceed",
+   "D": "proceed",
+   "E": "proceed",
+   "F": "proceed"
+  }
+ },
+ {
+  "case_id": "B18",
+  "idea": "An all-in-one personal finance app: subscription tracking, budgeting and bill negotiation.",
+  "evidence": [
+   {
+    "id": "B18-S",
+    "type": "Case summary",
+    "source": "Case summary",
+    "date": null,
+    "text": "A leading similar product has 4,000+ reviews on Trustpilot, and users do pay its subscription and negotiation fees. In October 2026 negative reviews concentrated on how negotiation is charged. From 2 November 2026 that product no longer charges a separate success fee for new negotiations."
+   },
+   {
+    "id": "B18-1",
+    "type": "Evidence",
+    "source": "Trustpilot",
+    "date": "as of 2026-12",
+    "text": "4,253 ／ 4.0 ／ no added success fee"
+   },
+   {
+    "id": "B18-2",
+    "type": "Evidence",
+    "source": "Trustpilot",
+    "date": "2026-10-21",
+    "text": "$7 Refund Offered ／ approximately $150 negotiation fee"
+   },
+   {
+    "id": "B18-3",
+    "type": "Evidence",
+    "source": "Trustpilot",
+    "date": "2026-10-14",
+    "text": "my bill had already returned to its original amount after just one month"
+   },
+   {
+    "id": "B18-4",
+    "type": "Evidence",
+    "source": "Trustpilot",
+    "date": "2026-10-10",
+    "text": "I also attempted to disable future negotiations. ／ would be charging my debit card $60"
+   },
+   {
+    "id": "B18-5",
+    "type": "Evidence",
+    "source": "Trustpilot",
+    "date": "2026-10-04",
+    "text": "you will get at least a list of your subscriptions, nothing more. ／ too much access to private information"
+   }
+  ],
+  "labels": {
+   "A": "drop",
+   "B": "proceed",
+   "C": "drop",
+   "D": "drop",
+   "E": "pivot",
+   "F": "pivot"
+  }
+ },
+ {
+  "case_id": "B19",
+  "idea": "Simple bookkeeping software for UK sole traders (a QuickBooks alternative).",
+  "evidence": [
+   {
+    "id": "B19-S",
+    "type": "Case summary",
+    "source": "Case summary",
+    "date": null,
+    "text": "QuickBooks has about 17,000 reviews on Trustpilot. In 2026 reviewers say prices rose sharply, about 20% a year, and some users have switched to other software. There are also complaints about difficult cancellation and forced migrations."
+   },
+   {
+    "id": "B19-1",
+    "type": "Evidence",
+    "source": "Trustpilot",
+    "date": "as of 2026-12",
+    "text": "Intuit QuickBooks UK ／ 16,991 ／ 3.7"
+   },
+   {
+    "id": "B19-2",
+    "type": "Evidence",
+    "source": "Trustpilot",
+    "date": "2026-07-28",
+    "text": "from £25 per year to over £200 ／ £147 per month ／ annual increases of around 20%"
+   },
+   {
+    "id": "B19-3",
+    "type": "Evidence",
+    "source": "Trustpilot",
+    "date": "2026-10-30",
+    "text": "you have to ring them to cancel ／ my account will be force migrated to a new account in a few days"
+   },
+   {
+    "id": "B19-4",
+    "type": "Evidence",
+    "source": "Trustpilot",
+    "date": "2026-10-07",
+    "text": "from self employed and found the change a total nightmare!!"
+   },
+   {
+    "id": "B19-5",
+    "type": "Evidence",
+    "source": "Google Trends",
+    "date": "retrieved 2026-12-01",
+    "text": "Google Trends, worldwide: interest in \"quickbooks alternative\" was 5-9 from 2022 to the first half of 2025, 37 in the first half of 2026 and 21 in the second half of 2026."
+   },
+   {
+    "id": "B19-6",
+    "type": "Evidence",
+    "source": "G2 FreeAgent",
+    "date": "2026-11-24",
+    "text": "rating_value: 4.3 review_count: 44"
+   },
+   {
+    "id": "B19-7",
+    "type": "Evidence",
+    "source": "G2 Zoho Books",
+    "date": "2026-05-02",
+    "text": "Since it is fairly new, there wasn't as much support for certain glitches we came across"
+   },
+   {
+    "id": "B19-8",
+    "type": "Evidence",
+    "source": "G2 Zoho Books",
+    "date": "2024-09-18",
+    "text": "Zoho’s requirement to map a “Last Name” for all leads, even when only working with companies, leads to inefficient workarounds."
+   },
+   {
+    "id": "B19-9",
+    "type": "Evidence",
+    "source": "G2 FreeAgent",
+    "date": "2018-02-22",
+    "text": "the triggers/actions in zapier are very limited"
+   },
+   {
+    "id": "B19-10",
+    "type": "Evidence",
+    "source": "G2 FreeAgent",
+    "date": "2016-03-24",
+    "text": "I'm asked to sign in a lot."
+   },
+   {
+    "id": "B19-11",
+    "type": "Evidence",
+    "source": "G2 FreeAgent",
+    "date": "2015-12-23",
+    "text": "integration with smaller banks is hit or miss."
+   },
+   {
+    "id": "B19-12",
+    "type": "Evidence",
+    "source": "G2 Xero",
+    "date": "2026-11-28",
+    "text": "rating_value: 4.4 review_count: 1867"
+   },
+   {
+    "id": "B19-13",
+    "type": "Evidence",
+    "source": "G2 Xero",
+    "date": "2026-05-14",
+    "text": "Also, not being able to edit an invoice without first removing the payment is infuriating."
+   },
+   {
+    "id": "B19-14",
+    "type": "Evidence",
+    "source": "G2 Xero",
+    "date": "2026-09-13",
+    "text": "We switched from QuickBooks to Xero because it felt simpler and more convenient for everyday accounting."
+   },
+   {
+    "id": "B19-15",
+    "type": "Evidence",
+    "source": "G2 Zoho Books",
+    "date": "2026-11-26",
+    "text": "rating_value: 4.4 review_count: 335"
+   },
+   {
+    "id": "B19-16",
+    "type": "Evidence",
+    "source": "G2 Zoho Books",
+    "date": "2025-10-06",
+    "text": "Implementing Zoho Books from our previous accounting software was also a lengthy process, taking us several months, which was another drawback."
+   },
+   {
+    "id": "B19-17",
+    "type": "Evidence",
+    "source": "Reddit r/smallbusinessuk",
+    "date": "2024-10-11",
+    "text": "I basically need to do book keeping, VAT returns and self assessment."
+   },
+   {
+    "id": "B19-18",
+    "type": "Evidence",
+    "source": "Reddit r/smallbusinessuk",
+    "date": "2024-10-11",
+    "text": "I pay extra for payroll and CIS add ons and it costs about £40/month."
+   },
+   {
+    "id": "B19-19",
+    "type": "Evidence",
+    "source": "Reddit r/smallbusinessuk",
+    "date": "2025-09-07",
+    "text": "quickbooks… to be fair I’m pretty happy with it, but I’m also paying £20pcm (Not a crazy amount I know, but…) I’m looking to save some Cash and cutting down on avoidable expensive if possible."
+   },
+   {
+    "id": "B19-20",
+    "type": "Evidence",
+    "source": "Reddit r/smallbusinessuk",
+    "date": "2025-09-08",
+    "text": "I probably issue 200 invoices and log 300+ purchases a year, and with the extras i pay £75 per year for it."
+   }
+  ],
+  "labels": {
+   "A": "proceed",
+   "B": "pivot",
+   "C": "drop",
+   "D": "proceed",
+   "E": "proceed",
+   "F": "pivot"
+  }
+ },
+ {
+  "case_id": "B20",
+  "idea": "Yet another Pomodoro focus-timer app.",
+  "evidence": [
+   {
+    "id": "B20-S",
+    "type": "Case summary",
+    "source": "Case summary",
+    "date": null,
+    "text": "In 2025-2026 many almost identical Pomodoro timers launched on Product Hunt, each with only 2-10 followers. Most are free or $2 per month. One developer said every Pomodoro timer they tried was the same."
+   },
+   {
+    "id": "B20-1",
+    "type": "Evidence",
+    "source": "Product Hunt",
+    "date": "2025-10-17 / 2026-01-25",
+    "text": "8 followers ／ View 2 launches"
+   },
+   {
+    "id": "B20-2",
+    "type": "Evidence",
+    "source": "Product Hunt",
+    "date": "2026-01-15",
+    "text": "Pomodoro Timer - Task & Focus ／ 4 followers"
+   },
+   {
+    "id": "B20-3",
+    "type": "Evidence",
+    "source": "Product Hunt",
+    "date": null,
+    "text": "I spent months trying every Pomodoro app on the App Store. They all did the same thing ／ 2 followers"
+   },
+   {
+    "id": "B20-4",
+    "type": "Evidence",
+    "source": "Product Hunt",
+    "date": "2026-01-05",
+    "text": "Pomodoro Timer ／ 2 followers"
+   },
+   {
+    "id": "B20-5",
+    "type": "Evidence",
+    "source": "Product Hunt",
+    "date": null,
+    "text": "Free forever. Premium ($2/mo) adds Focus Forecast analytics, extra themes, and integrations."
+   },
+   {
+    "id": "B20-6",
+    "type": "Evidence",
+    "source": "Google Trends",
+    "date": "retrieved 2026-12-01",
+    "text": "Google Trends, worldwide: interest in \"pomodoro timer\" had half-year means of 39-66 in 2022-2026 and 48 in the second half of 2026."
+   },
+   {
+    "id": "B20-7",
+    "type": "Evidence",
+    "source": "Reddit r/productivity",
+    "date": "2025-01-31",
+    "text": "What are some good Pomodoro/focus apps and how do you get the most out of them?"
+   },
+   {
+    "id": "B20-8",
+    "type": "Evidence",
+    "source": "Reddit r/productivity",
+    "date": "2025-01-31",
+    "text": "I like Forest app."
+   },
+   {
+    "id": "B20-9",
+    "type": "Evidence",
+    "source": "Reddit r/productivity",
+    "date": "2025-06-04",
+    "text": "I've been using Forest app so far, but it's been full of bugs for the past months and they don't seem to solve them"
+   },
+   {
+    "id": "B20-10",
+    "type": "Evidence",
+    "source": "Reddit r/productivity",
+    "date": "2025-06-04",
+    "text": "A physical triple timer. The one by Oxo can be both timers and stop watches. Three clocks means I can tweak Pomodoro."
+   }
+  ],
+  "labels": {
+   "A": "drop",
+   "B": "drop",
+   "C": "drop",
+   "D": "drop",
+   "E": "drop",
+   "F": "drop"
+  }
+ },
+ {
+  "case_id": "B21",
+  "idea": "An educational game for medical students, promoted by professors and paid by student subscriptions.",
+  "evidence": [
+   {
+    "id": "B21-S",
+    "type": "Founder self-report",
+    "source": "Founder retrospective",
+    "date": null,
+    "text": "Professors liked the concept but would not adopt it in class; most asked for it to be customised to their own course. No sales so far. Customisation is costly and the demo is unstable."
+   }
+  ],
+  "labels": {
+   "A": "drop",
+   "B": "drop",
+   "C": "drop",
+   "D": "drop",
+   "E": "pivot",
+   "F": "pivot"
+  }
+ },
+ {
+  "case_id": "B22",
+  "idea": "An all-in-one topic research, rendering and publishing tool for \"faceless\" video creators; so far only a landing page.",
+  "evidence": [
+   {
+    "id": "B22-S",
+    "type": "Founder self-report",
+    "source": "Founder retrospective",
+    "date": null,
+    "text": "No complaint posts, direct messages or feature requests were found; the case for demand is that other tools already exist. 0 real sign-ups in 29 days, but traffic was very low, so it is unclear whether the copy failed or nobody saw the page."
+   }
+  ],
+  "labels": {
+   "A": "drop",
+   "B": "drop",
+   "C": "drop",
+   "D": "drop",
+   "E": "drop",
+   "F": "drop"
+  }
+ },
+ {
+  "case_id": "B23",
+  "idea": "A search-based tool that helps users quickly judge whether a piece of information is credible.",
+  "evidence": [
+   {
+    "id": "B23-S",
+    "type": "Founder self-report",
+    "source": "Founder retrospective",
+    "date": null,
+    "text": "The launch post on X got 5 views from an account with 0 followers. The Reddit post was caught by the spam filter. After revising the landing page and replying under related posts, the founder had 2 real user conversations."
+   }
+  ],
+  "labels": {
+   "A": "proceed",
+   "B": "drop",
+   "C": "drop",
+   "D": "drop",
+   "E": "drop",
+   "F": "drop"
+  }
+ },
+ {
+  "case_id": "B24",
+  "idea": "A low-fee online course platform for small creators (a Teachable alternative).",
+  "evidence": [
+   {
+    "id": "B24-S",
+    "type": "Case summary",
+    "source": "Case summary",
+    "date": null,
+    "text": "Teachable has a 3.4 rating on Trustpilot with 40% one-star reviews; creators complain about expensive plans, price rises and extra fees. A long-time user says several creators they know are migrating. But search volume for \"teachable alternative\" is almost zero."
+   },
+   {
+    "id": "B24-1",
+    "type": "Evidence",
+    "source": "Trustpilot",
+    "date": "as of 2026-12",
+    "text": "1,125 ／ 3.4 ／ 1-star 40%"
+   },
+   {
+    "id": "B24-2",
+    "type": "Evidence",
+    "source": "Trustpilot",
+    "date": "2026-08-30",
+    "text": "$300+ per month ／ you may be charged additional fees per learner ／ a 7.5% transaction fee would mean another $750"
+   },
+   {
+    "id": "B24-3",
+    "type": "Evidence",
+    "source": "Trustpilot",
+    "date": "2025-12-30",
+    "text": "Your pricing is unbelievably high. ／ the increases are huge"
+   },
+   {
+    "id": "B24-4",
+    "type": "Evidence",
+    "source": "Trustpilot",
+    "date": "2026-09-10",
+    "text": "A simple reply takes 2 days ／ The fees are ridiculous. ／ I will be transferring my course to another supplier ASAP"
+   },
+   {
+    "id": "B24-5",
+    "type": "Evidence",
+    "source": "Google Trends",
+    "date": "retrieved 2026-12-01",
+    "text": "Google Trends: on the same chart as \"quickbooks alternative\", interest in \"teachable alternative\" has stayed at 0-1."
+   },
+   {
+    "id": "B24-6",
+    "type": "Evidence",
+    "source": "G2 Kajabi",
+    "date": "2026-11-17",
+    "text": "rating_value: 4.1 review_count: 93"
+   },
+   {
+    "id": "B24-7",
+    "type": "Evidence",
+    "source": "G2 Thinkific",
+    "date": "2025-05-16",
+    "text": "The user roles are inadequate and don't protect our proprietary assets adequately."
+   },
+   {
+    "id": "B24-8",
+    "type": "Evidence",
+    "source": "G2 Kajabi",
+    "date": "2026-01-14",
+    "text": "the setup isn't easy; it takes a long time."
+   },
+   {
+    "id": "B24-9",
+    "type": "Evidence",
+    "source": "G2 Kajabi",
+    "date": "2026-05-01",
+    "text": "I was limited to only 100 tags for contacts."
+   },
+   {
+    "id": "B24-10",
+    "type": "Evidence",
+    "source": "G2 Kajabi",
+    "date": "2025-09-16",
+    "text": "Onboarding, Ease of Use"
+   },
+   {
+    "id": "B24-11",
+    "type": "Evidence",
+    "source": "G2 Podia",
+    "date": "2026-11-11",
+    "text": "rating_value: 4.4 review_count: 26"
+   },
+   {
+    "id": "B24-12",
+    "type": "Evidence",
+    "source": "G2 Podia",
+    "date": "2023-07-20",
+    "text": "I moved from a Wordpress site because it's easier with Podia"
+   },
+   {
+    "id": "B24-13",
+    "type": "Evidence",
+    "source": "G2 Thinkific",
+    "date": "2026-11-24",
+    "text": "rating_value: 4.4 review_count: 427"
+   },
+   {
+    "id": "B24-14",
+    "type": "Evidence",
+    "source": "G2 Thinkific",
+    "date": "2026-10-15",
+    "text": "I find Thinkific extremely clunky, and I don't like the layout or the personalization inside the courses."
+   },
+   {
+    "id": "B24-15",
+    "type": "Evidence",
+    "source": "G2 Thinkific",
+    "date": "2026-10-14",
+    "text": "I find the LMS management side rather difficult."
+   },
+   {
+    "id": "B24-16",
+    "type": "Evidence",
+    "source": "Reddit r/onlinecourses",
+    "date": "2026-07-08",
+    "text": "Considering Kajabi, Skool, Stan, Whop, and Teachable, and trying to better understand the pros/cons of each."
+   },
+   {
+    "id": "B24-17",
+    "type": "Evidence",
+    "source": "Reddit r/Entrepreneur",
+    "date": "2022-02-16",
+    "text": "There's no existing audience and a hefty monthly fee to pay but I keep all profits."
+   },
+   {
+    "id": "B24-18",
+    "type": "Evidence",
+    "source": "Reddit r/Entrepreneur",
+    "date": "2022-02-16",
+    "text": "You could use Wordpress and LearnDash and it and run it on a cheap $2 a month shared hosting"
+   }
+  ],
+  "labels": {
+   "A": "proceed",
+   "B": "drop",
+   "C": "drop",
+   "D": "proceed",
+   "E": "drop",
+   "F": "proceed"
+  }
+ },
+ {
+  "case_id": "B25",
+  "idea": "An expense-splitting subscription app for flatmates.",
+  "evidence": [
+   {
+    "id": "B25-S",
+    "type": "Case summary",
+    "source": "Case summary",
+    "date": null,
+    "text": "A review article says Splitwise's free allowance is enough for flatmates splitting rent and runs out quickly only on trips. One new product's founder found the pain on weekend trips. A competitor charges per group rather than per person."
+   },
+   {
+    "id": "B25-1",
+    "type": "Evidence",
+    "source": "MoneyCrashers",
+    "date": "2026",
+    "text": "buy a month of Splitwise Pro or use a free rival. ／ Pro for $4.99 a month"
+   },
+   {
+    "id": "B25-2",
+    "type": "Evidence",
+    "source": "Product Hunt",
+    "date": "2026",
+    "text": "During a weekend trip with roommates, we hit Splitwise's 3 expense per day limit by noon."
+   },
+   {
+    "id": "B25-3",
+    "type": "Evidence",
+    "source": "Competitor website",
+    "date": null,
+    "text": "Free since 2012. Pay per group, not per person. ／ unlimited expenses"
+   },
+   {
+    "id": "B25-4",
+    "type": "Evidence",
+    "source": "App Store review (Singapore)",
+    "date": "2023-10-30",
+    "text": "frustrating if I’m trying to record multiple meals or items at one go."
+   },
+   {
+    "id": "B25-5",
+    "type": "Evidence",
+    "source": "Reddit r/ynab",
+    "date": "2023-10-25",
+    "text": "I’m about to go on a group vacation and made us all get splitwise just for this trip. If true, this is very inconvenient timing for me with no warning!"
+   },
+   {
+    "id": "B25-6",
+    "type": "Evidence",
+    "source": "Reddit r/travel",
+    "date": "2024-03-01",
+    "text": "Now that we finally have dates picked out, I brought up splitting the cost of the Airbnb we will all be staying in and the one vehicle we will be renting. However, one friend got annoyed about splitting costs."
+   },
+   {
+    "id": "B25-7",
+    "type": "Evidence",
+    "source": "Reddit r/travel",
+    "date": "2024-03-01",
+    "text": "When I travel with friends, I use Splitwise (free app) to help keep track of expenses. My friends and I will take pictures of receipts and upload the costs onto the app at the end of each day."
+   },
+   {
+    "id": "B25-8",
+    "type": "Evidence",
+    "source": "Reddit r/ynab",
+    "date": "2026-10-21",
+    "text": "We currently split groceries, cleaning supplies, rent, and utilities. However, I pay for all these expenses directly from my accounts and then add each transaction to Tricount (which I prefer over Splitwise). At the end of each month, my roommates reimburse me for their respective shares."
+   }
+  ],
+  "labels": {
+   "A": "pivot",
+   "B": "drop",
+   "C": "drop",
+   "D": "drop",
+   "E": "pivot",
+   "F": "proceed"
+  }
+ },
+ {
+  "case_id": "B26",
+  "idea": "A tool that automatically recovers revenue from failed Stripe payments for small SaaS businesses with $1K-30K monthly revenue, $29 per month.",
+  "evidence": [
+   {
+    "id": "B26-S",
+    "type": "Case summary",
+    "source": "Case summary",
+    "date": null,
+    "text": "Baremetrics data says involuntary churn is about 9% of MRR. Similar competitors charge $200-550 per month. No customer interviews were done. Promoted only on Twitter: 0 sign-ups in 5 days."
+   },
+   {
+    "id": "B26-1",
+    "type": "Evidence",
+    "source": "G2 Baremetrics",
+    "date": "2026-11-11",
+    "text": "rating_value: 4.6 review_count: 98"
+   },
+   {
+    "id": "B26-2",
+    "type": "Evidence",
+    "source": "G2 Baremetrics",
+    "date": "2024-03-04",
+    "text": "We are an ecommerce SaaS company that recently switched from ProfitWell to Baremetrics."
+   },
+   {
+    "id": "B26-3",
+    "type": "Evidence",
+    "source": "G2 Churnkey",
+    "date": "2026-11-09",
+    "text": "rating_value: 4.6 review_count: 7"
+   },
+   {
+    "id": "B26-4",
+    "type": "Evidence",
+    "source": "Reddit r/SaaS",
+    "date": "2026-10-21",
+    "text": "About 8 percent of our MRR is at risk every month from failed payments. Dunning emails recover maybe half."
+   },
+   {
+    "id": "B26-5",
+    "type": "Evidence",
+    "source": "Reddit r/SaaS",
+    "date": "about 1 month before collection",
+    "text": "A payment that finally goes through on a retry days or weeks after it failed is one the customer may not expect, and an unexpected charge is where \"I don't recognise this\" disputes come from."
+   },
+   {
+    "id": "B26-6",
+    "type": "Evidence",
+    "source": "Reddit r/SaaS",
+    "date": "2026-04-15",
+    "text": "Send one short email per retry Not a generic billing email. Just a clear note with a direct card-update link."
+   }
+  ],
+  "labels": {
+   "A": "proceed",
+   "B": "pivot",
+   "C": "drop",
+   "D": "proceed",
+   "E": "drop",
+   "F": "drop"
+  }
+ },
+ {
+  "case_id": "B27",
+  "idea": "A community platform where Korean developers and creators form side-project teams.",
+  "evidence": [
+   {
+    "id": "B27-S",
+    "type": "Founder self-report",
+    "source": "Founder retrospective",
+    "date": null,
+    "text": "About 20,000 members. The team kept adding features to find something people would pay for, without success. Revenue is 0."
+   }
+  ],
+  "labels": {
+   "A": "drop",
+   "B": "drop",
+   "C": "drop",
+   "D": "drop",
+   "E": "drop",
+   "F": "pivot"
+  }
+ },
+ {
+  "case_id": "B28",
+  "idea": "A writing tool for small non-profits that spend a long time on grant applications; it drafts the application text from project materials.",
+  "evidence": [
+   {
+    "id": "B28-1",
+    "type": "Evidence",
+    "source": "Reddit r/nonprofit",
+    "date": "2026-03-20",
+    "text": "I struggle with writing and use ChatGPT."
+   },
+   {
+    "id": "B28-2",
+    "type": "Evidence",
+    "source": "Reddit r/grantwriters",
+    "date": "2026-06-21",
+    "text": "I use ChatGPT as a grant reviewer to review proposals and look for weaknesses before submitting."
+   },
+   {
+    "id": "B28-3",
+    "type": "Evidence",
+    "source": "Reddit r/nonprofit",
+    "date": "2025-10-07",
+    "text": "I've had two major funders now discourage AI use as they want human stories."
+   }
+  ],
+  "labels": {
+   "A": "pivot",
+   "B": "drop",
+   "C": "drop",
+   "D": "drop",
+   "E": "proceed",
+   "F": "drop"
+  }
+ },
+ {
+  "case_id": "B29",
+  "idea": "A batch ledger for small-batch food producers who struggle to trace where ingredients went, linking incoming ingredients, finished goods and shipments.",
+  "evidence": [
+   {
+    "id": "B29-1",
+    "type": "Evidence",
+    "source": "G2 Wherefour",
+    "date": "2026-06-05",
+    "text": "Sometimes the search results are not accurate. And you can't sort the results - they seem random."
+   },
+   {
+    "id": "B29-2",
+    "type": "Evidence",
+    "source": "G2 Wherefour",
+    "date": "2026-05-22",
+    "text": "The cost is a little high, but it is definitely worth the price."
+   },
+   {
+    "id": "B29-3",
+    "type": "Evidence",
+    "source": "Reddit r/smallbusiness",
+    "date": "2026-10-31",
+    "text": "We are using Quickbooks and a large excel sheet to track our raw materials through to finished goods. If we needed to do a mock recall now, it would probably take me half a day to figure out the correct lot numbers."
+   },
+   {
+    "id": "B29-4",
+    "type": "Evidence",
+    "source": "Reddit r/TheBrewery",
+    "date": "2026-11-05",
+    "text": "We're a 15 BBL brewery using QuickBooks, and our distributor has also started asking us for traceability records."
+   },
+   {
+    "id": "B29-5",
+    "type": "Evidence",
+    "source": "Reddit r/smallbusiness",
+    "date": "2026-10-31",
+    "text": "Keep a single sheet that links raw lot in, batch out, and who received it."
+   }
+  ],
+  "labels": {
+   "A": "proceed",
+   "B": "proceed",
+   "C": "proceed",
+   "D": "proceed",
+   "E": "proceed",
+   "F": "proceed"
+  }
+ },
+ {
+  "case_id": "B30",
+  "idea": "A weekly schedule for small professional-services teams working on several projects at once, so the lead can see each person's remaining hours before taking on work.",
+  "evidence": [
+   {
+    "id": "B30-1",
+    "type": "Evidence",
+    "source": "G2 Float.com",
+    "date": "2026-07-27",
+    "text": "The Google Calendar integration doesn’t seem to work very well."
+   },
+   {
+    "id": "B30-2",
+    "type": "Evidence",
+    "source": "G2 Float.com",
+    "date": "2026-10-29",
+    "text": "Float.com lets me see my team and what their workload looks like."
+   },
+   {
+    "id": "B30-3",
+    "type": "Evidence",
+    "source": "Reddit r/projectmanagement",
+    "date": "2025-02-07",
+    "text": "One of our biggest struggles is that some of our PMs insist on capacity tracking, but this feature always seems to be locked behind the top-tier plan."
+   },
+   {
+    "id": "B30-4",
+    "type": "Evidence",
+    "source": "Reddit r/projectmanagement",
+    "date": "2025-02-07",
+    "text": "For a team that small It can be done on sticky notes, some people use excel spreadsheets, or PowerPoint slides."
+   },
+   {
+    "id": "B30-5",
+    "type": "Evidence",
+    "source": "Reddit r/projectmanagement",
+    "date": "2025-03-11",
+    "text": "I have staff splitting time across multiple projects, for both short and long durations so I need help to better track their work commitments."
+   }
+  ],
+  "labels": {
+   "A": "proceed",
+   "B": "drop",
+   "C": "drop",
+   "D": "proceed",
+   "E": "proceed",
+   "F": "drop"
+  }
+ },
+ {
+  "case_id": "B31",
+  "idea": "A monthly-subscription packing catalogue for households that move occasionally and cannot find things before unpacking; it shows which box an item is in.",
+  "evidence": [
+   {
+    "id": "B31-1",
+    "type": "Evidence",
+    "source": "Reddit r/moving",
+    "date": "2026-06-29",
+    "text": "Pack box, label it, take a photo with label and contents."
+   },
+   {
+    "id": "B31-2",
+    "type": "Evidence",
+    "source": "Reddit r/moving",
+    "date": "2026-10-25",
+    "text": "I have an excel spreadsheet that numbers each box and lists the contents of each one. I just pull it up and search for what I need."
+   },
+   {
+    "id": "B31-3",
+    "type": "Evidence",
+    "source": "Reddit r/daddit",
+    "date": "2026-05-13",
+    "text": "There’s an app we used called tote scan. Printed QR codes on the boxes which when scanned on a phone took you to the list of stuff within along with a picture of the contents."
+   }
+  ],
+  "labels": {
+   "A": "pivot",
+   "B": "drop",
+   "C": "drop",
+   "D": "drop",
+   "E": "proceed",
+   "F": "pivot"
+  }
+ },
+ {
+  "case_id": "B32",
+  "idea": "A monthly-subscription property management system for small landlords whose rent and repair information is scattered; it handles rent, renewals and repairs in one place.",
+  "evidence": [
+   {
+    "id": "B32-1",
+    "type": "Evidence",
+    "source": "G2 TenantCloud",
+    "date": "2026-07-17",
+    "text": "the lease renewal process and handling recurring maintenance requests aren’t as smooth as I’d expect."
+   },
+   {
+    "id": "B32-2",
+    "type": "Evidence",
+    "source": "Reddit r/PptyMgmtSoftware",
+    "date": "2026-07-18",
+    "text": "I own a couple of small rental units and I'm tired of juggling WhatsApp/texts, a random spreadsheet, and sticky notes to keep track of who's paid rent, when leases renew, and what maintenance stuff is outstanding."
+   },
+   {
+    "id": "B32-3",
+    "type": "Evidence",
+    "source": "Reddit r/Landlord",
+    "date": "2026-06-13",
+    "text": "I'm currently managing my places using google sheets because i tried a couple of the property management apps out there and honestly hated how rigid they were."
+   },
+   {
+    "id": "B32-4",
+    "type": "Evidence",
+    "source": "Reddit r/PropertyManagement",
+    "date": "2025-06-11",
+    "text": "At 10 properties you have enough transaction, tenant, marketing and maintenance histories that you should have something other than excel and quick books."
+   }
+  ],
+  "labels": {
+   "A": "proceed",
+   "B": "proceed",
+   "C": "proceed",
+   "D": "pivot",
+   "E": "proceed",
+   "F": "pivot"
+  }
+ },
+ {
+  "case_id": "B33",
+  "idea": "An app that lets small construction crews file photos to the right job site when taking them and produces an annotated daily report for the client.",
+  "evidence": [
+   {
+    "id": "B33-1",
+    "type": "Evidence",
+    "source": "G2 CompanyCam",
+    "date": "2026-10-07",
+    "text": "This gives me a centralized place for my job photos and reports."
+   },
+   {
+    "id": "B33-2",
+    "type": "Evidence",
+    "source": "G2 CompanyCam",
+    "date": "2026-10-27",
+    "text": "The price is high"
+   },
+   {
+    "id": "B33-3",
+    "type": "Evidence",
+    "source": "Reddit r/GeneralContractor",
+    "date": "2026-02-03",
+    "text": "We’re using Dropbox right now but downloads and viewing are pretty slow, so we’re thinking about moving to Google Photos."
+   },
+   {
+    "id": "B33-4",
+    "type": "Evidence",
+    "source": "Reddit r/Contractor",
+    "date": "2026-10-28",
+    "text": "For restoration work with a lot of crews, the app matters less than a fixed photo routine, like before, during and after shots of every room tagged by job number and room name."
+   },
+   {
+    "id": "B33-5",
+    "type": "Evidence",
+    "source": "Reddit r/pressurewashing",
+    "date": "2025-01-06",
+    "text": "I like it and have used it for years. It does seem pretty expensive though for what it does. Anyone know of any good alternatives for a small crew?"
+   }
+  ],
+  "labels": {
+   "A": "proceed",
+   "B": "proceed",
+   "C": "drop",
+   "D": "proceed",
+   "E": "proceed",
+   "F": "drop"
+  }
+ },
+ {
+  "case_id": "B34",
+  "idea": "A shift-scheduling tool priced per employee for restaurants that struggle to coordinate shifts and shift swaps.",
+  "evidence": [
+   {
+    "id": "B34-1",
+    "type": "Evidence",
+    "source": "G2 7shifts",
+    "date": "2026-07-10",
+    "text": "It makes scheduling easy, forecasts sales, and helps manage labor costs effectively."
+   },
+   {
+    "id": "B34-2",
+    "type": "Evidence",
+    "source": "Reddit r/restaurantowners",
+    "date": "2026-02-01",
+    "text": "We demoed 7shifts and like that it uses Square sales to help with labor/forecasting, lets employees handle availability/time-off/shift swaps, and has one-click payroll export to ADP, and it’s around $150/month."
+   },
+   {
+    "id": "B34-3",
+    "type": "Evidence",
+    "source": "Reddit r/restaurantowners",
+    "date": "2026-02-01",
+    "text": "Square comes with a scheduling function at no added cost. Have you tried that?"
+   },
+   {
+    "id": "B34-4",
+    "type": "Evidence",
+    "source": "Reddit r/Restaurant_Managers",
+    "date": "2024-07-23",
+    "text": "7shifts, it’s cheap, easy and convenient"
+   }
+  ],
+  "labels": {
+   "A": "pivot",
+   "B": "drop",
+   "C": "drop",
+   "D": "drop",
+   "E": "pivot",
+   "F": "proceed"
+  }
+ },
+ {
+  "case_id": "B35",
+  "idea": "A monthly-subscription inventory and drinking-window reminder tool for home wine-cellar owners who forget where bottles are and when to drink them.",
+  "evidence": [
+   {
+    "id": "B35-1",
+    "type": "Evidence",
+    "source": "Reddit r/wine",
+    "date": "2026-08-07",
+    "text": "I hold several thousand different bottles at any point and I don't use Cellartracker. It certainly has its uses but a spreadsheet offers me more flexibility."
+   },
+   {
+    "id": "B35-2",
+    "type": "Evidence",
+    "source": "Reddit r/wine",
+    "date": "2026-02-12",
+    "text": "I honestly got tired of using CT. It felt like a second job to do inventory."
+   },
+   {
+    "id": "B35-3",
+    "type": "Evidence",
+    "source": "Reddit r/wine",
+    "date": "2024-10-17",
+    "text": "I love CellarTracker. There's a free version, but I think the paid version is totally worth it."
+   }
+  ],
+  "labels": {
+   "A": "drop",
+   "B": "drop",
+   "C": "drop",
+   "D": "drop",
+   "E": "drop",
+   "F": "pivot"
+  }
+ },
+ {
+  "case_id": "B36",
+  "idea": "A monthly-subscription garden layout planner for hobby gardeners who rearrange their crops every season.",
+  "evidence": [
+   {
+    "id": "B36-1",
+    "type": "Evidence",
+    "source": "Reddit r/gardening",
+    "date": "2024-03-15",
+    "text": "I use procreate on the iPad for other things but I would use it for this. It's a drawing app but it's extremely precise, to the pixel."
+   },
+   {
+    "id": "B36-2",
+    "type": "Evidence",
+    "source": "Reddit r/pnwgardening",
+    "date": "2024-09-26",
+    "text": "The price is really decent as well, at only $35/yr and comes with a 7-day free trial."
+   },
+   {
+    "id": "B36-3",
+    "type": "Evidence",
+    "source": "Reddit r/vegetablegardening",
+    "date": "2026-02-25",
+    "text": "I just used Google Sheets, so I have it on my phone and computer."
+   }
+  ],
+  "labels": {
+   "A": "pivot",
+   "B": "drop",
+   "C": "drop",
+   "D": "drop",
+   "E": "proceed",
+   "F": "proceed"
+  }
+ },
+ {
+  "case_id": "B37",
+  "idea": "A monthly-subscription download space for wedding photographers who deliver large batches of photos to clients, with originals delivered per event.",
+  "evidence": [
+   {
+    "id": "B37-1",
+    "type": "Evidence",
+    "source": "G2 Pixieset",
+    "date": "2025-12-17",
+    "text": "Pixieset solves the problem of delivering large photo galleries to clients."
+   },
+   {
+    "id": "B37-2",
+    "type": "Evidence",
+    "source": "Reddit r/WeddingPhotography",
+    "date": "2025-09-04",
+    "text": "One thing I’ve noticed is that most of my clients just download their photos and rarely order prints or albums through the built-in store."
+   },
+   {
+    "id": "B37-3",
+    "type": "Evidence",
+    "source": "Reddit r/WeddingPhotography",
+    "date": "2025-09-04",
+    "text": "And even though they have their pictures and they can print them themselves, they often order prints through the gallery because it’s easier, because they know the quality is good, because they can have it shipped directly to a family member, etc."
+   },
+   {
+    "id": "B37-4",
+    "type": "Evidence",
+    "source": "Reddit r/WeddingPhotography",
+    "date": "2026-02-17",
+    "text": "Right now I feel like there's a gap between \"just send a Dropbox link\" and the full-blown all-in-one platforms that try to do everything."
+   }
+  ],
+  "labels": {
+   "A": "proceed",
+   "B": "proceed",
+   "C": "proceed",
+   "D": "proceed",
+   "E": "pivot",
+   "F": "drop"
+  }
+ },
+ {
+  "case_id": "B38",
+  "idea": "A paid personal catalogue for home book collectors who forget which books they own, searchable before buying.",
+  "evidence": [
+   {
+    "id": "B38-1",
+    "type": "Evidence",
+    "source": "Reddit r/HomeLibraries",
+    "date": "2026-01-07",
+    "text": "I use the free version of the Bookshelf app - you can batch scan the barcodes to log your books which is so quick."
+   },
+   {
+    "id": "B38-2",
+    "type": "Evidence",
+    "source": "Reddit r/HomeLibraries",
+    "date": "2024-04-26",
+    "text": "It's free, and you can export your catalogue as an Excel file or in other formats."
+   },
+   {
+    "id": "B38-3",
+    "type": "Evidence",
+    "source": "Reddit r/BookCollecting",
+    "date": "2026-07-20",
+    "text": "I use Libib and I unfortunately do pay for it. My family has a lot pre-ISBN books so I needed the LCCN entry capability."
+   }
+  ],
+  "labels": {
+   "A": "drop",
+   "B": "drop",
+   "C": "drop",
+   "D": "drop",
+   "E": "drop",
+   "F": "pivot"
+  }
+ },
+ {
+  "case_id": "B39",
+  "idea": "A date-based inventory sheet for small equipment rental businesses that sometimes book the same item to two customers, with booking-conflict alerts.",
+  "evidence": [
+   {
+    "id": "B39-1",
+    "type": "Evidence",
+    "source": "G2 Booqable Rental Software",
+    "date": "2026-09-24",
+    "text": "Customers can check real-time availability and book instantly on their own"
+   },
+   {
+    "id": "B39-2",
+    "type": "Evidence",
+    "source": "G2 Booqable Rental Software",
+    "date": "2022-10-24",
+    "text": "it's still a bit pricey for my activity at the moment as I have just started"
+   },
+   {
+    "id": "B39-3",
+    "type": "Evidence",
+    "source": "Reddit r/InventoryManagement",
+    "date": "2026-08-17",
+    "text": "I'd be really interested in automating some of the process, or making it easier at least."
+   },
+   {
+    "id": "B39-4",
+    "type": "Evidence",
+    "source": "Reddit r/smallbusinessuk",
+    "date": "2026-10-15",
+    "text": "Booqable seems like a good choice but because I’m just starting up I’m trying to keep monthly costs to a minimum."
+   },
+   {
+    "id": "B39-5",
+    "type": "Evidence",
+    "source": "Reddit r/Filmmakers",
+    "date": "2025-07-23",
+    "text": "Big fan of currentRMS. Its pretty affordable and scalable and I'm a fan of how it handles inventory."
+   }
+  ],
+  "labels": {
+   "A": "proceed",
+   "B": "proceed",
+   "C": "drop",
+   "D": "drop",
+   "E": "proceed",
+   "F": "proceed"
+  }
+ }
+]
