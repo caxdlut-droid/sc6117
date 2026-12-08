@@ -13,7 +13,6 @@ from .common import BASE_CSS, E, clean_points, confirmed_brief, evidence_index, 
 from .drafts import landing_draft
 from .style import choose_style, style_css
 from .templates_css import LANDING_CSS
-from .landing_art import LANDING_ART, LANDING_ART_CSS
 from .landing_storefront import STOREFRONT_CSS, STOREFRONT_SCRIPT, difference_section, page_link, storefront
 from .prompts import M9_SYSTEM
 from .schemas import LandingContent, LandingOptions
@@ -45,7 +44,8 @@ def check_landing(content: dict, idx: dict, idea: dict | None = None) -> dict:
     return content
 
 
-def render_landing(content: dict, report: dict, gen_id: str, api_base: str = "") -> str:
+def render_landing(content: dict, report: dict, gen_id: str, api_base: str = "",
+                   *, generated_hero_url: str = "") -> str:
     idx = evidence_index(report)
     signup_url = f"{api_base}/api/generations/{quote(gen_id, safe='')}/signups"
     pts = "".join(f'<li>{E(p["text"])} {"<span class=\'tag assume\'>to be verified</span>" if p.get("unverified") else ""}'
@@ -76,30 +76,37 @@ def render_landing(content: dict, report: dict, gen_id: str, api_base: str = "")
     intro = f"""<div class="intro"><h1>{E(content['headline'])}</h1><p class="sub">{E(content['subheadline'])}</p>
 {primary}{help_html}{extras['offer']}</div>"""
     product_hero = ""
-    if extras["gallery"]:
-        product_hero = f'<div class="product-hero">{extras["gallery"]}{intro}</div>'
+    hero_media = extras["gallery"]
+    if not hero_media and (options.hero_image or generated_hero_url):
+        photo = options.hero_image
+        url = photo.url if photo else generated_hero_url
+        alt = photo.alt if photo else ""
+        caption = '<figcaption>Concept image</figcaption>' if photo is None else ""
+        hero_media = (f'<figure class="editorial-image"><img src="{E(url)}" alt="{E(alt)}" '
+                      f'fetchpriority="high" decoding="async" referrerpolicy="no-referrer">{caption}</figure>')
+    if hero_media:
+        product_hero = f'<div class="product-hero">{hero_media}{intro}</div>'
         intro = ""
     evidence = f'<section class="problem"><h2>The problem</h2><ul class="pts">{pts}</ul></section>'
     solution = E(content["solution"])
-    artwork = LANDING_ART[theme]
     steps = f'<ul class="capabilities">{features}</ul>' if features else ""
     if theme == "operations":
         main = f"""<section class="hero workflow-hero">{intro}
-<div class="workflow"><div class="workflow-title"><div><h2>How it works</h2><p>{solution}</p></div>{artwork}</div>{steps}</div>
+<div class="workflow"><div class="workflow-title"><div><h2>How it works</h2><p>{solution}</p></div></div>{steps}</div>
 </section>{evidence}"""
     elif theme == "community":
         main = f"""<section class="hero service-hero">{intro}
-<div class="service-panel"><div class="service-lead"><div><h2>How it works</h2><p>{solution}</p></div>{artwork}</div>{steps}</div>
+<div class="service-panel"><div class="service-lead"><div><h2>How it works</h2><p>{solution}</p></div></div>{steps}</div>
 </section>{evidence}"""
     elif theme == "field":
         main = f"""<section class="hero field-hero">{intro}<div class="field-spec">
-{artwork}<h2>How it works</h2><p>{solution}</p>{steps}</div></section>{evidence}"""
+<h2>How it works</h2><p>{solution}</p>{steps}</div></section>{evidence}"""
     else:
         main = f"""<div class="hero editorial-hero">{intro}{evidence}</div>
-<section class="editorial-method"><div><h2>How it works</h2><p>{solution}</p>{artwork}</div>{steps}</section>"""
+<section class="editorial-method"><div><h2>How it works</h2><p>{solution}</p></div>{steps}</section>"""
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>{E(content['product_name'])}</title>
-<style>{BASE_CSS}{style_css(report, landing=True)}{LANDING_CSS}{LANDING_ART_CSS}{STOREFRONT_CSS}</style></head>
+<style>{BASE_CSS}{style_css(report, landing=True)}{LANDING_CSS}{STOREFRONT_CSS}</style></head>
 <body data-style="{theme}">{extras['announcement']}<div class="wrap">
 <header class="masthead">{nameplate}{nav_action}</header>
 {extras['breadcrumbs']}

@@ -77,7 +77,9 @@ STOREFRONT_CSS = """
 .preview-has-gallery>.hero{display:block;padding-block:24px}
 .preview-has-gallery .workflow,.preview-has-gallery .service-panel{margin-top:0}
 .preview-has-gallery .editorial-hero .problem{border-inline-start:0;padding-inline-start:0}
-.product-gallery{min-width:0}
+.product-gallery,.editorial-image{min-width:0}
+.editorial-image{margin:0}.editorial-image img{display:block;width:100%;aspect-ratio:3/2;object-fit:cover;border-radius:var(--surface-radius)}
+.editorial-image figcaption{margin-top:5px;font-size:.78rem;color:var(--muted)}
 .gallery-photo{display:block;width:100%;aspect-ratio:5/4;object-fit:contain;background:var(--card);border-radius:var(--surface-radius);animation:show-photo .18s ease-out}
 .gallery-photo[hidden]{display:none}
 @keyframes show-photo{from{opacity:.55}to{opacity:1}}
@@ -93,6 +95,12 @@ STOREFRONT_CSS = """
 .help-links a+a{margin-inline-start:12px}
 .offer{margin-top:16px;background:var(--tint);padding:12px;border-radius:8px;max-width:420px}
 .offer code{user-select:all}.offer small{display:block}.offer p{margin-bottom:4px}
+@media(min-width:741px){
+ body[data-style=community] .product-hero:has(.editorial-image){grid-template-columns:minmax(0,.88fr) minmax(0,1.12fr)}
+ body[data-style=community] .editorial-image{grid-column:2;grid-row:1}
+ body[data-style=community] .product-hero:has(.editorial-image) .intro{grid-column:1;grid-row:1}
+ body[data-style=studio] .editorial-image img{border-radius:6px}
+}
 @media(max-width:740px){.product-hero{grid-template-columns:minmax(0,1fr)}}
 """
 

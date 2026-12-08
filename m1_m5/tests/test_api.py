@@ -96,7 +96,10 @@ class ApiTest(unittest.TestCase):
             setattr(m5, k, v)
         self.fake, self.openai = FakeDeepSeekApi(), FakeOpenAI()
         self.m11_s = M11Settings(db_path=":memory:")
-        self.c = TestClient(create_app(self.s, self.fake, m11_settings=self.m11_s, m11_client=self.openai))
+        from unittest.mock import patch
+
+        with patch.dict(os.environ, {"OPENAI_API_KEY": "fixture-only", "M9_IMAGE_MODEL": "gpt-image-2"}):
+            self.c = TestClient(create_app(self.s, self.fake, m11_settings=self.m11_s, m11_client=self.openai))
         save_posts(self.c.app.state.spaces.get("local").db, posts())
 
     def tearDown(self):
@@ -214,6 +217,23 @@ class ApiTest(unittest.TestCase):
         self.assertIn("Split hall bills without the spreadsheet", page)
         self.assertIn("assumption, not yet validated", page)
         self.assertIn(f"/api/generations/{land['id']}/signups", page)
+        # Hero generation is separate from copy and idempotent for the same page.
+        import base64
+        from unittest.mock import patch
+
+        hero_path = f"/api/generations/{land['id']}/hero"
+        self.assertEqual(self.c.get(hero_path).status_code, 404)
+        with patch("app.generate_hero_image", side_effect=RuntimeError("fixture provider unavailable")):
+            self.assertEqual(self.c.post(hero_path).status_code, 502)
+            self.assertEqual(self.c.get(f"/api/generations/{land['id']}/html").status_code, 200)
+        jpeg = b"\xff\xd8\xfffixture-hero"
+        with patch("app.generate_hero_image", return_value=base64.b64encode(jpeg).decode()) as image_api:
+            self.assertEqual(self.c.post(hero_path).status_code, 200)
+            self.assertEqual(self.c.post(hero_path).status_code, 200)
+            image_api.assert_called_once()
+            self.assertIn("Report-derived visual cues", image_api.call_args.args[0])
+        self.assertEqual(self.c.get(hero_path).content, jpeg)
+        self.assertIn(hero_path, self.c.get(f"/api/generations/{land['id']}/html").text)
         # sign-ups
         self.assertEqual(self.c.post(f"/api/generations/{land['id']}/signups",
                                      json={"email": "a@b.co", "reason": "I hate the spreadsheet"}).status_code, 201)

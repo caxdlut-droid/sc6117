@@ -689,12 +689,13 @@ async function generate(kind, regenerate) {
 }
 function renderGen(box, g) {
   const checks = g.content.checks || [];
-  const options = {announcement: "", breadcrumbs: [], images: [], product_action: null,
+  const options = {announcement: "", breadcrumbs: [], images: [], hero_image: null, product_action: null,
     offer: null, differentiation: "", contact: null, faq: []};
   const {page_options, ...copy} = g.content;
   box.innerHTML = `<h3>${g.kind === 'landing' ? 'Landing page (M9)' : 'Pitch deck (M10)'} · version ${g.version} of ${g.versions} (${esc(g.source)})</h3>
     <div class="row"><a class="tag" target="_blank" href="/api/generations/${esc(g.id)}/html">Open preview</a>
-    <button data-a="regen">Regenerate</button> ${g.kind === 'landing' ? '<button data-a="stats">Sign-ups</button>' : ''}</div>
+    <button data-a="regen">Regenerate</button>
+    ${g.kind === 'landing' && g.hero_enabled ? '<button data-a="hero">生成主视觉</button>' : ''} ${g.kind === 'landing' ? '<button data-a="stats">Sign-ups</button>' : ''}</div>
     ${g.style ? `<p class="muted">Style · ${esc(g.style.direction)} <small>(${esc(g.style.signals)})</small>
        ${g.kind === "landing" ? `<br>字体 · ${esc(g.style.typeface)}　图形 · ${esc(g.style.graphic)}` : ""}</p>` : ''}
     ${checks.length ? `<p class="muted">Checks: ${checks.map(esc).join('; ')}</p>` : ''}
@@ -706,6 +707,17 @@ function renderGen(box, g) {
     <div class="row"><button class="primary" data-a="save">Save as new version</button></div><div class="muted" data-a="out"></div>`;
   const out = box.querySelector('[data-a="out"]');
   box.querySelector('[data-a="regen"]').onclick = () => generate(g.kind, true);
+  const hero = box.querySelector('[data-a="hero"]');
+  if (hero) hero.onclick = async () => {
+    hero.disabled = true;
+    out.textContent = '正在根据已确认的想法生成主视觉…';
+    try {
+      await api('POST', `/api/generations/${g.id}/hero`);
+      out.textContent = '主视觉已生成，重新打开或刷新预览即可查看。';
+    } catch (e) {
+      out.textContent = e.message;
+    } finally { hero.disabled = false; }
+  };
   box.querySelector('[data-a="save"]').onclick = async () => {
     try {
       const content = JSON.parse(box.querySelector('textarea').value);

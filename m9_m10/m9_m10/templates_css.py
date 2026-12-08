@@ -25,7 +25,7 @@ h2{font-size:clamp(1.9rem,3.2vw,3.25rem);line-height:1.07}
 .workflow-hero .intro{max-width:1000px}
 .workflow-hero h1{text-wrap:pretty}
 .workflow{margin-top:clamp(22px,4vw,46px);border:1px solid var(--line);border-radius:14px;background:var(--card);overflow:hidden}
-.workflow-title{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);align-items:center;gap:12px;background:var(--tint);padding:clamp(14px,2.5vw,28px)}
+.workflow-title{background:var(--tint);padding:clamp(14px,2.5vw,28px)}
 .workflow-title h2{font-size:clamp(1.35rem,2.6vw,2.25rem)}
 .workflow .capabilities{grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr))}
 .workflow .capabilities li{padding:clamp(14px,2.5vw,28px);border-inline-end:1px solid var(--line)}
@@ -36,6 +36,7 @@ h2{font-size:clamp(1.9rem,3.2vw,3.25rem);line-height:1.07}
 .service-hero .sub{margin-inline:auto}
 .service-panel{margin:clamp(24px,4vw,44px) auto 0;max-width:1040px;padding:clamp(18px,4vw,40px);text-align:left;
 border-radius:var(--surface-radius);background:var(--tint)}
+.service-lead{max-width:65ch}
 .service-panel h2{font-size:clamp(1.5rem,3vw,2.5rem);margin-bottom:6px}
 .service-panel .capabilities{grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:10px;margin-top:18px}
 .service-panel .capabilities li{display:block;background:var(--card);border:0;border-radius:16px;padding:14px}
@@ -72,6 +73,9 @@ textarea,input[type=email]{display:block;width:100%;margin-top:4px}textarea{resi
 #msg{margin:0;font-size:.9rem}#msg:empty{display:none}
 @media(max-width:740px){
 .wrap{width:calc(100% - 32px)}
+.masthead{gap:10px}.masthead .brand{font-size:.92rem;gap:8px}
+.masthead .mark{width:28px;height:28px}
+.masthead>a{font-size:.78rem;max-width:36%}
 .hero,.editorial-hero,.editorial-method,.problem,.layout,.workflow-title{grid-template-columns:minmax(0,1fr);gap:16px}
 .hero{padding-block:30px}
 .editorial-hero .problem,.field-spec{border-inline-start:0;border-top:1px solid var(--line);padding:16px 0 0}
