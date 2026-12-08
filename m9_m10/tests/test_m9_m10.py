@@ -108,5 +108,39 @@ class PitchTests(unittest.TestCase):
             m9_m10.generate(FakeLLM(PITCH), "advice", CONFIRMED, REPORT)
 
 
+class AdaptiveGenerationTests(unittest.TestCase):
+    def test_distinct_styles_and_drafts_for_sparse_reports(self):
+        samples = [
+            ("Flatmates", "split shared bills", "shared ledger", "community"),
+            ("Small businesses", "manual inventory", "workflow dashboard", "operations"),
+            ("Dispatchers", "delivery delays", "fleet planning", "field"),
+            ("Independent readers", "lost bookmarks", "reading list", "studio"),
+        ]
+        for customer, problem, solution, style in samples:
+            with self.subTest(customer=customer):
+                idea = dict(target_customer=customer, problem=problem, solution=solution)
+                report = {"idea": idea, "pains": None, "idea_check": {"nearest": None}}
+                confirmed = {"idea": idea, "idea_version": 1}
+                self.assertEqual(m9_m10.choose_style(report)[0], style)
+                landing = m9_m10.generate_draft("landing", confirmed, report)
+                self.assertIn(solution, m9_m10.render_landing(landing, report, "gen_new"))
+                pitch = m9_m10.generate(FakeLLM({"title": "", "slides": []}), "pitch", confirmed, report)
+                html = m9_m10.render_pitch(pitch, report)
+                self.assertIn(customer, html)
+                self.assertEqual(html.count('class="slide'), 6)
+
+    def test_style_uses_report_when_idea_is_generic(self):
+        report = {"pains": [{"fit": {"canonical_pain": "Manual handoffs"},
+                             "score": {"evidence": [{"quote": "Our warehouse loses delivery updates"}]},
+                             "competitor_scan": {"matrix": {"rows": [{"category": "logistics"}]}}}]}
+        self.assertEqual(m9_m10.choose_style(report)[0], "field")
+
+    def test_unsafe_source_is_displayed_without_a_link(self):
+        idx = {"bad": {"quote": "Feedback", "source_url": "javascript:alert(1)", "platform": "web"}}
+        rendered = sources_html(["bad", "unknown"], idx)
+        self.assertIn("Sources (1)", rendered)
+        self.assertNotIn("href=", rendered)
+
+
 if __name__ == "__main__":
     unittest.main()

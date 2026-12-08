@@ -6,6 +6,8 @@ structured content (generate / validate_edit) and HTML (render_landing / render_
 The only requirement on `llm` is a method json(schema, system, user, purpose=...)."""
 from __future__ import annotations
 
+from .drafts import landing_draft, pitch_draft
+from .style import choose_style
 from .common import evidence_index, report_brief
 from .landing import check_landing, generate_landing, render_landing
 from .pitch import SLIDE_ORDER, check_pitch, generate_pitch, render_pitch
@@ -26,15 +28,32 @@ def generate(llm, kind: str, confirmed: dict, report: dict) -> dict:
     raise ValueError(f"unknown kind {kind!r}; use one of {KINDS}")
 
 
-def validate_edit(kind: str, content: dict, report: dict) -> dict:
+def generate_draft(kind: str, confirmed: dict, report: dict) -> dict:
+    """Return a usable draft when the model has exhausted its schema retries."""
+    idea = confirmed["idea"]
+    idx = evidence_index(report)
+    if kind == "landing":
+        content = check_landing(landing_draft(idea), idx, idea)
+    elif kind == "pitch":
+        content = check_pitch(pitch_draft(idea), idx, idea)
+    else:
+        raise ValueError(f"unknown kind {kind!r}")
+    content["checks"].insert(0, "The model returned unusable content. This draft uses the confirmed idea; review before sharing.")
+    return content
+
+
+def validate_edit(kind: str, content: dict, report: dict, idea: dict | None = None) -> dict:
     """A user edit goes through the same schema and checks as generated content.
     Raises pydantic.ValidationError when the edit does not match the schema."""
     idx = evidence_index(report)
     clean = {k: v for k, v in content.items() if k != "checks"}
-    for p in clean.get("problem_points", []):
-        p.pop("unverified", None)
+    if isinstance(clean.get("problem_points"), list):
+        clean["problem_points"] = [
+            {key: value for key, value in point.items() if key != "unverified"}
+            if isinstance(point, dict) else point for point in clean["problem_points"]
+        ]
     if kind == "landing":
-        return check_landing(LandingContent.model_validate(clean).model_dump(), idx)
+        return check_landing(LandingContent.model_validate(clean).model_dump(), idx, idea or report.get("idea"))
     if kind == "pitch":
-        return check_pitch(PitchContent.model_validate(clean).model_dump(), idx)
+        return check_pitch(PitchContent.model_validate(clean).model_dump(), idx, idea or report.get("idea"))
     raise ValueError(f"unknown kind {kind!r}; use one of {KINDS}")

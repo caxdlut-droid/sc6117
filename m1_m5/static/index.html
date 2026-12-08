@@ -663,16 +663,34 @@ function showGen() {
 document.querySelectorAll('#genCard [data-kind]').forEach(b => b.onclick = () => generate(b.dataset.kind, false));
 async function generate(kind, regenerate) {
   const box = $('gen_' + kind) || Object.assign(document.createElement('div'), {id: 'gen_' + kind, className: 'pain'});
-  $('gens').append(box); box.innerHTML = `Generating ${kind}…`;
-  try { renderGen(box, await api('POST', '/api/generations', {confirmed_id: CONF.id, kind, regenerate})); }
-  catch (e) { box.innerHTML = `<p class="bad">${esc(kind)} failed: ${esc(e.message)}</p><button>Retry ${esc(kind)}</button>`;
-              box.querySelector('button').onclick = () => generate(kind, true); }
+  if (box.dataset.pending) return;
+  box.dataset.pending = 'true';
+  const confirmedId = CONF.id;
+  $('gens').append(box);
+  box.querySelector('[data-generation-status]')?.remove();
+  const status = document.createElement('p');
+  status.dataset.generationStatus = '';
+  status.setAttribute('role', 'status');
+  status.textContent = `Generating ${kind}…`;
+  box.append(status);
+  try {
+    const result = await api('POST', '/api/generations', {confirmed_id: confirmedId, kind, regenerate});
+    if (CONF?.id === confirmedId) renderGen(box, result);
+  } catch (e) {
+    status.className = 'bad';
+    status.textContent = `${kind} failed: ${e.message} `;
+    const retry = document.createElement('button');
+    retry.textContent = 'Retry';
+    retry.onclick = () => generate(kind, regenerate);
+    status.append(retry);
+  } finally { delete box.dataset.pending; }
 }
 function renderGen(box, g) {
   const checks = g.content.checks || [];
   box.innerHTML = `<h3>${g.kind === 'landing' ? 'Landing page (M9)' : 'Pitch deck (M10)'} · version ${g.version} of ${g.versions} (${esc(g.source)})</h3>
     <div class="row"><a class="tag" target="_blank" href="/api/generations/${esc(g.id)}/html">Open preview</a>
     <button data-a="regen">Regenerate</button> ${g.kind === 'landing' ? '<button data-a="stats">Sign-ups</button>' : ''}</div>
+    ${g.style ? `<p class="muted">Style · ${esc(g.style.direction)} <small>(${esc(g.style.signals)})</small></p>` : ''}
     ${checks.length ? `<p class="muted">Checks: ${checks.map(esc).join('; ')}</p>` : ''}
     <details><summary>Edit copy (JSON)</summary><textarea rows="14">${esc(JSON.stringify(g.content, null, 2))}</textarea>
     <div class="row"><button class="primary" data-a="save">Save as new version</button></div></details><div class="muted" data-a="out"></div>`;

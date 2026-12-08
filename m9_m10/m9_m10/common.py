@@ -9,22 +9,49 @@ from __future__ import annotations
 
 import html
 import json
+from urllib.parse import urlsplit
+
+from .style import choose_style
+
+
+def competitor_rows(pain: dict):
+    fit = pain.get("fit") or {}
+    cluster = fit.get("cluster_id")
+    scan = pain.get("competitor_scan") or {}
+    if not cluster:
+        return
+    for number, row in enumerate((scan.get("matrix") or {}).get("rows") or [], 1):
+        if row.get("name"):
+            category = row.get("category") or "unknown"
+            price = row.get("price") if row.get("price_verified") else "unverified"
+            yield f"{cluster}-competitor-{number}", row, f"{row['name']} ({category}; price: {price or 'unknown'})"
 
 
 def evidence_index(report: dict) -> dict[str, dict]:
     """Citable ids in the report: every evidence item (quote + link) and every pain cluster
     (for pain-level facts: author counts, scores, fit, hours, competitors and prices)."""
     idx = {}
-    for r in (report.get("idea_check") or {}).get("nearest", []):
-        idx[r["cluster_id"]] = {"quote": f"{r['canonical_pain']} ({r['n_authors']} authors)",
+    for r in (report.get("idea_check") or {}).get("nearest") or []:
+        if not r.get("cluster_id"):
+            continue
+        idx[r["cluster_id"]] = {"quote": f"{r.get('canonical_pain', '')} ({r.get('n_authors', '?')} authors)",
                                 "source_url": "", "platform": "cluster"}
-    for p in report.get("pains", []):
-        f, sc = p["fit"], p.get("score") or {}
-        idx[f["cluster_id"]] = {"quote": f"{f.get('canonical_pain', '')} ({sc.get('n_authors', '?')} authors)",
+    for p in (report.get("pains") or []):
+        f, sc = p.get("fit") or {}, p.get("score") or {}
+        if f.get("cluster_id"):
+            idx[f["cluster_id"]] = {"quote": f"{f.get('canonical_pain', '')} ({sc.get('n_authors', '?')} authors)",
                                 "source_url": "", "platform": "cluster"}
-        for e in sc.get("evidence", []):
-            idx[e["item_id"]] = {"quote": e["quote"], "source_url": e["source_url"],
-                                 "platform": e.get("platform", "")}
+        for ref, row, summary in competitor_rows(p):
+            idx[ref] = {
+                "quote": summary,
+                "source_url": row.get("source_url") or "",
+                "platform": "competitor scan",
+            }
+        for e in (sc.get("evidence") or []):
+            if not e.get("item_id"):
+                continue
+            idx[e["item_id"]] = {"quote": e.get("quote") or "", "source_url": e.get("source_url") or "",
+                                 "platform": e.get("platform") or ""}
     return idx
 
 
@@ -36,14 +63,16 @@ def report_brief(report: dict, quotes_per_pain: int = 5) -> str:
     ic = report.get("idea_check") or {}
     L = ["IDEA", f"- target customer: {idea.get('target_customer') or 'unknown'}",
          f"- problem: {idea.get('problem') or 'unknown'}", f"- solution: {idea.get('solution') or 'unknown'}",
-         "", "FOUNDER PROFILE", prof.get("profile_text", "unknown"), "",
+         "", "FOUNDER PROFILE", prof.get("profile_text") or "unknown", "",
          f"IDEA CHECK: {ic.get('verdict', 'not run')}; matched authors: {ic.get('matched_authors', 0)}"]
-    for r in ic.get("nearest", [])[:6]:
-        L.append(f"- cluster {r['cluster_id']} ({r['relation']}, {r['n_authors']} authors, "
-                 f"flags: {', '.join(r['flags']) or 'none'}): {r['canonical_pain']}")
-    for k, p in enumerate(report.get("pains", []), 1):
-        f, sc, scan = p["fit"], p.get("score") or {}, p.get("competitor_scan") or {}
-        L += ["", f"PAIN #{k}, cluster {f['cluster_id']}: {f.get('canonical_pain', '')}",
+    for r in (ic.get("nearest") or [])[:6]:
+        if not r.get("cluster_id"):
+            continue
+        L.append(f"- cluster {r['cluster_id']} ({r.get('relation', 'unknown')}, {r.get('n_authors', 'unknown')} authors, "
+                 f"flags: {', '.join((r.get('flags') or [])) or 'none'}): {r.get('canonical_pain', '')}")
+    for k, p in enumerate((report.get("pains") or []), 1):
+        f, sc, scan = p.get("fit") or {}, p.get("score") or {}, p.get("competitor_scan") or {}
+        L += ["", f"PAIN #{k}, cluster {f.get('cluster_id', 'unknown')}: {f.get('canonical_pain', '')}",
               f"- evidence score {f.get('evidence_score')} (rank {f.get('evidence_rank')}), "
               f"{sc.get('n_authors')} authors on {sc.get('n_platforms')} platform(s), "
               f"flags: {', '.join(f.get('flags') or []) or 'none'}",
@@ -51,16 +80,17 @@ def report_brief(report: dict, quotes_per_pain: int = 5) -> str:
               f"- fit {f.get('fit_score')}; MVP: {(f.get('mvp_proposal') or {}).get('form_factor')} - "
               f"{(f.get('mvp_proposal') or {}).get('description', '')}",
               f"- build hours: estimated {f.get('estimated_build_hours')} vs available {f.get('available_hours')}",
-              f"- fit scores: " + ", ".join(f"{d} {v['score']}/4" for d, v in (f.get('dimensions') or {}).items()),
-              f"- founder is missing: {', '.join(f.get('missing', [])) or 'nothing flagged'}"]
-        for e in sc.get("evidence", [])[:quotes_per_pain]:
-            L.append(f"  [{e['item_id']}] \"{e['quote'][:220]}\" (payment: {e.get('payment_signal', 'none')})")
-        comps = [r for r in (scan.get("matrix") or {}).get("rows", [])]
-        if comps:
-            L.append("- competitors: " + "; ".join(f"{c['name']} ({c['category']}, price: {c['price']})" for c in comps))
-        for g in scan.get("gaps", [])[:4]:
-            L.append(f"- unmet need in competitor reviews: {g['gap']} (\"{g['quote'][:120]}\")")
-        for c in p.get("counter_evidence", []):
+              f"- fit scores: " + ", ".join(f"{d} {v.get('score', 'unknown')}/4" for d, v in (f.get('dimensions') or {}).items()),
+              f"- founder is missing: {', '.join((f.get('missing') or [])) or 'nothing flagged'}"]
+        for e in (sc.get("evidence") or [])[:quotes_per_pain]:
+            if not e.get("item_id"):
+                continue
+            L.append(f"  [{e['item_id']}] \"{(e.get('quote') or '')[:220]}\" (payment: {e.get('payment_signal', 'none')})")
+        for ref, _, summary in competitor_rows(p):
+            L.append(f"- competitor {ref}: {summary}")
+        for g in (scan.get("gaps") or [])[:4]:
+            L.append(f"- unmet need in competitor reviews: {g.get('gap') or 'unknown'} (\"{(g.get('quote') or '')[:120]}\")")
+        for c in p.get("counter_evidence") or []:
             L.append(f"- counter-evidence: {c}")
     return "\n".join(L)
 
@@ -76,16 +106,16 @@ def clean_points(points: list[dict], idx: dict) -> tuple[list[dict], int]:
 
 
 def confirmed_brief(confirmed: dict, report: dict) -> str:
+    _, direction, signals = choose_style(report, confirmed["idea"])
     return (f"CONFIRMED IDEA (version {confirmed['idea_version']}):\n"
-            f"{json.dumps(confirmed['idea'], ensure_ascii=False)}\n\nVALIDATION REPORT:\n{report_brief(report)}")
+            f"{json.dumps(confirmed['idea'], ensure_ascii=False)}\n\nVALIDATION REPORT:\n{report_brief(report)}\n\n"
+            f"EDITORIAL DIRECTION: {direction}. Style signals: {signals}. Use signals for tone only.")
 
 
 E = html.escape
 
 BASE_CSS = """
 :root{--bg:#fbfaf7;--fg:#1d1d1f;--muted:#5f6368;--accent:#3d5afe;--card:#fff;--line:#e5e3dc;--warn:#b26a00}
-@media (prefers-color-scheme:dark){:root{--bg:#15161a;--fg:#ececec;--muted:#a0a4ab;--accent:#8c9eff;
---card:#1e2026;--line:#2e3138;--warn:#ffb74d}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);
 font:16px/1.55 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
 a{color:var(--accent)}.tag{font-size:12px;border:1px solid var(--line);border-radius:999px;padding:1px 8px;
@@ -93,14 +123,26 @@ color:var(--muted);white-space:nowrap}.assume{color:var(--warn);border-color:var
 """
 
 
+def safe_source_url(value: str) -> str:
+    try:
+        parsed = urlsplit(value)
+    except ValueError:
+        return ""
+    return value if parsed.scheme in {"http", "https"} and parsed.hostname else ""
+
+
 def sources_html(ids: list[str], idx: dict) -> str:
     if not ids:
         return ""
     def item(i):
         e = idx[i]
-        if not e["source_url"]:          # a pain cluster: name and author count
+        url = safe_source_url(e["source_url"])
+        if not url:
             return f'<li>{E(e["quote"][:220])} <span class="tag">{E(i)}</span></li>'
-        return (f'<li>"{E(e["quote"][:220])}" <a href="{E(e["source_url"])}" target="_blank" rel="noopener">'
+        return (f'<li>"{E(e["quote"][:220])}" <a href="{E(url)}" target="_blank" rel="noopener">'
                 f'source</a> <span class="tag">{E(e["platform"])}</span></li>')
-    items = "".join(item(i) for i in ids if i in idx)
+    ids = list(dict.fromkeys(i for i in ids if i in idx))
+    if not ids:
+        return ""
+    items = "".join(item(i) for i in ids)
     return f'<details class="src"><summary>Sources ({len(ids)})</summary><ul>{items}</ul></details>'
