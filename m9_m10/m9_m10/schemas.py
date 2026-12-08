@@ -84,6 +84,7 @@ class LandingOptions(Strict):
 
     announcement: Str(160) = ""
     breadcrumbs: list[PageLink] = Field(default_factory=list, max_length=4)
+    hero_image: ProductImage | None = None
     images: list[ProductImage] = Field(default_factory=list, max_length=6)
     product_action: PageLink | None = None
     offer: Offer | None = None

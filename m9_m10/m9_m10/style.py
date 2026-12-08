@@ -81,13 +81,13 @@ LANDING_DIRECTIONS = {
 
 LANDING_ART_DIRECTION = {
     "operations": ("Segoe UI / Aptos", "Segoe UI, Aptos, Arial, Microsoft YaHei, sans-serif",
-                   "Segoe UI, Arial, Microsoft YaHei, sans-serif", "流程轨道与节点"),
+                   "Segoe UI, Arial, Microsoft YaHei, sans-serif", "工作现场编辑摄影"),
     "community": ("Trebuchet MS / Verdana", "Trebuchet MS, Verdana, Microsoft YaHei, sans-serif",
-                  "Verdana, Microsoft YaHei, sans-serif", "社区关系与服务连接"),
+                  "Verdana, Microsoft YaHei, sans-serif", "生活场景摄影"),
     "studio": ("Georgia / Cambria", "Georgia, Cambria, Songti SC, SimSun, serif",
-               "Cambria, Georgia, Songti SC, SimSun, serif", "文档、照片与记录"),
+               "Cambria, Georgia, Songti SC, SimSun, serif", "静物或空间编辑摄影"),
     "field": ("Arial Narrow / Bahnschrift", "Arial Narrow, Bahnschrift, Arial, Microsoft YaHei, sans-serif",
-              "Bahnschrift, Arial, Microsoft YaHei, sans-serif", "网格地图与任务路线"),
+              "Bahnschrift, Arial, Microsoft YaHei, sans-serif", "现场纪实摄影"),
 }
 
 def style_css(report: dict, *, landing: bool = False) -> str:

@@ -36,7 +36,9 @@ Endpoints (plan's interface list, plus what the three layers need):
   GET  /api/usage                            LLM calls and tokens by purpose"""
 from __future__ import annotations
 
+import base64
 import json
+import os
 import logging
 import re
 from pathlib import Path
@@ -51,10 +53,12 @@ from pydantic import BaseModel, Field
 import m6_m7
 import m9_m10
 from m9_m10.style import LANDING_ART_DIRECTION
+from m9_m10.hero import hero_prompt
 from sv import pipeline
 from sv11.api import make_router as m11_router
 from sv11.config import Settings as M11Settings
 from sv.config import Settings
+from sv.m9_image import generate_hero_image
 from sv.accounts import LOCAL_USER, AccountError, Accounts
 from sv.llm import BudgetExceeded, StructureError
 from sv.i18n import IDEA_PROMPT, IDEA_QUESTIONS, detect_lang
@@ -697,10 +701,13 @@ def create_app(settings: Settings | None = None, llm_client=None, m11_settings: 
             raise HTTPException(404, "generation not found")
         return spaces.get(owner)
 
+    hero_model = os.getenv("M9_IMAGE_MODEL", "").strip()
+    hero_enabled = bool(hero_model and os.getenv("OPENAI_API_KEY", "").strip())
+
     def with_style(g, report, idea):
         key, direction, signals = m9_m10.choose_style(report, idea)
         typeface, _, _, graphic = LANDING_ART_DIRECTION[key]
-        return {**g, "style": {"key": key, "direction": direction, "signals": signals,
+        return {**g, "hero_enabled": hero_enabled, "style": {"key": key, "direction": direction, "signals": signals,
                                "typeface": typeface, "graphic": graphic}}
 
     @app.post("/api/generations", status_code=201)
@@ -743,6 +750,37 @@ def create_app(settings: Settings | None = None, llm_client=None, m11_settings: 
         edited = ws.store.save_generation(g["confirmed_id"], g["kind"], content, "edit", gid)
         return with_style(edited, rep, conf["idea"])
 
+    @app.post("/api/generations/{gid}/hero")
+    def make_hero(gid: str, ws: Workspace = Depends(current_ws)):
+        generation = need(ws.store.get_generation(gid), "generation")
+        if generation["kind"] != "landing":
+            raise HTTPException(400, "Hero images are for landing pages")
+        if not hero_enabled:
+            raise HTTPException(503, "Configure M9_IMAGE_MODEL and OPENAI_API_KEY to enable hero images")
+        options = generation["content"].get("page_options") or {}
+        if options.get("images") or options.get("hero_image"):
+            raise HTTPException(409, "This page already has publisher-supplied images")
+        key = f"m9-hero:{gid}"
+        with ws.lock:
+            if not ws.db.get_json("meta", "key", key):
+                conf = need(ws.store.get_confirmation(generation["confirmed_id"]), "confirmation")
+                rep = need(ws.store.get_report(conf["report_id"]), "report")["report"]
+                try:
+                    jpeg = generate_hero_image(hero_prompt(conf["idea"], rep), hero_model)
+                except Exception as exc:
+                    log.exception("M9 hero generation failed")
+                    raise HTTPException(502, "Image generation failed. The landing page remains available.") from exc
+                ws.db.put_json("meta", "key", key, {"jpeg": jpeg})
+        return {"url": f"/api/generations/{gid}/hero"}
+
+    @app.get("/api/generations/{gid}/hero")
+    def get_hero(gid: str):
+        ws = public_ws(gid)
+        need(ws.store.get_generation(gid), "generation")
+        image = need(ws.db.get_json("meta", "key", f"m9-hero:{gid}"), "hero image")
+        return Response(base64.b64decode(image["jpeg"]), media_type="image/jpeg",
+                        headers={"Cache-Control": "public, max-age=86400", "X-Content-Type-Options": "nosniff"})
+
     @app.get("/api/generations/{gid}/html", response_class=HTMLResponse)
     def render(gid: str, version: int | None = None):
         """Public by link: the landing page is shown to potential customers, the deck to an audience."""
@@ -752,7 +790,9 @@ def create_app(settings: Settings | None = None, llm_client=None, m11_settings: 
         rep = ws.store.get_report(conf["report_id"])["report"]
         rep = {**rep, "idea": conf["idea"]}
         if g["kind"] == "landing":
-            return m9_m10.render_landing(g["content"], rep, gid)
+            hero = ws.db.get_json("meta", "key", f"m9-hero:{gid}")
+            url = f"/api/generations/{gid}/hero" if hero else ""
+            return m9_m10.render_landing(g["content"], rep, gid, generated_hero_url=url)
         return m9_m10.render_pitch(g["content"], rep)
 
     @app.post("/api/generations/{gid}/signups", status_code=201)
