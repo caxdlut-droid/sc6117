@@ -221,6 +221,13 @@ class AdaptiveGenerationTests(unittest.TestCase):
                 self.assertIn('src="/image.jpg"', with_photo)
                 self.assertIn(f"--display:{font},", rendered)
 
+    def test_ci_landing_selects_its_own_palette_without_changing_pitch(self):
+        from m9_m10.style import style_css
+
+        report = {"idea": {"problem": "Flaky tests block merges", "solution": "Find tests from CI history"}}
+        self.assertIn("--bg:#101124", style_css(report, landing=True))
+        self.assertNotIn("--bg:#101124", style_css(report))
+
     def test_thin_pitch_gets_report_support_without_inventing_market_metrics(self):
         from copy import deepcopy
 

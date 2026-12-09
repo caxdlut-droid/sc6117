@@ -90,14 +90,40 @@ LANDING_ART_DIRECTION = {
               "Bahnschrift, Arial, Microsoft YaHei, sans-serif", "现场纪实摄影"),
 }
 
+# Background, surface, ink, secondary ink, accent, tint, border, warning, CTA ink.
+LANDING_PALETTES = {
+    "operations": ("#081917", "#102923", "#effcf8", "#b6d9cf", "#65f1b0", "#163c31", "#366052", "#ffce89", "#09241b"),
+    "community": ("#fff8f5", "#ffffff", "#301b29", "#675060", "#8b3157", "#f8d7ce", "#d9aab6", "#914609", "#ffffff"),
+    "studio": ("#f4f6ff", "#ffffff", "#18203e", "#4e567b", "#434db4", "#dfe5ff", "#aeb9e4", "#844600", "#ffffff"),
+    "field": ("#091724", "#102438", "#f1f8ff", "#bbd1e8", "#75d8ff", "#133753", "#476785", "#ffcf80", "#102438"),
+    "developer": ("#101124", "#1b1b34", "#f6f3ff", "#cec8e5", "#c5a8ff", "#322452", "#625287", "#ffcb83", "#21113a"),
+}
+
+
+def landing_palette(report: dict, theme: str) -> str:
+    idea = report.get("idea") or {}
+    context = " ".join(str(idea.get(key) or "") for key in ("target_customer", "problem", "solution"))
+    if re.search(r"\b(?:CI pipelines?|flaky tests?|debugging|continuous integration|developer tools?)\b|持续集成|测试流水线",
+                 context, re.IGNORECASE):
+        return "developer"
+    return theme
+
+
 def style_css(report: dict, *, landing: bool = False) -> str:
     key, _, _ = choose_style(report)
     _, _, _, accent, tint, bg = STYLES[key]
     typeface = "Georgia, serif" if key in {"community", "studio"} else "system-ui, sans-serif"
     body_type = "system-ui, sans-serif"
+    silhouette = {"studio": "34px", "operations": "12px", "community": "42px", "field": "4px"}
     if landing:
         _, typeface, body_type, _ = LANDING_ART_DIRECTION[key]
-    silhouette = {"studio": "34px", "operations": "12px", "community": "42px", "field": "4px"}
+        palette = landing_palette(report, key)
+        bg, card, fg, muted, accent, tint, line, warn, button_ink = LANDING_PALETTES[palette]
+        dark = palette in {"operations", "field", "developer"}
+        return (f":root{{--accent:{accent};--tint:{tint};--bg:{bg};--fg:{fg};--muted:{muted};--card:{card};"
+                f"--line:{line};--warn:{warn};--display:{typeface};--body-type:{body_type};"
+                f"--surface-radius:{silhouette[key]};--button-ink:{button_ink};"
+                f"color-scheme:{'dark' if dark else 'light'}}}")
     return (f":root{{--accent:{accent};--tint:{tint};--bg:{bg};--fg:#161c21;"
             f"--muted:#45525b;--card:#fff;--line:#b9c3c9;--warn:#844600;"
             f"--display:{typeface};--body-type:{body_type};--surface-radius:{silhouette[key]};--button-ink:#fff}}"
