@@ -752,10 +752,10 @@ async function showReport(rid) {
   remember(s);
   const ic = rep.idea_check || {};
   let h = `<p>Report <b>${esc(rid)}</b> for idea v${r.idea_version}. Evidence check: ${verdictTag(ic.verdict)} · ${ic.matched_authors ?? 0} authors state this problem.</p>`;
-  if (r.style) h += `<details class="pain"><summary>落地页版式 · ${esc(r.style.key)}</summary>
-    <p>${esc(r.style.signals)}</p><p>字体 · ${esc(r.style.typeface)}　图形 · ${esc(r.style.graphic)}</p></details>`;
+  if (r.style) h += `<details class="pain"><summary>Landing page style · ${esc(r.style.key)}</summary>
+    <p>${esc(enStyle(r.style.signals))}</p><p>Typeface · ${esc(r.style.typeface)} · Imagery · ${esc(enStyle(r.style.graphic))}</p></details>`;
   const cov = rep.evidence_coverage;
-  if (cov && cov.status === 'insufficient') h += `<p class="warn"><b>Evidence coverage insufficient (证据覆盖不足).</b> ${esc(cov.note || '')}</p>`;
+  if (cov && cov.status === 'insufficient') h += `<p class="warn"><b>Evidence coverage insufficient.</b> ${esc(cov.note || '')}</p>`;
   if (cov && cov.status !== 'covered') (cov.messages || []).forEach(m => { h += `<p class="warn">${esc(m)}</p>`; });
   if (cov && cov.status === 'sufficient') h += `<p class="muted">Collected ${cov.found} posts for this idea (${cov.new_posts} new) before analysing.</p>`;
   const pf = rep.idea && rep.idea.pivot_from, prev = rep.previous;
@@ -1051,6 +1051,13 @@ $('confirmBtn').onclick = async () => {
 };
 
 // ---------------- generation (layer 3)
+// The M9/M10 style picker (m9_m10/style.py) labels its reasons in Chinese; show them in English on this page.
+const STYLE_EN = {'M4 产品形态': 'M4 product form', 'M1 目标用户与方案': 'M1 target user and solution', 'M2 用户场景': 'M2 user situations',
+  'M3 证据相关性': 'M3 evidence relevance', 'M5 对标与差异': 'M5 competitors and gaps', 'M1 创始人背景': 'M1 founder background',
+  '报告未给出明确的产品形态或使用场景': 'the report names no clear product form or usage context',
+  '工作现场编辑摄影': 'editorial workplace photography', '生活场景摄影': 'everyday-life photography',
+  '静物或空间编辑摄影': 'editorial still-life or interior photography', '现场纪实摄影': 'on-site documentary photography'};
+const enStyle = t => Object.entries(STYLE_EN).reduce((x, [zh, en]) => x.split(zh).join(en), String(t ?? ''));
 function showGen() {
   const landing = $('gen_landing');
   if (landing && landing.dataset.confirmedId !== CONF.id) landing.remove();
@@ -1091,25 +1098,25 @@ function renderGen(box, g) {
   box.innerHTML = `<h3>${g.kind === 'landing' ? 'Landing page (M9)' : 'Pitch deck (M10)'} · version ${g.version} of ${g.versions} (${esc(g.source)})</h3>
     <div class="row"><a class="tag" target="_blank" href="/api/generations/${esc(g.id)}/html">Open preview</a>
     <button data-a="regen">Regenerate</button>
-    ${g.kind === 'landing' && g.hero_enabled ? '<button data-a="hero">生成主视觉</button>' : ''} ${g.kind === 'landing' ? '<button data-a="stats">Sign-ups</button>' : ''}</div>
-    ${g.style ? `<p class="muted">Style · ${esc(g.style.direction)} <small>(${esc(g.style.signals)})</small>
-       ${g.kind === "landing" ? `<br>字体 · ${esc(g.style.typeface)}　图形 · ${esc(g.style.graphic)}` : ""}</p>` : ''}
+    ${g.kind === 'landing' && g.hero_enabled ? '<button data-a="hero">Generate hero image</button>' : ''} ${g.kind === 'landing' ? '<button data-a="stats">Sign-ups</button>' : ''}</div>
+    ${g.style ? `<p class="muted">Style · ${esc(g.style.direction)} <small>(${esc(enStyle(g.style.signals))})</small>
+       ${g.kind === "landing" ? `<br>Typeface · ${esc(g.style.typeface)} · Imagery · ${esc(enStyle(g.style.graphic))}` : ""}</p>` : ''}
     ${checks.length ? `<p class="muted">Checks: ${checks.map(esc).join('; ')}</p>` : ''}
     <details><summary>Edit copy (JSON)</summary><textarea rows="14">${esc(JSON.stringify(copy, null, 2))}</textarea>
     </details>
-    ${g.kind === 'landing' ? `<details><summary>商品素材与转化设置</summary>
-    <p class="muted">填写已确认的内容。链接用 {"label":"名称","url":"https://…"}，图片用 {"url":"https://…","alt":"图片说明"}，优惠用 {"description":"活动说明","code":"实际优惠码"}，常见问题用 {"question":"问题","answer":"回答"}。空项不会显示。</p>
-    <textarea data-a="options" aria-label="商品素材与转化设置" rows="12">${esc(JSON.stringify({...options, ...page_options}, null, 2))}</textarea></details>` : ''}
+    ${g.kind === 'landing' ? `<details><summary>Product assets and conversion settings</summary>
+    <p class="muted">Fill in confirmed details only. Links: {"label":"Name","url":"https://…"}; images: {"url":"https://…","alt":"Image description"}; offer: {"description":"What the offer is","code":"Real discount code"}; FAQ: {"question":"Question","answer":"Answer"}. Empty fields are not shown.</p>
+    <textarea data-a="options" aria-label="Product assets and conversion settings" rows="12">${esc(JSON.stringify({...options, ...page_options}, null, 2))}</textarea></details>` : ''}
     <div class="row"><button class="primary" data-a="save">Save as new version</button></div><div class="muted" data-a="out"></div>`;
   const out = box.querySelector('[data-a="out"]');
   box.querySelector('[data-a="regen"]').onclick = () => generate(g.kind, true);
   const hero = box.querySelector('[data-a="hero"]');
   if (hero) hero.onclick = async () => {
     hero.disabled = true;
-    out.textContent = '正在根据已确认的想法生成主视觉…';
+    out.textContent = 'Generating a hero image from the confirmed idea…';
     try {
       await api('POST', `/api/generations/${g.id}/hero`);
-      out.textContent = '主视觉已生成，重新打开或刷新预览即可查看。';
+      out.textContent = 'Hero image ready: reopen or refresh the preview to see it.';
     } catch (e) {
       out.textContent = e.message;
     } finally { hero.disabled = false; }
