@@ -38,22 +38,33 @@ def check_landing(content: dict, idx: dict) -> dict:
     return content
 
 
-def _report_numbers(report: dict) -> str:
-    pains = report.get("pains") or []
-    platforms = {entry["platform"] for pain in pains
-                 for entry in (pain.get("score") or {}).get("evidence") or [] if entry.get("platform")}
-    competitors = {row["name"].strip().casefold() for pain in pains
-                   for row in ((pain.get("competitor_scan") or {}).get("matrix") or {}).get("rows") or []
-                   if row.get("name")}
-    stats = (
-        ((report.get("traceability") or {}).get("raw_posts"), "public posts and reviews analysed"),
-        ((report.get("idea_check") or {}).get("matched_authors"), "people describe this exact problem"),
-        (len(platforms), "source platforms quoted"),
-        (len(competitors), "competitors reviewed"),
-    )
-    cells = "".join(f'<div><dt>{label}</dt><dd>{value:,}</dd></div>'
-                    for value, label in stats if isinstance(value, int) and value > 0)
-    return f'<dl class="report-stats" aria-label="Report evidence at a glance">{cells}</dl>' if cells else ""
+def _visitor_summary(content: dict, report: dict) -> str:
+    """Summarize what a visitor can do and what the team is still validating."""
+    idea = report.get("idea") or {}
+    audience = (idea.get("target_customer") or "").strip()
+    trial = (content.get("solution") or "").strip()
+    items = [("Who it’s for", audience, ""), ("What you can try", trial, "")]
+
+    nearest = (report.get("idea_check") or {}).get("nearest") or []
+    matched = {row["cluster_id"] for row in nearest
+               if row.get("cluster_id") and row.get("relation") == "same_problem"}
+    for pain in report.get("pains") or []:
+        fit = pain.get("fit") or {}
+        if not (fit.get("matches_idea") or fit.get("idea_relation") == "same_problem"
+                or fit.get("cluster_id") in matched):
+            continue
+        gaps = (pain.get("competitor_scan") or {}).get("gaps") or []
+        gap = next((gap for gap in gaps if (gap.get("gap") or "").strip()), None)
+        if gap:
+            items.append(("What we’re validating", gap["gap"], safe_source_url(gap.get("source_url") or "")))
+            break
+
+    cells = []
+    for label, detail, url in items:
+        if detail and detail.casefold() not in {"unknown", "to be validated", "solution to be validated", "待验证", "方案待验证"}:
+            source = f' <a href="{E(url)}" target="_blank" rel="noopener">Source</a>' if url else ""
+            cells.append(f'<div><dt>{label}</dt><dd>{E(detail)}{source}</dd></div>')
+    return f'<dl class="visitor-summary" aria-label="Is this for me?">{"".join(cells)}</dl>' if cells else ""
 
 
 def _featured_quotes(points: list[dict], idx: dict, limit: int) -> str:
@@ -155,7 +166,7 @@ def render_landing(content: dict, report: dict, gen_id: str, api_base: str = "",
 <p class="landing-eyebrow">Our approach</p><h2>A better way with {name}</h2><p>{solution}</p>{steps}</div></section>"""
     else:
         main = f"""<section id="approach" class="editorial-method"><div><p class="landing-eyebrow">Our approach</p><h2>A better way with {name}</h2><p>{solution}</p></div>{steps}</section>"""
-    report_numbers = _report_numbers(report)
+    visitor_summary = _visitor_summary(content, report)
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>{name} · {E(content['headline'])}</title>
 <meta name="description" content="{E(content['subheadline'])}">
@@ -165,7 +176,7 @@ def render_landing(content: dict, report: dict, gen_id: str, api_base: str = "",
 <nav aria-label="Page sections"><a href="#problem">Problem</a><a href="#approach">How it works</a><a href="#pricing">Pricing</a></nav>
 {nav_action}</div></header><div class="wrap">
 {extras['breadcrumbs']}
-<main class="{'preview-has-gallery' if hero_media or quotes else ''}">{product_hero}{report_numbers}{evidence}{main}
+<main class="{'preview-has-gallery' if hero_media or quotes else ''}">{product_hero}{visitor_summary}{evidence}{main}
 {difference_section(options)}
 <div class="layout"><section id="pricing"><h2>Pricing</h2><p class="price">{E(content['pricing']['text'])}</p>
 <p><span class="tag assume">proposed price - assumption, not yet validated</span></p></section>

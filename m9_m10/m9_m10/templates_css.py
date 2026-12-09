@@ -87,10 +87,12 @@ background:radial-gradient(ellipse at top right,var(--tint),transparent 70%),var
 .featured-quotes blockquote{min-width:0;margin:0;padding:14px 16px;background:var(--card);border:1px solid var(--line);border-radius:12px}
 .featured-quotes blockquote p::before{content:'“';color:var(--accent);font-size:1.55em;font-weight:800;margin-right:4px}
 .featured-quotes footer{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;margin-top:6px;font-size:.8rem;color:var(--muted)}
-.report-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:12px;margin:18px 0;
-padding:clamp(14px,3vw,32px);background:color-mix(in srgb,var(--tint) 60%,var(--bg));border-radius:12px}
-.report-stats>div{display:flex;flex-direction:column-reverse;justify-content:start;min-width:0}
-.report-stats dt{font-size:.85rem;color:var(--muted)}.report-stats dd{margin:0;color:var(--accent);font-size:clamp(1.45rem,3vw,2.5rem);font-weight:800}
+.visitor-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));
+gap:clamp(14px,3vw,28px);margin:18px 0;padding:clamp(16px,3vw,28px);
+background:color-mix(in srgb,var(--tint) 48%,var(--bg));border-radius:12px}
+.visitor-summary>div{min-width:0}
+.visitor-summary dt{font-weight:750;color:var(--accent);margin-bottom:5px}
+.visitor-summary dd{margin:0;font-size:.94rem}
 .problem .pts{display:grid;gap:10px;min-width:0}
 .pts .pain-card{min-width:0;padding:13px;background:var(--card);border:1px solid var(--line);border-radius:10px}
 .pain-card p{margin:0 0 8px}.pain-card .tag{display:inline-block}.pain-card ul{padding-inline-start:1.25em}
@@ -106,7 +108,7 @@ padding:clamp(14px,3vw,32px);background:color-mix(in srgb,var(--tint) 60%,var(--
 .masthead{gap:10px}.masthead .brand{font-size:.92rem;gap:8px}
 .masthead .mark{width:28px;height:28px}
 .masthead>a{font-size:.78rem;max-width:36%}
-.landing-nav nav{display:none}.report-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+.landing-nav nav{display:none}.visitor-summary{grid-template-columns:minmax(0,1fr)}
 .hero,.editorial-method,.problem,.layout,.workflow-title{grid-template-columns:minmax(0,1fr);gap:16px}
 .hero{padding-block:30px}
 .field-spec{border-inline-start:0;border-top:1px solid var(--line);padding:16px 0 0}
