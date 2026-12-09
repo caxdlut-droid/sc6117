@@ -87,6 +87,17 @@ class LandingTests(unittest.TestCase):
             m9_m10.validate_edit("landing", {"headline": "only"}, REPORT)
 
 
+    def test_hero_combines_photo_with_sourced_quotes_and_report_counts(self):
+        report = {**REPORT, "traceability": {"raw_posts": 23}}
+        content = m9_m10.generate(FakeLLM(LANDING), "landing", CONFIRMED, report)
+        html = m9_m10.render_landing(content, report, "sample", generated_hero_url="/image.jpg")
+        self.assertIn('src="/image.jpg"', html)
+        self.assertIn('class="featured-quotes"', html)
+        self.assertIn("https://x/1", html)
+        self.assertIn("<dd>23</dd>", html)
+        self.assertIn('href="#problem"', html)
+        self.assertNotIn("made_up", html)
+
     def test_storefront_fields_are_optional_validated_and_escaped(self):
         c = m9_m10.generate(FakeLLM(LANDING), "landing", CONFIRMED, REPORT)
         bare = m9_m10.render_landing(c, REPORT, "gen_1")
@@ -103,7 +114,7 @@ class LandingTests(unittest.TestCase):
         }
         updated = m9_m10.validate_edit("landing", dict(c, page_options=options), REPORT)
         page = m9_m10.render_landing(updated, REPORT, "gen_1")
-        self.assertLess(page.index('class="announcement"'), page.index('class="masthead"'))
+        self.assertLess(page.index('class="announcement"'), page.index('class="landing-nav"'))
         for text in ('aria-label="Breadcrumb"', 'Ring &quot;detail&quot;', 'id="copy-offer"',
                      'Welcome &lt;script&gt;', 'https://store.example/ring', 'Made to order', 'What is the fit?'):
             self.assertIn(text, page)

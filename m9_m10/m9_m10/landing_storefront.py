@@ -97,7 +97,7 @@ STOREFRONT_CSS = """
 .offer code{user-select:all}.offer small{display:block}.offer p{margin-bottom:4px}
 @media(min-width:741px){
  body[data-style=community] .product-hero:has(.editorial-image){grid-template-columns:minmax(0,.88fr) minmax(0,1.12fr)}
- body[data-style=community] .editorial-image{grid-column:2;grid-row:1}
+ body[data-style=community] .product-hero:has(.editorial-image) .hero-proof{grid-column:2;grid-row:1}
  body[data-style=community] .product-hero:has(.editorial-image) .intro{grid-column:1;grid-row:1}
  body[data-style=studio] .editorial-image img{border-radius:6px}
 }

@@ -6,7 +6,10 @@ M9_SYSTEM = """You write the copy for a one-page customer landing page from a
 CONFIRMED founder idea and its validation report. Audience: potential customers.
 Rules:
 - Use the idea's target customer, problem and solution; ground "problem_points" in the
-  report's evidence (see Citations).
+  report's evidence (see Citations). Lead with the pain a customer recognises in
+  their day-to-day work, and cite the original feedback item when available so
+  the landing page can show the user's exact words and source. Treat competitor
+  feedback as evidence of a pain, not a testimonial about this product.
 - No invented facts, numbers, testimonials, user counts or partner names.
 - "pricing": propose a simple price for a first test and set is_assumption true; if the
   report shows what users said about paying, follow it (e.g. one-time instead of
