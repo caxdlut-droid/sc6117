@@ -93,7 +93,9 @@ class LandingTests(unittest.TestCase):
         html = m9_m10.render_landing(content, report, "sample", generated_hero_url="/image.jpg")
         self.assertIn('src="/image.jpg"', html)
         self.assertNotIn('class="featured-quotes"', html)
-        self.assertIn("<blockquote>I track bills by hand</blockquote>", html)
+        self.assertIn('<q>I track bills by hand</q>', html)
+        self.assertNotIn("Read original feedback", html)
+        self.assertNotIn("<summary>Sources", html)
         self.assertIn('class="problem-response"', html)
         self.assertIn("https://x/1", html)
         self.assertIn("Who it’s for", html)
@@ -107,6 +109,20 @@ class LandingTests(unittest.TestCase):
         self.assertLess(html.index('id="problem"'), html.index('id="approach"'))
         self.assertLess(html.index('id="approach"'), html.index('id="pricing"'))
         self.assertNotIn("made_up", html)
+
+    def test_full_quote_and_specific_response_share_one_pain_card(self):
+        from copy import deepcopy
+
+        report = deepcopy(REPORT)
+        quote = "I track bills by hand. " * 12 + "<full ending>"
+        report["pains"][0]["score"]["evidence"][0]["quote"] = quote
+        content = m9_m10.generate(FakeLLM(LANDING), "landing", CONFIRMED, report)
+        content["problem_points"][0]["response"] = "Record each payment in the shared ledger."
+        page = m9_m10.render_landing(content, report, "sample")
+        first = page.split('<li class="pain-card">', 2)[1]
+        self.assertIn(quote.replace("<", "&lt;").replace(">", "&gt;"), first)
+        self.assertIn("Record each payment in the shared ledger.", first)
+        self.assertNotIn("<details", first)
 
     def test_summary_uses_only_gaps_matched_to_current_idea(self):
         report = {**REPORT, "pains": [

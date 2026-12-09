@@ -7,6 +7,10 @@ CONFIRMED founder idea and its validation report. Audience: potential customers.
 Rules:
 - Use the idea's target customer, problem and solution; ground "problem_points" in the
   report's evidence (see Citations).
+- For each problem point, write a distinct response describing how the confirmed
+  solution addresses that specific pain. Leave response null when the confirmed
+  solution does not address it. Put the most directly relevant user quote first
+  in evidence_ids. Do not invent quotes or capabilities.
 - No invented facts, numbers, testimonials, user counts or partner names.
 - "pricing": propose a simple price for a first test and set is_assumption true; if the
   report shows what users said about paying, follow it (e.g. one-time instead of

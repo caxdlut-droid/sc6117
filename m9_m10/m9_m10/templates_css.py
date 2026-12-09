@@ -90,7 +90,7 @@ background:color-mix(in srgb,var(--tint) 48%,var(--bg));border-radius:12px}
 .visitor-summary>div{min-width:0}
 .visitor-summary dt{font-weight:750;color:var(--accent);margin-bottom:5px}
 .visitor-summary dd{margin:0;font-size:.94rem}
-.problem-response{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start;
+.problem-response{display:grid;grid-template-columns:minmax(0,1fr);align-items:start;
 gap:clamp(18px,4vw,54px);padding:clamp(22px,5vw,56px) 0;border-block:1px solid var(--line)}
 .problem-response .pts{display:grid;gap:10px;margin-top:16px;min-width:0}
 .problem-response .hero,.problem-response .editorial-method{display:block;margin:0;padding:0;border:0}
@@ -100,7 +100,14 @@ gap:clamp(18px,4vw,54px);padding:clamp(22px,5vw,56px) 0;border-block:1px solid v
 .problem-response .editorial-method .capabilities{margin-top:12px}
 .problem-response .capabilities{grid-template-columns:minmax(0,1fr)}
 .problem-response .workflow .capabilities li{border-inline-end:0}
-.pain-card blockquote{margin:8px 0;padding:4px 10px;border-inline-start:2px solid var(--accent);color:var(--muted);font-size:.92rem}
+.pain-card{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+.pain-card:has(.pain-answer){grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.pain-card blockquote{margin:8px 0;padding:4px 10px;border-inline-start:2px solid var(--accent);color:var(--muted);font-size:.92rem;white-space:pre-wrap}
+.pain-card blockquote:first-child{margin-top:0}
+.pain-answer{padding:12px 14px;background:color-mix(in srgb,var(--tint) 55%,var(--card));border-radius:8px}
+.pain-answer h3{color:var(--accent);font-size:.9rem;margin-bottom:6px}
+.pain-answer p:last-child{margin-bottom:0}
+@media(max-width:740px){.pain-card:has(.pain-answer){grid-template-columns:minmax(0,1fr)}}
 .pts .pain-card{min-width:0;padding:13px;background:var(--card);border:1px solid var(--line);border-radius:10px}
 .pain-card p{margin:0 0 8px}.pain-card .tag{display:inline-block}.pain-card ul{padding-inline-start:1.25em}
 .editorial-method,.workflow,.service-panel{border-radius:var(--surface-radius)}
