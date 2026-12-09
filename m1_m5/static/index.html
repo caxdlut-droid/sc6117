@@ -195,6 +195,54 @@ pre{white-space:pre-wrap;word-break:break-word;font-size:13px}
 .qr{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.qr button{border-radius:999px;font-size:14px;padding:5px 14px}
 .qr button:disabled{opacity:.45}
 #validate{display:block;width:100%;margin-top:10px;padding:11px;border-radius:14px;font-weight:600;font-size:15px}
+
+/* ================= evidence scorer dashboard */
+.evd{--c0:#d9d3ff;--c1:#ffd6a8;--c2:#ffc8ea;--c3:#c7ecd9;--c4:#cfe0ff;margin-top:8px}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .evd{--c0:#3b3566;--c1:#5a3f22;--c2:#5a2b4a;--c3:#24483a;--c4:#2a3b5e}}
+:root[data-theme="dark"] .evd{--c0:#3b3566;--c1:#5a3f22;--c2:#5a2b4a;--c3:#24483a;--c4:#2a3b5e}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:6px 0 16px}
+.kpi{display:flex;gap:12px;align-items:center;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:12px;padding:12px 14px}
+.kpi .ki{display:grid;place-items:center;width:40px;height:40px;border-radius:10px;background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent);flex:none}
+.kpi small{display:block;color:var(--muted);font-size:12px}.kpi b{font-size:22px;line-height:1.2;text-transform:capitalize}
+.kpi.good{border-left-color:var(--ok)}.kpi.good .ki{color:var(--ok);background:color-mix(in srgb,var(--ok) 14%,transparent)}
+.kpi.warn{border-left-color:var(--warn)}.kpi.warn .ki{color:var(--warn);background:color-mix(in srgb,var(--warn) 14%,transparent)}
+.kpi.bad{border-left-color:var(--bad)}.kpi.bad .ki{color:var(--bad);background:color-mix(in srgb,var(--bad) 14%,transparent)}
+.evd h3.sec{font-size:16px;margin:18px 0 10px}.evd h3.sec .muted{font-size:13px;font-weight:400}
+.pcs{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:14px;align-items:start}
+.pc{border-radius:16px;background:var(--card);border:1px solid var(--line);overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,.04)}
+.pc>header,.pc>h3,.pc>.chips{background:var(--pc)}
+.pc.c0{--pc:var(--c0)}.pc.c1{--pc:var(--c1)}.pc.c2{--pc:var(--c2)}.pc.c3{--pc:var(--c3)}.pc.c4{--pc:var(--c4)}
+.pc>header{display:flex;justify-content:space-between;align-items:center;padding:12px 14px 0}
+.pc .rk{display:grid;place-items:center;min-width:36px;height:36px;border-radius:50%;background:var(--card);font-weight:700;font-size:14px}
+.pc .cb{text-align:right}.pc .cb b{display:block;font-size:26px;line-height:1}.pc .cb small{font-size:11px;color:color-mix(in srgb,var(--fg) 65%,transparent)}
+.pc>h3{margin:0;padding:8px 14px 6px;font-size:15px;line-height:1.4}
+.pc>.chips{display:flex;flex-wrap:wrap;gap:5px;padding:0 14px 12px}
+.pc .chip{font-size:12px;background:color-mix(in srgb,var(--card) 75%,transparent);border:0;border-radius:999px;padding:2px 9px}
+.pc .chip.fl{background:none;border:1px dashed color-mix(in srgb,var(--fg) 35%,transparent)}
+.pc .body{padding:12px 14px 14px;display:grid;gap:10px}
+.pc .body .chips{display:flex;flex-wrap:wrap;gap:5px}.pc .body .chip{background:var(--bg);border:1px solid var(--line)}
+.lbl{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+.sbs{display:grid;gap:5px}
+.sb{display:grid;grid-template-columns:72px 1fr 36px;align-items:center;gap:8px;font-size:12.5px}
+.sb i,.hrs i{display:block;height:6px;border-radius:3px;background:var(--bg);overflow:hidden}
+.sb i b,.hrs i b{display:block;height:100%;border-radius:3px;background:var(--accent)}
+.sb em{font-style:normal;color:var(--muted);text-align:right;font-variant-numeric:tabular-nums}
+.mvp p{margin:3px 0 6px;font-size:14px}
+.hrs{display:grid;gap:4px;font-size:12.5px;color:var(--muted)}.hrs.over i b{background:var(--bad)}.hrs.over span{color:var(--bad)}
+.bubs{display:grid;gap:10px}
+.bub{position:relative;margin:0 0 0 6px;background:var(--bg);border:1px solid var(--line);border-radius:14px 14px 14px 4px;padding:10px 12px}
+.bub::before{content:"";position:absolute;left:-7px;bottom:-1px;width:12px;height:12px;background:var(--bg);border-left:1px solid var(--line);border-bottom:1px solid var(--line);border-bottom-left-radius:12px;clip-path:polygon(0 0,100% 100%,0 100%)}
+.bub blockquote{margin:0;padding:0;border:0;color:var(--fg);font-size:14px;line-height:1.5}
+.bub figcaption{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;margin-top:6px;font-size:12px;color:var(--muted)}
+.bub .pf{font-weight:600;color:var(--fg)}
+.bub .emo{color:var(--accent);letter-spacing:1px}.bub .emo i{font-style:normal;color:var(--line)}
+.bub .pay{border:1px solid var(--line);border-radius:999px;padding:0 7px}
+.bub a{margin-left:auto;color:var(--accent);text-decoration:none}
+.pc details summary{cursor:pointer;font-size:13px;color:var(--muted)}.pc details ul{margin:6px 0 0;padding-left:18px;font-size:13px}
+.cps{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}
+.cp{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;display:grid;gap:6px;align-content:start}
+.cp>b{font-size:14px}.cp .muted{font-size:12px}
+@media (max-width:899px){.pcs{grid-template-columns:1fr}.kpis{grid-template-columns:1fr 1fr}.kpi b{font-size:18px}}
 </style>
 </head>
 <body>
@@ -566,6 +614,7 @@ $('validate').onclick = async () => {
 };
 const STEP_ORDER = ['collect', 'extract', 'cluster', 'score', 'idea_check', 'probe', 'probe_answer', 'match', 'compete', 'report'];
 const OPTIONAL_STEPS = ['collect', 'probe', 'probe_answer'];   // shown only when the run uses them
+const HIDDEN_STEPS = ['probe', 'probe_answer'];   // follow-up questions run in the background but are not shown
 const STEP_TEXT = {plan: 'choosing search terms', find_apps: 'finding related apps', 'fetch:hackernews': 'fetching Hacker News',
   'fetch:googleplay': 'fetching Google Play reviews', 'fetch:appstore': 'fetching App Store reviews',
   'fetch:reddit': 'fetching Reddit posts', 'fetch:stackexchange': 'fetching Stack Exchange questions',
@@ -573,7 +622,7 @@ const STEP_TEXT = {plan: 'choosing search terms', find_apps: 'finding related ap
 function renderTask(t) {
   const last = {};
   t.stages.forEach(x => { last[x.stage] = x; });
-  const steps = STEP_ORDER.filter(n => !OPTIONAL_STEPS.includes(n) || last[n] || t.current === n || (n === 'collect' && t.collect) || (n !== 'collect' && t.probe)).map(n => {
+  const steps = STEP_ORDER.filter(n => !HIDDEN_STEPS.includes(n)).filter(n => !OPTIONAL_STEPS.includes(n) || last[n] || t.current === n || (n === 'collect' && t.collect) || (n !== 'collect' && t.probe)).map(n => {
     const x = last[n];
     const cls = n === t.current && t.status === 'running' ? 'run' : !x ? '' : !x.ok ? 'fail' : x.skipped ? 'skip' : 'done';
     return `<span class="${cls}" title="${x && x.error ? esc(x.error) : ''}">${esc(n)}${cls === 'run' ? ' …' : ''}</span>`;
@@ -593,14 +642,6 @@ function renderTask(t) {
     if (c.status === 'insufficient' && c.note) h += `<p class="warn"><b>${esc(c.note)}</b></p>`;
   }
   if (t.preview && t.status === 'running') h += previewHtml(t.preview);
-  const pr = t.probe;
-  if (pr) {
-    h += `<div><b>Follow-up questions</b> (the agent asks what the first analysis left open, then searches for each)` +
-      (pr.step && pr.step !== 'done' ? ` · ${pr.step === 'plan' ? 'choosing questions' : 'searching ' + esc(pr.step.split(':')[1] || '')}` : '') + '</div>';
-    if (pr.status === 'failed') h += `<p class="warn">Could not plan follow-up questions (${esc(pr.error || '')}); the report uses the first analysis.</p>`;
-    (pr.questions || []).forEach(q => { h += `<p class="muted">${esc(q.id)} (${esc(q.kind)}): ${esc(q.question)} · ${q.collected ?? 0} posts found, ${q.new ?? 0} new</p>`; });
-    if (pr.status === 'nothing_to_check') h += '<p class="muted">Nothing needed checking.</p>';
-  }
   t.stages.filter(x => !x.ok).forEach(x => { h += `<p class="bad">${esc(x.stage)} failed: ${esc(x.error || '')}</p>`; });
   if (t.error && !t.stages.some(x => !x.ok)) h += `<p class="bad">${esc(t.error)}</p>`;
   $('task').innerHTML = h;
@@ -656,43 +697,67 @@ async function showReport(rid) {
     (prev ? `<table class="src"><tr><th></th><th>evidence check</th><th>authors stating the problem</th><th>top pain</th></tr>` +
       `<tr><td>before (v${prev.idea_version})</td><td>${verdictTag(prev.verdict)}</td><td>${prev.matched_authors}</td><td>${esc(prev.top_pain || '-')}</td></tr>` +
       `<tr><td>after (v${r.idea_version})</td><td>${verdictTag(ic.verdict)}</td><td>${ic.matched_authors ?? 0}</td><td>${esc(rep.pains[0]?.fit?.canonical_pain || '-')}</td></tr></table>` : '') + '</div>';
-  const probes = rep.probes;
-  if (probes && (probes.questions || []).length) {
-    h += '<div class="pain"><h3>Follow-up questions (agent step)</h3>';
-    for (const q of probes.questions) {
-      const cls = q.status === 'answered' ? 'good' : q.status === 'inconclusive' ? 'warn' : 'bad';
-      h += `<p><b>${esc(q.id)}</b> <span class="tag">${esc(q.kind)}</span> ${esc(q.question)}<br><span class="muted">Why: ${esc(q.why || '')} · ${q.collected ?? 0} posts found, ${q.accepted ?? 0} accepted</span><br>` +
-        `<span class="tag ${cls}">${esc((q.status || '').replace('_', ' '))}</span> ${esc(q.answer || '')}</p>` +
-        (q.cited || []).slice(0, 3).map(c => `<blockquote>"${esc(c.quote)}" <a href="${esc(c.source_url)}" target="_blank" rel="noopener">source</a></blockquote>`).join('');
-    }
-    h += '</div>';
-  }
   const stale = s.idea && s.idea.version !== r.idea_version;
   if (stale) h += `<p class="warn">The idea changed since this report (now v${s.idea.version}); validate again before confirming.</p>`;
   $('confirmBtn').disabled = !!stale;
-  for (const p of rep.pains) {
-    const f = p.fit, sc = p.score || {}, scan = p.competitor_scan || {};
-    const pb = sc.payment_breakdown || {};
-    h += `<div class="pain"><h3>#${f.rank} ${esc(f.canonical_pain)}</h3>
-      <div>combined <b>${f.combined}</b> = evidence ${f.evidence_score} × fit ${f.fit_score}
-      ${(f.flags || []).map(x => `<span class="tag warn">${esc(x)}</span>`).join('')}</div>
-      <div class="muted">${sc.n_authors} authors · ${sc.n_platforms} platforms · paying ${pb.already_paying ?? 0}, would pay ${pb.stated_wtp ?? 0}, indirect ${pb.indirect ?? 0}</div>
-      <div>MVP: <span class="tag">${esc(f.mvp_proposal?.form_factor)}</span> ${esc(f.mvp_proposal?.description)} · ${f.estimated_build_hours} h of ${f.available_hours} h</div>
-      ${(sc.evidence || []).slice(0, 3).map(e => `<blockquote>"${esc(e.quote)}" <a href="${esc(e.source_url)}" target="_blank" rel="noopener">source</a></blockquote>`).join('')}
-      ${(scan.matrix?.rows || []).length ? `<div class="muted">Competitors: ${scan.matrix.rows.map(c => esc(c.name) + ' (' + esc(c.price) + ')').join('; ')}</div>` : ''}
-      ${(p.counter_evidence || []).length ? '<div><b>Counter-evidence:</b><ul>' + p.counter_evidence.map(c => `<li>${esc(c)}</li>`).join('') + '</ul></div>' : ''}
-    </div>`;
-  }
-  const pc = rep.product_complaints || [];
-  if (pc.length) {
-    h += `<div class="pain"><h3>Complaints about existing products</h3>
-      <p class="muted">Users dislike these things in apps they already use (bugs, paywalls, removed features). They are kept apart from the pains above: a possible way to stand out, not proof that the problem exists.</p>` +
-      pc.map(c => { const e = (c.evidence || [])[0];
-        return `<p><b>${esc(c.canonical_pain)}</b> <span class="muted">${c.n_authors} authors · evidence ${c.evidence_score}</span>` +
-          (e ? `<blockquote>"${esc(e.quote)}" <a href="${esc(e.source_url)}" target="_blank" rel="noopener">source</a></blockquote>` : '') + '</p>'; }).join('') +
-      '</div>';
-  }
+  h += evidenceDashboard(rep);
   $('report').innerHTML = h;
+}
+
+// ---------------- evidence scorer dashboard: KPI tiles, one card per pain, quotes as bubbles
+const PLATFORM = {googleplay: 'Google Play', appstore: 'App Store', reddit: 'Reddit', hackernews: 'Hacker News', stackexchange: 'Stack Exchange', web: 'Web'};
+const PAY = {already_paying: 'already paying', stated_wtp: 'would pay', indirect: 'indirect', switching_intent: 'wants to switch', none: 'no payment signal'};
+const SUB = [['frequency', 'Frequency'], ['emotion', 'Emotion'], ['recency', 'Recency'], ['payment', 'Payment']];
+const ICON = {
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', people: '<circle cx="9" cy="8" r="3.2"/><path d="M3 19c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.4"/><path d="M16 13.2c2.8.3 5 2.6 5 5.8"/>',
+  posts: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 9h8M8 13h8M8 17h5"/>', layers: '<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>'};
+const ico = k => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON[k]}</svg>`;
+function bubble(e) {
+  const pf = PLATFORM[e.platform] || e.platform || 'source', emo = Math.max(0, Math.min(5, e.emotion_intensity || 0));
+  return `<figure class="bub"><blockquote>"${esc(e.quote)}"</blockquote>
+    <figcaption><span class="pf">${esc(pf)}</span>${e.post_date ? `<span>${esc(e.post_date)}</span>` : ''}
+      <span class="emo" title="emotion ${emo} of 5" aria-label="emotion ${emo} of 5">${'●'.repeat(emo)}<i>${'●'.repeat(5 - emo)}</i></span>
+      ${e.payment_signal && e.payment_signal !== 'none' ? `<span class="pay">${esc(PAY[e.payment_signal] || e.payment_signal)}</span>` : ''}
+      ${e.source_url ? `<a href="${esc(e.source_url)}" target="_blank" rel="noopener">source ↗</a>` : ''}</figcaption></figure>`;
+}
+function painCard(p, i) {
+  const f = p.fit || {}, sc = p.score || {}, pb = sc.payment_breakdown || {}, scan = p.competitor_scan || {}, sub = sc.scores || {};
+  const est = f.estimated_build_hours, av = f.available_hours, over = est && av && est > av;
+  const bars = SUB.map(([k, lb]) => { const v = Math.max(0, Math.min(1, sub[k] ?? 0));
+    return `<div class="sb" title="${lb}: ${v.toFixed(2)} (weight ${sc.weights?.[k] ?? '?'})"><span>${lb}</span><i><b style="width:${Math.round(v * 100)}%"></b></i><em>${v.toFixed(2)}</em></div>`; }).join('');
+  const paid = (pb.already_paying || 0) + (pb.stated_wtp || 0) + (pb.indirect || 0);
+  return `<article class="pc c${i % 5}">
+    <header><span class="rk">#${f.rank ?? i + 1}</span><span class="cb" title="combined = evidence ${f.evidence_score} × fit ${f.fit_score}"><b>${f.combined ?? sc.evidence_score ?? '–'}</b><small>combined score</small></span></header>
+    <h3>${esc(f.canonical_pain || sc.canonical_pain)}</h3>
+    <div class="chips"><span class="chip">${sc.n_authors ?? 0} author${sc.n_authors === 1 ? '' : 's'}</span><span class="chip">${sc.n_platforms ?? 0} platform${sc.n_platforms === 1 ? '' : 's'}</span>
+      <span class="chip">${paid} payment signal${paid === 1 ? '' : 's'}</span>${(f.flags || []).map(x => `<span class="chip fl">${esc(x.replace(/_/g, ' '))}</span>`).join('')}</div>
+    <div class="body">
+      <div class="sbs"><div class="lbl">Evidence ${sc.evidence_score ?? '–'} · fit ${f.fit_score ?? '–'}</div>${bars}</div>
+      ${f.mvp_proposal ? `<div class="mvp"><div class="lbl">MVP <span class="tag">${esc(f.mvp_proposal.form_factor)}</span></div><p>${esc(f.mvp_proposal.description)}</p>
+        ${est ? `<div class="hrs ${over ? 'over' : ''}" title="${est} h needed of ${av} h available"><i><b style="width:${Math.min(100, Math.round(100 * est / (av || est)))}%"></b></i><span>${est} h needed · ${av} h available</span></div>` : ''}</div>` : ''}
+      <div class="lbl">What people said</div>
+      <div class="bubs">${(sc.evidence || []).slice(0, 3).map(bubble).join('') || '<p class="muted">No quote kept.</p>'}</div>
+      ${(scan.matrix?.rows || []).length ? `<div class="lbl">Competitors</div><div class="chips">${scan.matrix.rows.map(c => `<span class="chip">${esc(c.name)} · ${esc(c.price)}</span>`).join('')}</div>` : ''}
+      ${(p.counter_evidence || []).length ? `<details><summary>Counter-evidence (${p.counter_evidence.length})</summary><ul>${p.counter_evidence.map(c => `<li>${esc(c)}</li>`).join('')}</ul></details>` : ''}
+    </div></article>`;
+}
+function evidenceDashboard(rep) {
+  const ic = rep.idea_check || {}, tr = rep.traceability || {}, pains = rep.pains || [];
+  const posts = tr.raw_posts ?? rep.evidence_coverage?.found;
+  const vcls = ic.verdict === 'supported' ? 'good' : ic.verdict === 'weak_evidence' ? 'warn' : 'bad';
+  const tile = (k, cls, val, lb) => `<div class="kpi ${cls}"><span class="ki">${ico(k)}</span><div><small>${lb}</small><b>${val}</b></div></div>`;
+  let h = `<section class="evd"><div class="kpis">
+    ${tile('check', vcls, esc((ic.verdict || '–').replace('_', ' ')), 'Evidence check')}
+    ${tile('people', 'k2', ic.matched_authors ?? 0, 'Authors stating the problem')}
+    ${tile('posts', 'k3', typeof posts === 'number' ? posts.toLocaleString() : '–', 'Posts analysed')}
+    ${tile('layers', 'k4', pains.length, 'Pains scored')}</div>
+    <h3 class="sec">Pain evidence <span class="muted">ranked by combined score (evidence × founder fit)</span></h3>
+    <div class="pcs">${pains.map(painCard).join('')}</div>`;
+  const pc = rep.product_complaints || [];
+  if (pc.length) h += `<h3 class="sec">Complaints about existing products <span class="muted">a way to stand out, not proof that the problem exists</span></h3>
+    <div class="cps">${pc.map(c => { const e = (c.evidence || [])[0];
+      return `<div class="cp"><b>${esc(c.canonical_pain)}</b><div class="muted">${c.n_authors} author${c.n_authors === 1 ? '' : 's'} · evidence ${c.evidence_score}</div>${e ? bubble(e) : ''}</div>`; }).join('')}</div>`;
+  return h + '</section>';
 }
 
 // ---------------- compare two versions side by side
@@ -707,8 +772,7 @@ async function openCompare(reports, current) {
     const val = r => { const rep = r.report, ic = rep.idea_check || {}, i = rep.idea || {};
       return {'customer': i.target_customer, 'problem': i.problem, 'solution': i.solution, 'evidence check': ic.verdict,
               'authors stating the problem': ic.matched_authors ?? 0, 'evidence coverage': rep.evidence_coverage?.status || '-',
-              'top pains': (rep.pains || []).map(p => `#${p.fit.rank} ${p.fit.canonical_pain} (combined ${p.fit.combined}, ${p.score?.n_authors ?? '?'} authors)`),
-              'follow-up answers': (rep.probes?.questions || []).map(q => `${q.id} ${q.status}: ${q.question}`)}; };
+              'top pains': (rep.pains || []).map(p => `#${p.fit.rank} ${p.fit.canonical_pain} (combined ${p.fit.combined}, ${p.score?.n_authors ?? '?'} authors)`)}; };
     const A = val(a), B = val(b);
     const col = (r, V, O) => `<div><h3>Idea v${r.idea_version} <span class="muted">· ${esc(r.id)}</span></h3><dl>` + Object.keys(V).map(k => {
       const v = V[k], same = JSON.stringify(v) === JSON.stringify(O[k]);
