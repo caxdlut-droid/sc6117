@@ -258,6 +258,59 @@ pre{white-space:pre-wrap;word-break:break-word;font-size:13px}
 }
 .pc .row2,.pc .foot{display:grid;gap:10px}
 @media (max-width:899px){.pcs{grid-template-columns:1fr}.kpis{grid-template-columns:1fr 1fr}.kpi b{font-size:18px}}
+
+/* ================= M11 / M7 / M6 results in the same dashboard style */
+.dash{margin-top:4px}
+.dash .kpi b{text-transform:none}.dash .kpi b .u{font-size:13px;font-weight:400;color:var(--muted)}
+.dash .kpi.bad b,.dash .kpi.warn b,.dash .kpi.good b{color:var(--fg)}
+.dash .kpi small,.dash .kpi.bad small,.dash .kpi.warn small,.dash .kpi.good small{color:var(--muted)}
+.dash .kpi .sub{display:block;font-size:12px;color:var(--muted);font-weight:400}
+.mh{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 10px}.mh h3{margin:0;font-size:17px}
+.mh .badge{font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;border-radius:999px;padding:2px 9px;background:color-mix(in srgb,var(--accent) 12%,transparent);color:var(--accent)}
+.mbox{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin:14px 0}
+.pc .side .num{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;padding:12px 14px 0;color:color-mix(in srgb,var(--fg) 70%,transparent)}
+.pc .side .num+h3{padding-top:4px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
+.tl{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:grid;gap:4px;align-content:start}
+.tl .nm{font-size:12.5px;color:var(--muted)}.tl>b{font-size:18px}.tl .or{font-size:12px;color:var(--muted);line-height:1.4}
+.tl .or a{color:var(--accent)}
+.src{display:inline-block;font-size:11px;font-weight:600;border-radius:999px;padding:0 7px;margin-right:4px;border:1px solid currentColor}
+.src.src-s{color:var(--ok)}.src.src-a{color:var(--warn)}.src.src-f{color:var(--accent)}.src.src-n{color:var(--muted)}
+.dash .bubs{align-items:start}
+.bandnums{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12.5px;color:var(--muted);margin-top:4px}.bandnums b{color:var(--fg);font-weight:600}
+.mods{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
+.mod{border-radius:14px;border:1px solid var(--line);background:var(--card);overflow:hidden;display:grid;align-content:start}
+.mod .top{background:var(--pc,var(--bg));padding:10px 12px;display:flex;justify-content:space-between;align-items:center;gap:6px}
+.mod .top b{font-size:15px}
+.mod.rec{border:2px solid var(--accent)}
+.mod p{margin:0;padding:10px 12px 4px;font-size:13.5px;line-height:1.45}
+.mod .chips{display:flex;flex-wrap:wrap;gap:4px;padding:4px 12px 12px}
+.fit{font-size:12px;font-weight:600;border-radius:999px;padding:1px 9px;background:var(--card)}
+.fit.strong{color:var(--ok)}.fit.possible{color:var(--warn)}.fit.weak{color:var(--bad)}
+.band{display:grid;gap:8px}
+.bandrow{display:grid;grid-template-columns:150px 1fr;gap:12px;align-items:center;font-size:13px}
+.bar{position:relative;height:28px;border-radius:8px;background:var(--bg);border:1px solid var(--line)}
+.bar .rng{position:absolute;top:8px;height:10px;border-radius:5px;background:color-mix(in srgb,var(--accent) 35%,transparent)}
+.bar .md{position:absolute;top:4px;width:3px;height:18px;border-radius:2px;background:var(--accent)}
+.bar .you{position:absolute;top:1px;width:0;height:24px;border-left:2px dashed var(--fg)}
+.checks{display:grid;gap:8px}
+.ck{display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:start;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:9px 12px;font-size:13.5px}
+.ck .st{font-size:11px;font-weight:700;letter-spacing:.04em;border-radius:999px;padding:2px 8px;border:1px solid currentColor}
+.ck .st.ok{color:var(--ok)}.ck .st.warn{color:var(--warn)}.ck .st.fail{color:var(--bad)}
+.ck small{display:block;color:var(--muted);font-size:12px}
+.lists{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
+.lst{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.lst ol,.lst ul{margin:6px 0 0;padding-left:20px;font-size:14px;line-height:1.5}.lst li{margin:4px 0}
+.funnel{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:stretch}
+.fn{border-radius:14px;padding:12px 14px;background:var(--pc);display:grid;gap:2px}
+.fn small{font-size:12px;color:color-mix(in srgb,var(--fg) 70%,transparent)}.fn b{font-size:22px}.fn .muted{font-size:12px}
+.fn.c0{--pc:var(--c0)}.fn.c4{--pc:var(--c4)}.fn.c3{--pc:var(--c3)}
+.lk{display:flex;flex-wrap:wrap;gap:6px}
+.lk .chip{font-size:12px;border-style:dashed}
+.dash details.raw{margin-top:12px}.dash details.raw summary{cursor:pointer;font-size:13px;color:var(--muted)}
+.dash .note{font-size:12.5px;color:var(--muted);margin:10px 0 0}
+@media (min-width:900px){.mods{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media (max-width:899px){.funnel{grid-template-columns:1fr}.bandrow{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -829,7 +882,7 @@ let ADVICE = null;    // latest M11 advice for this report (M11 package ../m11, 
 $('adviceBtn').onclick = async () => {
   busy($('adviceBtn'), true); $('advice').textContent = 'Asking M11… (three votes, up to a minute)';
   reveal($('advice'));
-  try { ADVICE = await M11Advice.request(REPORT.report, {reportId: REPORT.id}); M11Advice.render($('advice'), ADVICE); pivotBox(); reveal($('advice')); }
+  try { ADVICE = await M11Advice.request(REPORT.report, {reportId: REPORT.id}); renderAdvice($('advice'), ADVICE); pivotBox(); reveal($('advice')); }
   catch (e) { ADVICE = null; $('advice').textContent = 'Advice unavailable (' + e.message + '). Save, change and confirm still work.'; }
   busy($('adviceBtn'), false);
 };
@@ -837,16 +890,143 @@ $('adviceBtn').onclick = async () => {
 function m67Show(title, html) {
   const id = 'm67_' + title.replace(/\W/g, '');
   let box = $(id);
-  if (!box) { box = document.createElement('div'); box.id = id; box.className = 'pain'; $('m67').append(box); }
-  box.innerHTML = `<h3>${esc(title)}</h3>` + html;
+  if (!box) { box = document.createElement('div'); box.id = id; box.className = 'mbox'; $('m67').append(box); }
+  box.innerHTML = `<div class="mh"><h3>${esc(title)}</h3><span class="badge">decision aid</span></div>` + html;
   reveal(box);
+}
+// ---------------- dashboard views for M11 / M7 / M6, built from their JSON (their own HTML stays available under "Full table")
+const fmtN = v => { const a = Math.abs(v); return a >= 1e9 ? (v / 1e9).toFixed(2) + ' bn' : a >= 1e6 ? (v / 1e6).toFixed(2) + ' m' : a >= 100 ? Math.round(v).toLocaleString() : (+v.toFixed(2)).toLocaleString(); };
+function fmtV(f, cur) {
+  if (!f || f.value == null) return '–';
+  const u = f.unit === 'currency' ? (cur || '') : f.unit;
+  if (u === 'share' || u === 'ratio_pct') return (f.value * 100).toFixed(1).replace(/\.0$/, '') + '%';
+  if (u === 'ratio') return f.value.toFixed(1) + '×';
+  if (u === 'months') return f.value.toFixed(1) + ' months';
+  if (u === 'count') return fmtN(f.value);
+  if (u === '$') return '$' + fmtN(f.value);
+  return (fmtN(f.value) + ' ' + (u || '')).trim();
+}
+function origin(f) {
+  if (!f) return '<span class="src src-n">not available</span>';
+  if (f.formula) return `<span class="src src-f">computed</span>${esc(f.formula)}${f.assumption ? ' · uses assumptions' : ''}`;
+  if (f.assumption) return `<span class="src src-a">assumption</span>${esc(f.default ? 'default' : (f.rationale || 'no source'))}`;
+  return `<span class="src src-s">sourced</span>${f.year ? esc(f.year) + ' · ' : ''}"${esc(f.quote || '')}" ${f.source_url ? `<a href="${esc(f.source_url)}" target="_blank" rel="noopener">source ↗</a>` : ''}`;
+}
+const figTile = (f, label, cur) => `<div class="tl"><span class="nm">${esc(label || (f && f.name) || '–')}</span><b>${f ? fmtV(f, cur) : '–'}</b><span class="or">${origin(f)}</span></div>`;
+const kTile = (k, cls, lb, val, sub = '') => `<div class="kpi ${cls}"><span class="ki">${ico(k)}</span><div><small>${lb}</small><b>${val}</b>${sub ? `<span class="sub">${sub}</span>` : ''}</div></div>`;
+const rawBlock = (html, label = 'Full table') => html ? `<details class="raw"><summary>${label}</summary><div class="m67">${html}</div></details>` : '';
+Object.assign(ICON, {
+  compass: '<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>', gauge: '<path d="M4 17a8 8 0 1 1 16 0"/><path d="M12 17l4-5"/>',
+  vote: '<rect x="4" y="11" width="16" height="9" rx="2"/><path d="M8 11V5h8v6M10 8h4"/>', tag: '<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8" r="1.4"/>',
+  coins: '<ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/>'});
+
+// M11: verdict tiles, reasons / counter-evidence as cards with quote bubbles, gaps and next steps side by side
+function adviceBubble(id, byId) {
+  const e = byId[id];
+  if (!e) return `<figure class="bub"><blockquote class="muted">${esc(id)} is not in the report</blockquote></figure>`;
+  const quote = e.original ? `"${esc(e.original)}"` : esc(e.text);
+  return `<figure class="bub"><blockquote>${quote}</blockquote><figcaption><span class="pf">${esc(PLATFORM[e.source] || e.source || e.type || 'report')}</span>
+    ${e.date ? `<span>${esc(e.date)}</span>` : ''}<span>${esc(id)}</span>${e.url ? `<a href="${esc(e.url)}" target="_blank" rel="noopener">source ↗</a>` : ''}</figcaption></figure>`;
+}
+function adviceCards(list, byId, kind, cls) {
+  return (list || []).map((p, i) => { const ids = p.evidence_ids || [];
+    return `<div class="pc ${cls}"><div class="side"><div class="num">${kind} ${i + 1}</div><h3>${esc(p.claim)}</h3>
+      <div class="chips"><span class="chip">${ids.length} evidence item${ids.length === 1 ? '' : 's'}</span></div></div>
+      <div class="body"><div class="bubs">${ids.slice(0, 3).map(id => adviceBubble(id, byId)).join('') || '<span class="muted">No evidence cited.</span>'}</div>
+      ${ids.length > 3 ? `<div class="muted" style="font-size:12px">+ ${ids.length - 3} more: ${ids.slice(3).map(esc).join(', ')}</div>` : ''}</div></div>`; }).join('');
+}
+function renderAdvice(el, a) {
+  const byId = Object.fromEntries((a.evidence || []).map(e => [e.id, e])), ag = a.agreement || {};
+  const vcls = {proceed: 'good', pivot: 'warn', drop: 'bad'}[a.verdict] || '', ccls = {high: 'good', medium: 'warn', low: 'bad'}[a.confidence] || '';
+  const vtxt = {proceed: 'Proceed', pivot: 'Pivot', drop: 'Drop'}[a.verdict] || a.verdict;
+  const notes = [...(a.gate_notes || []), ...(a.service_notes || [])];
+  const list = (t, xs, tag) => xs && xs.length ? `<div class="lst"><div class="lbl">${t}</div><${tag}>${xs.map(x => `<li>${esc(x)}</li>`).join('')}</${tag}></div>` : '';
+  let h = `<div class="mbox"><div class="mh"><h3>Kill / pivot advice (M11)</h3><span class="badge">decision aid</span></div>
+    <section class="evd dash"><div class="kpis">
+      ${kTile('compass', vcls, 'Advice', esc(vtxt), a.verdict === 'proceed' ? 'go on to landing page / pitch' : '')}
+      ${kTile('gauge', ccls, 'Confidence', esc(a.confidence || '–'))}
+      ${kTile('vote', ag.majority === ag.runs ? 'good' : 'warn', 'Runs that agree', `${ag.majority ?? '?'} <span class="u">of ${ag.runs ?? '?'}</span>`)}
+      ${kTile('posts', '', 'Evidence items read', (a.evidence || []).length)}</div>`;
+  if (a.verdict === 'pivot' && a.pivot_target) h += `<div class="lst" style="margin-bottom:14px"><div class="lbl">Pivot direction</div><p style="margin:6px 0">${esc(a.pivot_target)}</p>
+      <div class="bubs">${(a.pivot_evidence_ids || []).slice(0, 3).map(id => adviceBubble(id, byId)).join('')}</div></div>`;
+  if ((a.reasons || []).length) h += `<h3 class="sec">Why <span class="muted">what the evidence says</span></h3><div class="pcs">${adviceCards(a.reasons, byId, 'Reason', 'c3')}</div>`;
+  if ((a.counter_evidence || []).length) h += `<h3 class="sec">Counter-evidence and risks</h3><div class="pcs">${adviceCards(a.counter_evidence, byId, 'Risk', 'c1')}</div>`;
+  const ls = list('Missing evidence', a.key_gaps, 'ul') + list('Next steps', a.next_steps, 'ol');
+  if (ls) h += `<h3 class="sec">What to do next</h3><div class="lists">${ls}</div>`;
+  if (notes.length) h += `<p class="note">${notes.map(esc).join('<br>')}</p>`;
+  h += `<p class="note">Advice only: saving, changing or confirming the idea is never blocked.</p></section></div>`;
+  el.innerHTML = h;
+  // "How M11 decided" (prompt, model, the votes) comes from M11's own component, unchanged
+  try { const tmp = document.createElement('div'); M11Advice.render(tmp, a); const d = tmp.querySelector('details'); if (d) { d.classList.add('raw'); el.querySelector('.dash').append(d); } } catch (e) { /* keep the dashboard */ }
+}
+
+// M7: recommendation tiles, the four models as cards, the competitor price band, unit economics and the checks
+function renderM7(r) {
+  const cur = r.band?.currency || '', p = r.price || {}, e = r.unit_economics || {}, s = r.payment_signals || {};
+  const per = {month: 'per month', year: 'per year', one_time: 'one-time', percent_of_transaction: 'of each transaction'}[p.period] || '';
+  const lc = e.ltv_cac?.value, lcls = lc == null ? '' : lc >= 3 ? 'good' : lc >= 1 ? 'warn' : 'bad';
+  const pb = e.payback_months?.value, pcls = pb == null ? '' : pb <= 12 ? 'good' : pb <= 24 ? 'warn' : 'bad';
+  let h = `<section class="evd dash"><div class="kpis">
+    ${kTile('tag', 'good', 'Recommended model', esc(r.recommended || '–'))}
+    ${kTile('coins', '', 'Proposed price', fmtV(p, cur), [per, p.assumption ? 'a proposal, not a sourced fact' : ''].filter(Boolean).join(' · '))}
+    ${kTile('gauge', lcls, 'LTV / CAC', lc == null ? '–' : lc.toFixed(1) + '×', '3× or more is healthy')}
+    ${kTile('clock', pcls, 'Payback', pb == null ? '–' : `${pb.toFixed(1)} <span class="u">months</span>`)}</div>`;
+  h += `<h3 class="sec">Business models compared <span class="muted">fit with competitors and payment signals</span></h3><div class="mods">` +
+    (r.models || []).map((m, i) => `<div class="mod ${m.model === r.recommended ? 'rec' : ''}" style="--pc:var(--c${i % 5})"><div class="top"><b>${esc(m.model.replace('_', '-').replace(/^./, c => c.toUpperCase()))}</b>
+      <span class="fit ${esc(m.fit)}">${esc(m.fit)}${m.model === r.recommended ? ' · recommended' : ''}</span></div>
+      <p>${esc(m.reason)}</p><div class="chips">${(m.evidence || []).map(x => `<span class="chip">${esc(x)}</span>`).join('')}</div></div>`).join('') + '</div>';
+  // price band: one row per price kind, range bar with the median and the proposed price
+  const kinds = [['monthly', 'per month'], ['one_time', 'one-time'], ['in_app', 'in-app item']].filter(([k]) => r.band?.[k]);
+  const comps = r.band?.competitors || [];
+  h += `<h3 class="sec">Competitor prices <span class="muted">parsed from ${comps.length} competitor page${comps.length === 1 ? '' : 's'}${r.band?.free_share != null ? ` · ${Math.round(r.band.free_share * 100)}% free or freemium` : ''}</span></h3><div class="lst"><div class="band">`;
+  if (kinds.length) h += kinds.map(([k, lb]) => { const st = r.band[k], max = Math.max(st.max, p.value || 0) * 1.1 || 1, x = v => (v / max * 100).toFixed(1) + '%';
+    return `<div class="bandrow"><span><b>${lb}</b> <span class="muted">· ${st.n} price${st.n === 1 ? '' : 's'}</span></span><div><div class="bar">
+      <i class="rng" style="left:${x(st.min)};width:calc(${x(st.max)} - ${x(st.min)})"></i><i class="md" style="left:${x(st.median)}" title="median"></i>
+      ${p.value != null ? `<i class="you" style="left:${x(p.value)}" title="proposed price"></i>` : ''}
+</div><div class="bandnums"><span>min <b>${fmtN(st.min)}</b></span><span>median <b>${fmtN(st.median)}</b></span><span>max <b>${fmtN(st.max)}</b></span>${p.value != null ? `<span>proposed <b>${fmtN(p.value)}</b></span>` : ''}</div></div></div>`; }).join('')
+    + `<div class="muted" style="font-size:12px">Bar: competitor range · solid mark: median · dashed line: proposed price (${fmtV(p, cur)}).</div>`;
+  else h += '<span class="muted">No competitor price could be parsed.</span>';
+  h += `<div class="chips" style="display:flex;flex-wrap:wrap;gap:5px">${comps.map(c => `<span class="chip">${c.source_url ? `<a href="${esc(c.source_url)}" target="_blank" rel="noopener" style="color:inherit">${esc(c.name)}</a>` : esc(c.name)} · ${esc(c.price_model || '?')}</span>`).join('')}</div></div></div>`;
+  h += `<h3 class="sec">Payment signals <span class="muted">from the selected pains (M3)</span></h3><div class="chips" style="display:flex;flex-wrap:wrap;gap:6px">
+    <span class="chip">already paying <b>${s.already_paying ?? 0}</b></span><span class="chip">would pay <b>${s.stated_wtp ?? 0}</b></span>
+    <span class="chip">indirect <b>${s.indirect ?? 0}</b></span><span class="chip">no signal <b>${s.none ?? 0}</b></span></div>`;
+  const ue = [['monthly_revenue', 'Monthly revenue per user'], ['ltv', 'LTV'], ['ltv_cac', 'LTV / CAC'], ['payback_months', 'Payback']].filter(([k]) => e[k]);
+  h += `<h3 class="sec">Unit economics <span class="muted">computed by Python from the price and the assumptions</span></h3><div class="tiles">${ue.map(([k, lb]) => figTile(e[k], lb, cur)).join('')}${Object.values(r.assumptions || {}).filter(a => !a.default).map(a => figTile(a, a.name.replace(/_/g, ' '), cur)).join('')}</div>`;
+  if ((r.checks || []).length) h += `<h3 class="sec">Consistency checks</h3><div class="checks">${r.checks.map(c => `<div class="ck"><span class="st ${esc(c.status)}">${esc(c.status.toUpperCase())}</span><div><b>${esc(c.check)}</b><small>${esc(c.detail)}</small></div></div>`).join('')}</div>`;
+  return h + rawBlock(r.html) + '</section>';
+}
+
+// M6: TAM -> SAM -> SOM, the inputs as figure tiles, the cross-check and the lookups that found nothing
+function renderM6(r) {
+  const na = f => f ? fmtV(f) : '<span class="muted" style="font-size:15px">not available</span>';
+  const step = (cls, lb, f, sub) => `<div class="fn ${cls}"><small>${lb}</small><b>${na(f)}</b><span class="muted">${sub}</span></div>`;
+  let h = `<section class="evd dash"><div class="kpis">
+    ${kTile('globe', '', 'Geography', esc(r.geography || '–'))}
+    ${kTile('people', '', 'Customer unit', `<span style="font-size:16px">${esc(r.customer_unit || '–')}</span>`)}
+    ${kTile('check', r.sourced ? 'good' : 'warn', 'Figures from sources', r.sourced ?? 0)}
+    ${kTile('layers', r.assumptions ? 'warn' : 'good', 'Assumptions', r.assumptions ?? 0)}</div>
+    <h3 class="sec">Market size <span class="muted">bottom-up: customer units × yearly price, then narrowed</span></h3>
+    <div class="funnel">${step('c0', 'TAM · total', r.tam, 'all customer units × yearly price')}${step('c4', 'SAM · serviceable', r.sam, 'after the market filters')}${step('c3', 'SOM · obtainable', r.som, 'the share you can win')}</div>`;
+  const ins = [[r.units, 'Customer units'], [r.yearly_price, 'Yearly price per customer'], ...(r.sam_filters || []).map(f => [f, f.name]), [r.som_share, 'SOM share'], ...(r.world_bank || []).map(f => [f, f.name])];
+  h += `<h3 class="sec">Inputs <span class="muted">every number shows where it came from</span></h3><div class="tiles">${ins.map(([f, lb]) => figTile(f, lb)).join('')}</div>`;
+  const c = r.crosscheck;
+  h += `<h3 class="sec">Top-down cross-check</h3><div class="checks"><div class="ck">` + (c
+    ? `<span class="st ${c.status === 'consistent' ? 'ok' : 'warn'}">${esc(String(c.status).toUpperCase())}</span><div><b>Bottom-up TAM is ${esc(c.ratio)}× the top-down figure (${fmtV(c.topdown)})</b><small>${esc(c.note || '')} ${c.topdown?.source_url ? `<a href="${esc(c.topdown.source_url)}" target="_blank" rel="noopener">source ↗</a>` : ''}</small></div>`
+    : (r.topdown || []).length ? `<span class="st warn">FOUND</span><div><b>Top-down figures</b><small>${r.topdown.map(f => esc(f.name) + ' ' + fmtV(f)).join('; ')}</small></div>`
+    : `<span class="st warn">NONE</span><div><b>No top-down figure was found to cross-check the estimate.</b></div>`) + '</div></div>';
+  if ((r.notes || []).length) h += `<div class="lst" style="margin-top:12px"><div class="lbl">Notes</div><ul>${r.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul></div>`;
+  const miss = (r.lookups || []).filter(l => !l.found);
+  if (miss.length) h += `<h3 class="sec">Lookups without a verified number <span class="muted">${miss.length} of ${(r.lookups || []).length}</span></h3><div class="lk">${miss.map(l => { const why = (l.attempts || []).map(a => a.status).join('; ') || 'no attempt';
+    return `<span class="chip" title="${esc(why)}">${esc(l.name)} · ${/search failed/.test(why) ? 'search failed' : /World Bank/.test(why) ? 'no World Bank data' : 'not found'}</span>`; }).join('')}</div>`;
+  return h + rawBlock(r.html) + '</section>';
 }
 // Results of M11 / M7 / M6 appear under the long report: bring them into view so a click visibly does something.
 function reveal(el) { try { el.scrollIntoView({behavior: 'smooth', block: 'start'}); } catch (e) { /* old browser */ } }
 $('m7Btn').onclick = async () => {
   if (!REPORT) return;
   busy($('m7Btn'), true); m67Show('Business model (M7)', '<p class="muted">Comparing the models against the competitor prices…</p>');
-  try { const r = await api('POST', `/api/reports/${REPORT.id}/business-model`); m67Show('Business model (M7)', r.html); }
+  try { const r = await api('POST', `/api/reports/${REPORT.id}/business-model`); m67Show('Business model (M7)', renderM7(r)); }
   catch (e) { m67Show('Business model (M7)', `<p class="bad">${esc(e.message)}</p>`); }
   busy($('m7Btn'), false);
 };
@@ -862,7 +1042,7 @@ $('m6Btn').onclick = async () => {
       if (t.status === 'failed') throw new Error(t.error || 'market sizing failed');
       if (t.status === 'done') break;
     }
-    m67Show(T, (await api('GET', `/api/reports/${rid}/market-size`)).html);
+    m67Show(T, renderM6(await api('GET', `/api/reports/${rid}/market-size`)));
   } catch (e) { m67Show(T, `<p class="bad">${esc(e.message)}</p>`); }
   busy($('m6Btn'), false);
 };
