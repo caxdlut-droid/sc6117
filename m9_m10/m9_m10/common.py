@@ -55,7 +55,7 @@ def evidence_index(report: dict) -> dict[str, dict]:
     return idx
 
 
-def report_brief(report: dict, quotes_per_pain: int = 5) -> str:
+def report_brief(report: dict, quotes_per_pain: int = 5, *, landing: bool = False) -> str:
     """Compact text of the report for the LLM. Evidence quotes carry [item_id] tags; pains
     are named 'cluster C001' (citable for pain-level facts). No other square brackets."""
     idea = report.get("idea") or {}
@@ -86,8 +86,14 @@ def report_brief(report: dict, quotes_per_pain: int = 5) -> str:
             if not e.get("item_id"):
                 continue
             L.append(f"  [{e['item_id']}] \"{(e.get('quote') or '')[:220]}\" (payment: {e.get('payment_signal', 'none')})")
-        for ref, _, summary in competitor_rows(p):
-            L.append(f"- competitor {ref}: {summary}")
+        if landing:
+            rows = (scan.get("matrix") or {}).get("rows") or []
+            if rows:
+                L.append("- competitors: " + "; ".join(
+                    f"{c.get('name')} ({c.get('category')}, price: {c.get('price')})" for c in rows))
+        else:
+            for ref, _, summary in competitor_rows(p):
+                L.append(f"- competitor {ref}: {summary}")
         for g in (scan.get("gaps") or [])[:4]:
             L.append(f"- unmet need in competitor reviews: {g.get('gap') or 'unknown'} (\"{(g.get('quote') or '')[:120]}\")")
         for c in p.get("counter_evidence") or []:
@@ -105,7 +111,11 @@ def clean_points(points: list[dict], idx: dict) -> tuple[list[dict], int]:
     return points, dropped
 
 
-def confirmed_brief(confirmed: dict, report: dict) -> str:
+def confirmed_brief(confirmed: dict, report: dict, *, landing: bool = False) -> str:
+    if landing:
+        return (f"CONFIRMED IDEA (version {confirmed['idea_version']}):\n"
+                f"{json.dumps(confirmed['idea'], ensure_ascii=False)}\n\n"
+                f"VALIDATION REPORT:\n{report_brief(report, landing=True)}")
     theme, direction, signals = choose_style(report, confirmed["idea"])
     return (f"CONFIRMED IDEA (version {confirmed['idea_version']}):\n"
             f"{json.dumps(confirmed['idea'], ensure_ascii=False)}\n\nVALIDATION REPORT:\n{report_brief(report)}\n\n"

@@ -96,6 +96,10 @@ class LandingTests(unittest.TestCase):
         self.assertIn("https://x/1", html)
         self.assertIn("<dd>23</dd>", html)
         self.assertIn('href="#problem"', html)
+        self.assertIn("What people are saying today", html)
+        self.assertIn("A better way with HallSplit", html)
+        self.assertLess(html.index('id="problem"'), html.index('id="approach"'))
+        self.assertLess(html.index('id="approach"'), html.index('id="pricing"'))
         self.assertNotIn("made_up", html)
 
     def test_storefront_fields_are_optional_validated_and_escaped(self):
@@ -177,7 +181,7 @@ class AdaptiveGenerationTests(unittest.TestCase):
         examples = (
             ("Inventory dashboard", "operations", "workflow-hero", "Segoe UI"),
             ("Neighborhood community marketplace", "community", "service-hero", "Trebuchet MS"),
-            ("Timestamped inspection checklist", "studio", "editorial-hero", "Georgia"),
+            ("Timestamped inspection checklist", "studio", "editorial-method", "Georgia"),
             ("Warehouse logistics tracker", "field", "field-hero", "Arial Narrow"),
         )
         for mvp_text, style, composition, font in examples:
@@ -192,7 +196,7 @@ class AdaptiveGenerationTests(unittest.TestCase):
                 self.assertEqual(m9_m10.choose_style(report)[0], style)
                 self.assertIn("M4", m9_m10.choose_style(report)[2])
                 rendered = m9_m10.render_landing(draft, report, "example")
-                self.assertIn(f'class="hero {composition}"', rendered)
+                self.assertIn(composition + '"', rendered)
                 self.assertNotIn('class="art ', rendered)
                 with_photo = m9_m10.render_landing(draft, report, "example", generated_hero_url="/image.jpg")
                 self.assertIn('class="editorial-image"', with_photo)

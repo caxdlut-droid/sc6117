@@ -43,10 +43,7 @@ border-radius:var(--surface-radius);background:var(--tint)}
 .service-panel .symbol,.editorial-method .symbol{display:none}
 .editorial-method .capabilities li{display:block}
 
-/* Editorial: make customer evidence part of the opening spread. */
-.editorial-hero{grid-template-columns:minmax(0,1.38fr) minmax(0,.62fr);align-items:end}
-.editorial-hero .problem{display:block;border:0;border-inline-start:1px solid var(--line);padding:0 0 0 clamp(12px,2vw,24px)}
-.editorial-hero .problem h2{font-size:clamp(1.25rem,2.4vw,2rem);margin-bottom:12px}
+/* Editorial layout for the approach section. */
 .editorial-method{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:clamp(16px,5vw,64px);
 border-block:1px solid var(--line);padding:clamp(22px,5vw,54px) 0}
 .editorial-method h2,.field-spec h2{margin-bottom:10px}
@@ -99,6 +96,8 @@ padding:clamp(14px,3vw,32px);background:color-mix(in srgb,var(--tint) 60%,var(--
 .pain-card p{margin:0 0 8px}.pain-card .tag{display:inline-block}.pain-card ul{padding-inline-start:1.25em}
 .editorial-method,.workflow,.service-panel{border-radius:var(--surface-radius)}
 .field-hero .evidence-cta{color:#f8fafc}
+.landing-eyebrow{color:var(--accent);font-weight:700;font-size:.8rem;letter-spacing:.06em;margin:0 0 10px}
+.field-hero .landing-eyebrow{color:#d6e7fc}
 .landing-footer{padding:20px 0;color:var(--muted);font-size:.85rem}
 [id]{scroll-margin-top:75px}
 @media(prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
@@ -108,9 +107,9 @@ padding:clamp(14px,3vw,32px);background:color-mix(in srgb,var(--tint) 60%,var(--
 .masthead .mark{width:28px;height:28px}
 .masthead>a{font-size:.78rem;max-width:36%}
 .landing-nav nav{display:none}.report-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
-.hero,.editorial-hero,.editorial-method,.problem,.layout,.workflow-title{grid-template-columns:minmax(0,1fr);gap:16px}
+.hero,.editorial-method,.problem,.layout,.workflow-title{grid-template-columns:minmax(0,1fr);gap:16px}
 .hero{padding-block:30px}
-.editorial-hero .problem,.field-spec{border-inline-start:0;border-top:1px solid var(--line);padding:16px 0 0}
+.field-spec{border-inline-start:0;border-top:1px solid var(--line);padding:16px 0 0}
 .workflow .capabilities,.service-panel .capabilities{grid-template-columns:minmax(0,1fr)}
 .workflow .capabilities li{border-inline-end:0}
 }

@@ -10,7 +10,6 @@ from urllib.parse import quote
 
 from .common import BASE_CSS, E, clean_points, confirmed_brief, evidence_index, safe_source_url, sources_html
 
-from .drafts import landing_draft
 from .style import choose_style, style_css
 from .templates_css import LANDING_CSS
 from .landing_storefront import STOREFRONT_CSS, STOREFRONT_SCRIPT, difference_section, page_link, storefront
@@ -20,17 +19,12 @@ from .schemas import LandingContent, LandingOptions
 
 def generate_landing(llm, confirmed: dict, report: dict) -> dict:
     """llm: any object with json(schema, system, user, purpose=...) returning a schema instance."""
-    out = llm.json(LandingContent, M9_SYSTEM, confirmed_brief(confirmed, report), purpose="m9_landing")
-    return check_landing(out.model_dump(), evidence_index(report), confirmed["idea"])
+    out = llm.json(LandingContent, M9_SYSTEM, confirmed_brief(confirmed, report, landing=True), purpose="m9_landing")
+    return check_landing(out.model_dump(), evidence_index(report))
 
 
-def check_landing(content: dict, idx: dict, idea: dict | None = None) -> dict:
-    defaults = landing_draft(idea or {})
-    for field in ("product_name", "headline", "subheadline", "solution", "cta_text", "signup_question"):
-        content[field] = content[field].strip() or defaults[field]
-    content["pricing"]["text"] = content["pricing"]["text"].strip() or defaults["pricing"]["text"]
-    points = [point for point in content["problem_points"] if point["text"].strip()][:4]
-    content["problem_points"], dropped = clean_points(points or defaults["problem_points"], idx)
+def check_landing(content: dict, idx: dict) -> dict:
+    content["problem_points"], dropped = clean_points(content["problem_points"], idx)
     content["pricing"]["is_assumption"] = True        # no price has been validated with users
     flags = []
     if dropped:
@@ -39,7 +33,7 @@ def check_landing(content: dict, idx: dict, idea: dict | None = None) -> dict:
         p["unverified"] = not p["evidence_ids"]
     if any(p["unverified"] for p in content["problem_points"]):
         flags.append("some problem points cite no evidence; shown as 'to be verified'")
-    content["features"] = [feature for feature in content["features"] if feature["title"].strip() and feature["description"].strip()][:3]
+    content["features"] = content["features"][:3]
     content["checks"] = flags
     return content
 
@@ -52,10 +46,10 @@ def _report_numbers(report: dict) -> str:
                    for row in ((pain.get("competitor_scan") or {}).get("matrix") or {}).get("rows") or []
                    if row.get("name")}
     stats = (
-        ((report.get("traceability") or {}).get("raw_posts"), "Posts and reviews analysed"),
-        ((report.get("idea_check") or {}).get("matched_authors"), "Authors linked to this problem"),
-        (len(platforms), "Source platforms quoted"),
-        (len(competitors), "Alternatives reviewed"),
+        ((report.get("traceability") or {}).get("raw_posts"), "public posts and reviews analysed"),
+        ((report.get("idea_check") or {}).get("matched_authors"), "people describe this exact problem"),
+        (len(platforms), "source platforms quoted"),
+        (len(competitors), "competitors reviewed"),
     )
     cells = "".join(f'<div><dt>{label}</dt><dd>{value:,}</dd></div>'
                     for value, label in stats if isinstance(value, int) and value > 0)
@@ -73,7 +67,9 @@ def _featured_quotes(points: list[dict], idx: dict, limit: int) -> str:
             if not url or not quote_text or url in seen:
                 continue
             seen.add(url)
-            platform = (record.get("platform") or "Public source").replace("_", " ")
+            platform = record.get("platform") or ""
+            platform = {"googleplay": "Google Play", "appstore": "App Store", "reddit": "Reddit"}.get(
+                platform, platform.replace("_", " ").title() or "Source")
             snippet = quote_text[:170].rstrip() + ("…" if len(quote_text) > 170 else "")
             cards.append(f'<blockquote><p>{E(snippet)}</p><footer>{E(platform)} '
                          f'<a href="{E(url)}" target="_blank" rel="noopener">Source ↗</a></footer></blockquote>')
@@ -82,7 +78,7 @@ def _featured_quotes(points: list[dict], idx: dict, limit: int) -> str:
         if len(cards) == limit:
             break
     return ('<aside class="featured-quotes" aria-label="Public user feedback">'
-            '<h2>What people are saying</h2>' + "".join(cards) + '</aside>') if cards else ""
+            '<h2>What people are saying today</h2>' + "".join(cards) + '</aside>') if cards else ""
 
 def render_landing(content: dict, report: dict, gen_id: str, api_base: str = "",
                    *, generated_hero_url: str = "") -> str:
@@ -91,7 +87,7 @@ def render_landing(content: dict, report: dict, gen_id: str, api_base: str = "",
     pts = "".join(
         f'<li class="pain-card"><p>{E(point["text"])}</p>'
         + ('<span class="tag assume">to be verified</span>' if not any(ref in idx for ref in point["evidence_ids"])
-           else f'<span class="tag">Source-backed</span>{sources_html(point["evidence_ids"], idx)}')
+           else f'<span class="tag">✓ backed by public evidence</span>{sources_html(point["evidence_ids"], idx)}')
         + '</li>' for point in content["problem_points"]
     )
     theme, _, _ = choose_style(report)
@@ -117,12 +113,11 @@ def render_landing(content: dict, report: dict, gen_id: str, api_base: str = "",
         for number, feature in enumerate(content["features"], 1)
     )
     nameplate = f'<span class="brand"><span class="mark" aria-hidden="true">{mark}</span>{name}</span>'
-    evidence_label = "See the evidence" if any(ref in idx for point in content["problem_points"]
-                                               for ref in point["evidence_ids"]) else "See the problem"
-    intro = f"""<div class="intro"><h1>{E(content['headline'])}</h1><p class="sub">{E(content['subheadline'])}</p>
-<div class="hero-actions">{primary}<a class="evidence-cta" href="#problem">{evidence_label}</a></div>
+    quotes_caption = ('<p class="landing-eyebrow">Early access · built from real user feedback</p>'
+                      if any(ref in idx for point in content["problem_points"] for ref in point["evidence_ids"]) else "")
+    intro = f"""<div class="intro">{quotes_caption}<h1>{E(content['headline'])}</h1><p class="sub">{E(content['subheadline'])}</p>
+<div class="hero-actions">{primary}<a class="evidence-cta" href="#problem">See the evidence</a></div>
 {help_html}{extras['offer']}</div>"""
-    product_hero = ""
     hero_media = extras["gallery"]
     if not hero_media and (options.hero_image or generated_hero_url):
         photo = options.hero_image
@@ -131,31 +126,38 @@ def render_landing(content: dict, report: dict, gen_id: str, api_base: str = "",
         caption = '<figcaption>Concept image</figcaption>' if photo is None else ""
         hero_media = (f'<figure class="editorial-image"><img src="{E(url)}" alt="{E(alt)}" '
                       f'fetchpriority="high" decoding="async" referrerpolicy="no-referrer">{caption}</figure>')
-    quotes = _featured_quotes(content["problem_points"], idx, limit=1 if hero_media else 2)
+    quotes = _featured_quotes(content["problem_points"], idx, limit=3)
     if hero_media or quotes:
         product_hero = (f'<section class="product-hero evidence-hero">{intro}'
                         f'<div class="hero-proof">{hero_media}{quotes}</div></section>')
-        intro = ""
-    evidence = f'<section id="problem" class="problem"><h2>Sound familiar?</h2><ul class="pts">{pts}</ul></section>'
+    else:
+        product_hero = f'<section class="hero">{intro}</section>'
+    evidence_intro = ""
+    if content["problem_points"] and all(
+        any(safe_source_url((idx.get(ref) or {}).get("source_url") or "") for ref in point["evidence_ids"])
+        for point in content["problem_points"]
+    ):
+        evidence_intro = "<p>These are not guesses. Each point below links to what real people wrote in public.</p>"
+    evidence = (f'<section id="problem" class="problem"><div><p class="landing-eyebrow">The problem</p>'
+                f'<h2>Sound familiar?</h2>{evidence_intro}</div><ul class="pts">{pts}</ul></section>')
     solution = E(content["solution"])
     steps = f'<ul class="capabilities">{features}</ul>' if features else ""
     if theme == "operations":
-        main = f"""<section class="hero workflow-hero">{intro}
-<div id="approach" class="workflow"><div class="workflow-title"><div><h2>How it works</h2><p>{solution}</p></div></div>{steps}</div>
-</section>{evidence}"""
+        main = f"""<section class="hero workflow-hero">
+<div id="approach" class="workflow"><div class="workflow-title"><div><p class="landing-eyebrow">Our approach</p><h2>A better way with {name}</h2><p>{solution}</p></div></div>{steps}</div>
+</section>"""
     elif theme == "community":
-        main = f"""<section class="hero service-hero">{intro}
-<div id="approach" class="service-panel"><div class="service-lead"><div><h2>How it works</h2><p>{solution}</p></div></div>{steps}</div>
-</section>{evidence}"""
+        main = f"""<section class="hero service-hero">
+<div id="approach" class="service-panel"><div class="service-lead"><div><p class="landing-eyebrow">Our approach</p><h2>A better way with {name}</h2><p>{solution}</p></div></div>{steps}</div>
+</section>"""
     elif theme == "field":
-        main = f"""<section class="hero field-hero">{intro}<div id="approach" class="field-spec">
-<h2>How it works</h2><p>{solution}</p>{steps}</div></section>{evidence}"""
+        main = f"""<section class="hero field-hero"><div id="approach" class="field-spec">
+<p class="landing-eyebrow">Our approach</p><h2>A better way with {name}</h2><p>{solution}</p>{steps}</div></section>"""
     else:
-        main = f"""<div class="hero editorial-hero">{intro}{evidence}</div>
-<section id="approach" class="editorial-method"><div><h2>How it works</h2><p>{solution}</p></div>{steps}</section>"""
+        main = f"""<section id="approach" class="editorial-method"><div><p class="landing-eyebrow">Our approach</p><h2>A better way with {name}</h2><p>{solution}</p></div>{steps}</section>"""
     report_numbers = _report_numbers(report)
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>{E(content['product_name'])}</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>{name} · {E(content['headline'])}</title>
 <meta name="description" content="{E(content['subheadline'])}">
 <style>{BASE_CSS}{style_css(report, landing=True)}{LANDING_CSS}{STOREFRONT_CSS}</style></head>
 <body data-style="{theme}">{extras['announcement']}
@@ -163,15 +165,15 @@ def render_landing(content: dict, report: dict, gen_id: str, api_base: str = "",
 <nav aria-label="Page sections"><a href="#problem">Problem</a><a href="#approach">How it works</a><a href="#pricing">Pricing</a></nav>
 {nav_action}</div></header><div class="wrap">
 {extras['breadcrumbs']}
-<main class="{'preview-has-gallery' if product_hero else ''}">{product_hero}{report_numbers}{main}
-{difference_section(options, report)}
+<main class="{'preview-has-gallery' if hero_media or quotes else ''}">{product_hero}{report_numbers}{evidence}{main}
+{difference_section(options)}
 <div class="layout"><section id="pricing"><h2>Pricing</h2><p class="price">{E(content['pricing']['text'])}</p>
 <p><span class="tag assume">proposed price - assumption, not yet validated</span></p></section>
-<section id="signup"><h2>Be the first to try {name}</h2>
+<section id="signup"><h2>Be the first to try {name}</h2><p>{E(content["subheadline"])}</p>
 <form id="f" data-signup-url="{E(signup_url)}"><label>Email<input name="email" type="email" required autocomplete="email" placeholder="you@example.com"></label>
-<label>{E(content['signup_question'])}<textarea name="reason" rows="3" maxlength="1000"></textarea></label>
-<label><input type="checkbox" name="would_use"> I would use this</label>
-<button>{E(content['cta_text'])}</button><p id="msg" class="sub" role="status"></p></form></section></div>{extras['support']}</main><footer class="landing-footer">{name} · Pricing is a proposal</footer></div>
+<label>{E(content['signup_question'])}<textarea name="reason" rows="3" maxlength="1000" placeholder="Optional - it helps us build the right thing"></textarea></label>
+<label><input type="checkbox" name="would_use" checked> I would use this</label>
+<button>{E(content['cta_text'])}</button><p id="msg" class="sub" role="status"></p></form></section></div>{extras['support']}</main><footer class="landing-footer">© {name} · Problem statements link to public sources · pricing is a proposal, not a promise.</footer></div>
 <script>
 const form=document.getElementById('f'), message=document.getElementById('msg');
 form.addEventListener('submit',async e=>{{e.preventDefault();const fd=new FormData(form);
@@ -179,7 +181,7 @@ const button=form.querySelector('button');button.disabled=true;message.textConte
 try{{const r=await fetch(form.dataset.signupUrl,{{method:'POST',headers:{{'Content-Type':'application/json'}},
 body:JSON.stringify({{email:fd.get('email'),reason:fd.get('reason')||'',would_use:!!fd.get('would_use')}})}});
 if(!r.ok)throw new Error('Signup failed');
-form.reset();message.textContent='Thanks - your response was saved.';
+form.reset();message.textContent='Thanks - you are on the list.';
 }}catch{{message.textContent='Could not save, please try again.';}}
 finally{{button.disabled=false;}}}});
 {STOREFRONT_SCRIPT}
