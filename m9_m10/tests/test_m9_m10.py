@@ -96,7 +96,7 @@ class PitchTests(unittest.TestCase):
         self.assertFalse(by["problem"]["bullets"][0]["is_assumption"])        # cited
         self.assertEqual(by["competition"]["bullets"][0]["evidence_ids"], [])  # invented id removed
         deck = m9_m10.render_pitch(c, REPORT)
-        self.assertEqual(deck.count('class="slide'), 6)
+        self.assertEqual(deck.count('class="slide'), 3)                     # investor deck: 3 slides
         self.assertIn("Full screen", deck)
         self.assertNotIn("<script>alert(1)</script>", deck)                 # quotes are escaped too
 
@@ -106,6 +106,24 @@ class PitchTests(unittest.TestCase):
         self.assertTrue(any("missing slide" in x for x in c["checks"]))
         with self.assertRaises(ValueError):
             m9_m10.generate(FakeLLM(PITCH), "advice", CONFIRMED, REPORT)
+
+
+    def test_charts_use_report_numbers(self):
+        rep = {**REPORT, "traceability": {"raw_posts": 900, "status": {"accepted": 800}},
+               "pains": [{"fit": {"cluster_id": "C1", "canonical_pain": "bills are tedious", "matches_idea": True,
+                                  "dimensions": {"skills": {"score": 4}, "time": {"score": 2}},
+                                  "estimated_build_hours": 90, "available_hours": 80},
+                          "score": {"n_authors": 37, "total_authors": 400, "n_platforms": 2,
+                                    "payment_breakdown": {"already_paying": 1, "stated_wtp": 2, "indirect": 3, "none": 31},
+                                    "evidence": REPORT["pains"][0]["score"]["evidence"]},
+                          "competitor_scan": {"matrix": {"feature_columns": ["Receipts"], "rows": [
+                              {"name": "SplitPal", "category": "direct", "price": "$5/mo", "features": {"Receipts": True}}]},
+                              "gaps": [{"gap": "No one-time price", "quote": "subs only", "competitor": "SplitPal"}]}}]}
+        deck = m9_m10.render_pitch(m9_m10.generate(FakeLLM(PITCH), "pitch", CONFIRMED, rep), rep)
+        for text in (">37<", "9.2% of 400 authors", ">900<", ">800<", "Say they would pay <b>2</b>",
+                     "6 of 37 show paying", "SplitPal", "$5/mo", "No one-time price", "2/4", "MVP 90 h", "est over"):
+            self.assertIn(text, deck)
+        self.assertIn("founder to set", deck)                                  # the ask is never invented
 
 
 class PreviewFreshnessTests(unittest.TestCase):
@@ -118,7 +136,7 @@ class PreviewFreshnessTests(unittest.TestCase):
             self.assertEqual(page.count("location.replace("), 1)   # script present once
             self.assertIn("confirmed_id", page)
             self.assertIn("/api/generations", page)
-        self.assertEqual(deck.count('class="slide'), 6)       # the script adds no slides
+        self.assertEqual(deck.count('class="slide'), 3)       # the script adds no slides
 
 
 if __name__ == "__main__":
