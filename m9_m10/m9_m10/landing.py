@@ -69,22 +69,18 @@ def _visitor_summary(content: dict, report: dict) -> str:
 
 def _pain_card(point: dict, idx: dict) -> str:
     refs = [ref for ref in point["evidence_ids"] if ref in idx]
-    quote_text = next((idx[ref]["quote"].strip() for ref in refs
-                       if safe_source_url(idx[ref]["source_url"]) and idx[ref]["quote"].strip()), "")
-    snippet = quote_text[:170].rstrip() + ("…" if len(quote_text) > 170 else "")
-    same_text = quote_text.casefold().strip(" .。") == point["text"].casefold().strip(" .。")
-    excerpt = f'<blockquote>{E(snippet)}</blockquote>' if snippet and not same_text else ""
-    sources = []
-    for ref in refs:
-        item = idx[ref]
-        url = safe_source_url(item["source_url"])
-        if url:
-            sources.append(f'<li><a href="{E(url)}" target="_blank" rel="noopener">Read original feedback</a></li>')
-        else:
-            sources.append(f'<li>{E(item["quote"][:220])}</li>')
-    details = (f'<details class="src"><summary>Sources ({len(sources)})</summary><ul>{"".join(sources)}</ul></details>'
-               if sources else '<span class="tag assume">to be verified</span>')
-    return f'<li class="pain-card"><p>{E(point["text"])}</p>{excerpt}{details}</li>'
+    item = next((idx[ref] for ref in refs if idx[ref]["quote"].strip()
+                 and safe_source_url(idx[ref]["source_url"])), None)
+    claim = point["text"].strip()
+    quote_text = item["quote"].strip() if item else ""
+    same_text = quote_text.casefold().strip(" .。") == claim.casefold().strip(" .。")
+    summary = f'<p>{E(claim)}</p>' if not same_text else ""
+    excerpt = f'<blockquote cite="{E(item["source_url"])}"><q>{E(quote_text)}</q></blockquote>' if item else ""
+    status = '<span class="tag assume">to be verified</span>' if not refs else ""
+    response = (point.get("response") or "").strip()
+    answer = (f'<div class="pain-answer"><h3>How we solve it</h3><p>{E(response)}</p></div>'
+              if response else "")
+    return f'<li class="pain-card"><div class="pain-feedback">{summary}{excerpt}{status}</div>{answer}</li>'
 
 
 def render_landing(content: dict, report: dict, gen_id: str, api_base: str = "",

@@ -38,11 +38,15 @@ class Pricing(Strict):
     is_assumption: bool
 
 
+class LandingProblem(EvidencePoint):
+    response: Str(260) | None = None
+
+
 class LandingContent(Strict):
     product_name: Str(60)
     headline: Str(120)
     subheadline: Str(240)
-    problem_points: list[EvidencePoint]
+    problem_points: list[LandingProblem]
     solution: Str(400)
     features: list[Feature]
     pricing: Pricing
