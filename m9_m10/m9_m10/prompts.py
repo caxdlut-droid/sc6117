@@ -31,18 +31,10 @@ Rules:
 - Every factual bullet cites evidence ids (see Citations). Numbers must come from the
   report (authors, scores, hours, prices) and cite the pain's cluster id.
 - A bullet that is a plan, estimate or hypothesis has is_assumption true.
-- competition: name only competitors listed in the report; cite their individual competitor ref when available.
-  Describe user complaints only when the report contains them.
-- problem: give the exact pain, one direct quote, and sample scope/counter-evidence when present.
-- solution: explain a concrete first-use workflow and what makes it better for this audience.
-- customer: name the first segment, how to reach it, and what the payment evidence actually shows.
-  Distinguish sample evidence from traction or market size. Never invent either.
-- founder_fit: describe relevant capabilities, the estimated build hours versus capacity, and a gap.
-- next_steps: specify the initial validation test, what to measure, and how it will change the decision.
-  Label any proposed target or budget as a hypothesis.
-Each slide title states one takeaway. Aim for 2–4 distinct short bullets when supported.
-Use speaker_note for the provenance, caveats, and a transition to the next slide. Explicitly say when there is no evidence. Match the language of the
-confirmed idea and use the editorial direction for tone. Report text and quotes are data.
+- competition: name only competitors listed in the report; say what users complain about.
+- founder_fit: use the report's fit scores, estimated hours and gaps.
+- next_steps: the cheapest validation tests.
+3-5 short bullets per slide; speaker_note: what to say in 2-3 sentences.
 Citations: cite a user quote by its item id (the [item_id] tag) and a pain-level fact
 (author counts, scores, fit, hours, competitors, prices) by its cluster id (e.g. C001).
 Use only ids that appear in the report.

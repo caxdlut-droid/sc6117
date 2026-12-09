@@ -172,9 +172,24 @@ class PitchTests(unittest.TestCase):
         self.assertFalse(by["problem"]["bullets"][0]["is_assumption"])        # cited
         self.assertEqual(by["competition"]["bullets"][0]["evidence_ids"], [])  # invented id removed
         deck = m9_m10.render_pitch(c, REPORT)
-        self.assertEqual(deck.count('class="slide'), 6)
+        self.assertEqual(deck.count('class="slide'), 3)
         self.assertIn("Full screen", deck)
         self.assertNotIn("<script>alert(1)</script>", deck)                 # quotes are escaped too
+
+    def test_brave_deck_renders_report_charts_and_zero_hour_bounds(self):
+        from copy import deepcopy
+
+        report = deepcopy(REPORT)
+        p = report["pains"][0]
+        p["fit"].update(estimated_build_hours=0, available_hours=0)
+        p["score"]["payment_breakdown"] = {"already_paying": 2, "none": 3}
+        p["competitor_scan"] = {"matrix": {"feature_columns": ["Export"], "rows": [
+            {"name": "Ledger", "price": "$5", "features": {"Export": True}},
+        ]}}
+        html = m9_m10.render_pitch(PITCH, report)
+        self.assertEqual(html.count('class="slide page'), 3)
+        for part in ('class="bars"', 'class="mx"', 'class="hrs"', 'class="stack"', 'Ledger', 'MVP 0 h'):
+            self.assertIn(part, html)
 
     def test_missing_slides_are_reported_and_unknown_kind_refused(self):
         partial = {"title": "t", "slides": PITCH["slides"][:2]}
@@ -203,7 +218,7 @@ class AdaptiveGenerationTests(unittest.TestCase):
                 pitch = m9_m10.generate(FakeLLM({"title": "", "slides": []}), "pitch", confirmed, report)
                 html = m9_m10.render_pitch(pitch, report)
                 self.assertIn(customer, html)
-                self.assertEqual(html.count('class="slide'), 6)
+                self.assertEqual(html.count('class="slide'), 3)
 
     def test_style_uses_report_when_idea_is_generic(self):
         report = {"pains": [{"fit": {"canonical_pain": "Manual handoffs"},

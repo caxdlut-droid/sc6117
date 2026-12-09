@@ -130,33 +130,3 @@ gap:clamp(18px,4vw,54px);padding:clamp(22px,5vw,56px) 0;border-block:1px solid v
 .workflow .capabilities li{border-inline-end:0}
 }
 """
-
-PITCH_CSS = """
-body{background:var(--bg);height:100dvh;overflow:hidden;display:grid;grid-template-rows:minmax(0,1fr) auto}
-.slide{display:none;min-height:0;overflow:auto;padding:clamp(15px,3.2vw,44px)}
-.slide.on{display:block}
-.stage{width:min(100%,1180px);min-height:100%;margin:auto;border:1px solid var(--line);border-radius:clamp(14px,3vw,32px);display:flex;flex-direction:column;overflow:hidden;background:var(--card)}
-.stage-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:14px clamp(14px,4vw,48px);border-bottom:1px solid var(--line);font-size:.85rem;font-weight:700}
-.chapter{color:var(--accent);text-transform:uppercase;letter-spacing:.09em;font-size:.74rem}
-.stage-content{flex:1;display:grid;align-content:center;padding:clamp(18px,5.4vw,78px);gap:clamp(12px,2vw,26px);overflow-wrap:anywhere}
-h2{max-width:23ch;font:700 clamp(2rem,5.8vw,5rem)/1.04 var(--display);letter-spacing:-.043em;margin:0}
-.stage-content.has-support{grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);align-items:center}
-.stage-content.comparison .claims{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,215px),1fr));gap:10px;border:0}
-.stage-content.comparison .claims>li{border:1px solid var(--line);border-radius:12px;padding:14px;background:var(--bg)}
-.has-support h2{font-size:clamp(1.9rem,4.4vw,4.3rem)}
-.takeaway>.src,.takeaway>.tag{display:inline-block;margin-top:10px}
-.claims{list-style:none;padding:0;margin:0;border-block:1px solid var(--line)}
-.claims>li{padding:13px 0;font-size:clamp(1rem,1.7vw,1.25rem)}.claims>li+li{border-top:1px solid var(--line)}
-.slide[data-key=problem] .stage-content,.slide[data-key=customer] .stage-content{background:var(--tint)}
-.slide[data-key=solution] .stage-content,.slide[data-key=next_steps] .stage-content{background:var(--accent);color:var(--button-ink)}
-.slide[data-key=solution] .stage-content :is(a,.src,.tag),.slide[data-key=next_steps] .stage-content :is(a,.src,.tag){color:inherit;border-color:currentColor}
-.slide[data-key=next_steps] .claims{list-style:decimal;padding-left:1.5em}
-.src{font-size:.85rem;color:var(--muted)}.src summary{cursor:pointer}.src li{margin-top:5px}
-.note{display:none;color:var(--muted);padding:10px clamp(14px,4vw,48px);margin:0;border-top:1px solid var(--line)}
-body.notes .note{display:block}.tag{white-space:normal}
-nav{grid-row:2;display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:6px;padding:9px;border-top:1px solid var(--line);background:var(--card)}
-nav button{font:inherit;padding:5px clamp(6px,1.3vw,14px);border-radius:7px;border:1px solid var(--line);background:var(--bg);color:var(--fg);cursor:pointer}
-nav button:disabled{opacity:.5;cursor:default}#status{min-width:3em;text-align:center}
-:focus-visible{outline:3px solid currentColor;outline-offset:3px}
-@media(max-width:680px){.stage-content.has-support{grid-template-columns:minmax(0,1fr)}.stage-head{overflow-wrap:anywhere}.stage-content{align-content:start;padding-block:28px}}
-"""
