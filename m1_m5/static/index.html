@@ -139,6 +139,28 @@ header{min-height:var(--hh)}
 #acct{display:flex;gap:8px;align-items:center}#acct .quota{font-size:12px}
 @media (max-width:899px){#acct .who,#acct .quota{display:none}}
 pre{white-space:pre-wrap;word-break:break-word;font-size:13px}
+
+/* ================= M1 profile as a founder resume */
+.cv,#profile:not(.muted){display:grid;gap:12px}
+.cv-head{display:flex;gap:14px;align-items:center}
+.cv-av{flex:none;width:72px;height:72px;border-radius:50%;background:color-mix(in srgb,var(--accent) 12%,var(--bg));display:grid;place-items:center;border:2px solid color-mix(in srgb,var(--accent) 35%,transparent)}
+.cv-av svg{width:56px;height:56px}
+.cv-head h3{margin:0;font-size:18px;line-height:1.25}
+.cv-head .role{color:var(--accent);font-weight:600;font-size:14px}
+.cv-head .meta{color:var(--muted);font-size:13px}
+.cv-facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.cv-facts div{background:var(--bg);border-radius:10px;padding:8px 10px;min-width:0}
+.cv-facts b{display:block;font-size:17px;line-height:1.2}
+.cv-facts span{font-size:12px;color:var(--muted)}
+.cv-sec h4{margin:0 0 4px;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);border-bottom:1px solid var(--line);padding-bottom:3px}
+.cv-sec .chips{display:flex;flex-wrap:wrap;gap:4px}
+.chip{font-size:13px;background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:1px 10px}
+.chip.sk{background:color-mix(in srgb,var(--accent) 10%,var(--bg));border-color:color-mix(in srgb,var(--accent) 30%,transparent)}
+.cv-venture{border-left:3px solid var(--accent);padding-left:10px}
+.cv-venture p{margin:2px 0;font-size:14px}.cv-venture p i{color:var(--muted);font-style:normal;display:inline-block;min-width:68px}
+.cv-edit{border-top:1px dashed var(--line);padding-top:4px}
+.cv-edit summary{cursor:pointer;color:var(--muted);font-size:13px}
+@media (max-width:899px){.cv-facts{grid-template-columns:repeat(3,minmax(0,1fr))}.cv-av{width:60px;height:60px}.cv-av svg{width:46px;height:46px}}
 </style>
 </head>
 <body>
@@ -187,11 +209,14 @@ pre{white-space:pre-wrap;word-break:break-word;font-size:13px}
   </section>
 
   <section class="card" data-tab="profile" id="profileCard">
-    <h2>2 · Profile &amp; idea</h2>
-    <div id="profile" class="muted">No profile yet.</div>
-    <div class="row"><select id="editField"></select><input id="editValue" placeholder="new value (lists: comma separated)">
-      <button id="editBtn">Edit profile</button></div>
-    <div id="idea" class="muted">No idea yet.</div>
+    <h2>2 · Founder profile</h2>
+    <div class="cv">
+      <div id="profile" class="muted">No profile yet.</div>
+      <div id="idea" class="muted">No idea yet.</div>
+      <details class="cv-edit"><summary>Edit profile</summary>
+        <div class="row"><select id="editField"></select><input id="editValue" placeholder="new value (lists: comma separated)">
+          <button id="editBtn">Save</button></div></details>
+    </div>
   </section>
 
   <!-- Layer 1 -> 2 -->
@@ -326,6 +351,52 @@ const SPY = new IntersectionObserver(es => {
 }, {rootMargin: '-30% 0px -60% 0px'});
 document.querySelectorAll('main [data-tab]').forEach(x => SPY.observe(x));
 
+// ---------------- M1 profile shown as a founder resume; the avatar is a persona picked from the skills
+const PERSONAS = {
+  builder:  {role: 'Technical builder', re: /code|coding|program|software|develop|engineer|python|java|web|app|data|ml|\bai\b|machine learning|backend|frontend|full.?stack|hardware|iot|cloud/i,
+             art: '<rect x="14" y="40" width="36" height="14" rx="2" fill="currentColor" opacity=".25"/><path d="M26 45l-3 3 3 3M38 45l3 3-3 3" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/>'},
+  designer: {role: 'Product & design maker', re: /design|ux|ui\b|figma|art|illustrat|video|photo|content|creative|brand/i,
+             art: '<circle cx="44" cy="44" r="8" fill="currentColor" opacity=".25"/><path d="M40 48l10-10" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>'},
+  seller:   {role: 'Business & growth operator', re: /sales|sell|market|business|finance|account|operat|management|negotiat|community|social media|customer|retail|event/i,
+             art: '<path d="M38 52l6-8 4 4 6-10" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>'},
+  explorer: {role: 'Early-stage explorer', re: null,
+             art: '<circle cx="46" cy="44" r="7" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M51 49l4 4" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>'},
+};
+function persona(p) {
+  const text = [...(p.skills || []), ...(p.interests || [])].join(' ');
+  let best = 'explorer', n = 0;
+  for (const [k, v] of Object.entries(PERSONAS)) {
+    if (!v.re) continue;
+    const hits = (p.skills || []).filter(x => v.re.test(x)).length * 2 + (v.re.test(text) ? 1 : 0);
+    if (hits > n) { n = hits; best = k; }
+  }
+  return best;
+}
+function avatarSVG(kind) {
+  return `<svg viewBox="0 0 64 64" role="img" aria-label="${PERSONAS[kind].role} persona" style="color:var(--accent)">
+    <circle cx="28" cy="22" r="11" fill="currentColor" opacity=".85"/>
+    <path d="M8 58c0-12 9-20 20-20s20 8 20 20z" fill="currentColor" opacity=".55"/>${PERSONAS[kind].art}</svg>`;
+}
+function commitment(h) {
+  if (h === null || h === undefined || h === '') return 'commitment unknown';
+  return h >= 30 ? 'Full-time founder' : h >= 10 ? 'Part-time founder' : 'Side-project founder';
+}
+function resumeHTML(p) {
+  const kind = persona(p), unk = '<span class="tag warn">unknown</span>';
+  const chips = (xs, cls = '') => xs && xs.length ? `<div class="chips">${xs.map(x => `<span class="chip ${cls}">${esc(x)}</span>`).join('')}</div>` : unk;
+  const num = (v, pre = '', post = '') => v === null || v === undefined || v === '' ? '—' : pre + Number(v).toLocaleString() + post;
+  return `<div class="cv-head"><div class="cv-av">${avatarSVG(kind)}</div>
+      <div><h3>Founder</h3><div class="role">${PERSONAS[kind].role}</div>
+      <div class="meta">📍 ${esc(p.location || 'location unknown')} · ${commitment(p.hours_per_week)}</div></div></div>
+    <div class="cv-facts">
+      <div><b>${num(p.hours_per_week, '', ' h')}</b><span>per week</span></div>
+      <div><b>${p.hours_per_week ? num(p.hours_per_week * 8, '', ' h') : '—'}</b><span>in an 8-week build</span></div>
+      <div><b>${num(p.budget_sgd, 'S$')}</b><span>starting budget</span></div></div>
+    <div class="cv-sec"><h4>Skills</h4>${chips(p.skills, 'sk')}</div>
+    <div class="cv-sec"><h4>Interests</h4>${chips(p.interests)}</div>
+    <div class="cv-sec"><h4>Network</h4>${chips(p.network)}</div>`;
+}
+
 async function start(sid) {
   $('chat').innerHTML = '';
   if (sid) { SID = sid; } else {
@@ -338,17 +409,14 @@ async function start(sid) {
 async function refresh() {
   const s = await api('GET', `/api/sessions/${SID}`);
   $('stage').textContent = 'stage: ' + s.stage;
-  if (s.profile) {
-    $('profile').innerHTML = '<dl>' + PROFILE_FIELDS.map(f => {
-      const v = s.profile[f]; const shown = Array.isArray(v) ? v.join(', ') : v;
-      return `<dt>${f}</dt><dd>${shown === null || shown === undefined || shown === '' ? '<span class="tag warn">unknown</span>' : esc(shown)}</dd>`;
-    }).join('') + '</dl>';
-  }
+  $('profile').className = s.profile ? '' : 'muted';
+  if (s.profile) $('profile').innerHTML = resumeHTML(s.profile);
   const idea = s.idea;
   if (idea) {
-    $('idea').innerHTML = `<p><b>Idea v${idea.version}</b> ${idea.missing.length ? `<span class="tag warn">missing: ${esc(idea.missing.join(', '))}</span>` : '<span class="tag good">complete</span>'}</p>
-      <dl><dt>customer</dt><dd>${esc(idea.target_customer || '—')}</dd><dt>problem</dt><dd>${esc(idea.problem || '—')}</dd>
-      <dt>solution</dt><dd>${esc(idea.solution || '—')}</dd></dl>`;
+    $('idea').className = '';
+    $('idea').innerHTML = `<div class="cv-sec"><h4>Current venture · idea v${idea.version} ${idea.missing.length ? `<span class="tag warn">missing: ${esc(idea.missing.join(', '))}</span>` : '<span class="tag good">complete</span>'}</h4>
+      <div class="cv-venture"><p><i>Customer</i> ${esc(idea.target_customer || '—')}</p><p><i>Problem</i> ${esc(idea.problem || '—')}</p>
+      <p><i>Solution</i> ${esc(idea.solution || '—')}</p></div></div>`;
   }
   updateMe();
   mark('chat', s.stage === 'ready' || (s.idea && !s.idea.missing.length)); mark('profile', !!s.profile);
