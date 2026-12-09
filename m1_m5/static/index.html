@@ -259,7 +259,7 @@ pre{white-space:pre-wrap;word-break:break-word;font-size:13px}
 .pc .row2,.pc .foot{display:grid;gap:10px}
 @media (max-width:899px){.pcs{grid-template-columns:1fr}.kpis{grid-template-columns:1fr 1fr}.kpi b{font-size:18px}}
 
-/* ================= M11 / M7 / M6 results in the same dashboard style */
+/* ================= M11 / M7 results in the same dashboard style */
 .dash{margin-top:4px}
 .dash .kpi b{text-transform:none}.dash .kpi b .u{font-size:13px;font-weight:400;color:var(--muted)}
 .dash .kpi.bad b,.dash .kpi.warn b,.dash .kpi.good b{color:var(--fg)}
@@ -301,16 +301,12 @@ pre{white-space:pre-wrap;word-break:break-word;font-size:13px}
 .lists{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
 .lst{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
 .lst ol,.lst ul{margin:6px 0 0;padding-left:20px;font-size:14px;line-height:1.5}.lst li{margin:4px 0}
-.funnel{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:stretch}
-.fn{border-radius:14px;padding:12px 14px;background:var(--pc);display:grid;gap:2px}
-.fn small{font-size:12px;color:color-mix(in srgb,var(--fg) 70%,transparent)}.fn b{font-size:22px}.fn .muted{font-size:12px}
-.fn.c0{--pc:var(--c0)}.fn.c4{--pc:var(--c4)}.fn.c3{--pc:var(--c3)}
 .lk{display:flex;flex-wrap:wrap;gap:6px}
 .lk .chip{font-size:12px;border-style:dashed}
 .dash details.raw{margin-top:12px}.dash details.raw summary{cursor:pointer;font-size:13px;color:var(--muted)}
 .dash .note{font-size:12.5px;color:var(--muted);margin:10px 0 0}
 @media (min-width:900px){.mods{grid-template-columns:repeat(4,minmax(0,1fr))}}
-@media (max-width:899px){.funnel{grid-template-columns:1fr}.bandrow{grid-template-columns:1fr}}
+@media (max-width:899px){.bandrow{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -335,7 +331,7 @@ pre{white-space:pre-wrap;word-break:break-word;font-size:13px}
   <button data-go="chat"><span class="ic"><span>1</span></span><span class="lb">Chat<small>Profile and idea by conversation</small></span></button>
   <button data-go="profile"><span class="ic"><span>2</span></span><span class="lb">Profile<small>Check and edit the details</small></span></button>
   <button data-go="validate"><span class="ic"><span>3</span></span><span class="lb">Validate<small>Collect and analyse evidence</small></span></button>
-  <button data-go="report" disabled><span class="ic"><span>4</span></span><span class="lb">Report<small>Evidence, advice, M6 / M7</small></span></button>
+  <button data-go="report" disabled><span class="ic"><span>4</span></span><span class="lb">Report<small>Evidence, advice, M7</small></span></button>
   <button data-go="generate" disabled><span class="ic"><span>5</span></span><span class="lb">Generate<small>Landing page and pitch</small></span></button>
   <div class="navfoot" id="navSid"></div>
 </nav>
@@ -394,7 +390,6 @@ pre{white-space:pre-wrap;word-break:break-word;font-size:13px}
         <div class="grp">1 · Help me decide (optional)</div>
         <button id="adviceBtn">Advice (M11)</button>
         <button id="m7Btn">Business model (M7)</button>
-        <button id="m6Btn">Market size (M6)</button>
         <div class="grp">2 · Your decision</div>
         <button class="primary" id="confirmBtn">Confirm this idea → generate</button>
         <button id="backBtn">Change the idea</button>
@@ -886,7 +881,7 @@ $('adviceBtn').onclick = async () => {
   catch (e) { ADVICE = null; $('advice').textContent = 'Advice unavailable (' + e.message + '). Save, change and confirm still work.'; }
   busy($('adviceBtn'), false);
 };
-// ---------------- M7 business model / M6 market size (optional; the server renders escaped Markdown)
+// ---------------- M7 business model (optional)
 function m67Show(title, html) {
   const id = 'm67_' + title.replace(/\W/g, '');
   let box = $(id);
@@ -894,7 +889,7 @@ function m67Show(title, html) {
   box.innerHTML = `<div class="mh"><h3>${esc(title)}</h3><span class="badge">decision aid</span></div>` + html;
   reveal(box);
 }
-// ---------------- dashboard views for M11 / M7 / M6, built from their JSON (their own HTML stays available under "Full table")
+// ---------------- dashboard views for M11 / M7, built from their JSON (their own HTML stays available under "Full table")
 const fmtN = v => { const a = Math.abs(v); return a >= 1e9 ? (v / 1e9).toFixed(2) + ' bn' : a >= 1e6 ? (v / 1e6).toFixed(2) + ' m' : a >= 100 ? Math.round(v).toLocaleString() : (+v.toFixed(2)).toLocaleString(); };
 function fmtV(f, cur) {
   if (!f || f.value == null) return '–';
@@ -997,31 +992,7 @@ function renderM7(r) {
   return h + rawBlock(r.html) + '</section>';
 }
 
-// M6: TAM -> SAM -> SOM, the inputs as figure tiles, the cross-check and the lookups that found nothing
-function renderM6(r) {
-  const na = f => f ? fmtV(f) : '<span class="muted" style="font-size:15px">not available</span>';
-  const step = (cls, lb, f, sub) => `<div class="fn ${cls}"><small>${lb}</small><b>${na(f)}</b><span class="muted">${sub}</span></div>`;
-  let h = `<section class="evd dash"><div class="kpis">
-    ${kTile('globe', '', 'Geography', esc(r.geography || '–'))}
-    ${kTile('people', '', 'Customer unit', `<span style="font-size:16px">${esc(r.customer_unit || '–')}</span>`)}
-    ${kTile('check', r.sourced ? 'good' : 'warn', 'Figures from sources', r.sourced ?? 0)}
-    ${kTile('layers', r.assumptions ? 'warn' : 'good', 'Assumptions', r.assumptions ?? 0)}</div>
-    <h3 class="sec">Market size <span class="muted">bottom-up: customer units × yearly price, then narrowed</span></h3>
-    <div class="funnel">${step('c0', 'TAM · total', r.tam, 'all customer units × yearly price')}${step('c4', 'SAM · serviceable', r.sam, 'after the market filters')}${step('c3', 'SOM · obtainable', r.som, 'the share you can win')}</div>`;
-  const ins = [[r.units, 'Customer units'], [r.yearly_price, 'Yearly price per customer'], ...(r.sam_filters || []).map(f => [f, f.name]), [r.som_share, 'SOM share'], ...(r.world_bank || []).map(f => [f, f.name])];
-  h += `<h3 class="sec">Inputs <span class="muted">every number shows where it came from</span></h3><div class="tiles">${ins.map(([f, lb]) => figTile(f, lb)).join('')}</div>`;
-  const c = r.crosscheck;
-  h += `<h3 class="sec">Top-down cross-check</h3><div class="checks"><div class="ck">` + (c
-    ? `<span class="st ${c.status === 'consistent' ? 'ok' : 'warn'}">${esc(String(c.status).toUpperCase())}</span><div><b>Bottom-up TAM is ${esc(c.ratio)}× the top-down figure (${fmtV(c.topdown)})</b><small>${esc(c.note || '')} ${c.topdown?.source_url ? `<a href="${esc(c.topdown.source_url)}" target="_blank" rel="noopener">source ↗</a>` : ''}</small></div>`
-    : (r.topdown || []).length ? `<span class="st warn">FOUND</span><div><b>Top-down figures</b><small>${r.topdown.map(f => esc(f.name) + ' ' + fmtV(f)).join('; ')}</small></div>`
-    : `<span class="st warn">NONE</span><div><b>No top-down figure was found to cross-check the estimate.</b></div>`) + '</div></div>';
-  if ((r.notes || []).length) h += `<div class="lst" style="margin-top:12px"><div class="lbl">Notes</div><ul>${r.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul></div>`;
-  const miss = (r.lookups || []).filter(l => !l.found);
-  if (miss.length) h += `<h3 class="sec">Lookups without a verified number <span class="muted">${miss.length} of ${(r.lookups || []).length}</span></h3><div class="lk">${miss.map(l => { const why = (l.attempts || []).map(a => a.status).join('; ') || 'no attempt';
-    return `<span class="chip" title="${esc(why)}">${esc(l.name)} · ${/search failed/.test(why) ? 'search failed' : /World Bank/.test(why) ? 'no World Bank data' : 'not found'}</span>`; }).join('')}</div>`;
-  return h + rawBlock(r.html) + '</section>';
-}
-// Results of M11 / M7 / M6 appear under the long report: bring them into view so a click visibly does something.
+// Results of M11 / M7 appear under the long report: bring them into view so a click visibly does something.
 function reveal(el) { try { el.scrollIntoView({behavior: 'smooth', block: 'start'}); } catch (e) { /* old browser */ } }
 $('m7Btn').onclick = async () => {
   if (!REPORT) return;
@@ -1029,22 +1000,6 @@ $('m7Btn').onclick = async () => {
   try { const r = await api('POST', `/api/reports/${REPORT.id}/business-model`); m67Show('Business model (M7)', renderM7(r)); }
   catch (e) { m67Show('Business model (M7)', `<p class="bad">${esc(e.message)}</p>`); }
   busy($('m7Btn'), false);
-};
-$('m6Btn').onclick = async () => {
-  if (!REPORT) return;
-  const rid = REPORT.id, T = 'Market size (M6)';
-  busy($('m6Btn'), true); m67Show(T, '<p class="muted">Searching official statistics and reports; every number needs a verbatim source or is marked as an assumption. This takes a minute…</p>');
-  try {
-    const st = await api('POST', `/api/reports/${rid}/market-size`);
-    if (st.task) for (;;) {
-      await new Promise(r => setTimeout(r, 2000));
-      const t = await api('GET', `/api/tasks/${st.task.id}`);
-      if (t.status === 'failed') throw new Error(t.error || 'market sizing failed');
-      if (t.status === 'done') break;
-    }
-    m67Show(T, renderM6(await api('GET', `/api/reports/${rid}/market-size`)));
-  } catch (e) { m67Show(T, `<p class="bad">${esc(e.message)}</p>`); }
-  busy($('m6Btn'), false);
 };
 
 function pivotBox() {
