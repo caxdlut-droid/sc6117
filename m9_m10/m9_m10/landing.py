@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from urllib.parse import quote
 
-from .common import BASE_CSS, E, clean_points, confirmed_brief, evidence_index, safe_source_url, sources_html
+from .common import BASE_CSS, E, clean_points, confirmed_brief, evidence_index, safe_source_url
 
 from .style import choose_style, style_css
 from .templates_css import LANDING_CSS
@@ -67,40 +67,31 @@ def _visitor_summary(content: dict, report: dict) -> str:
     return f'<dl class="visitor-summary" aria-label="Is this for me?">{"".join(cells)}</dl>' if cells else ""
 
 
-def _featured_quotes(points: list[dict], idx: dict, limit: int) -> str:
-    seen = set()
-    cards = []
-    for point in points:
-        for ref in point["evidence_ids"]:
-            record = idx.get(ref) or {}
-            url = safe_source_url(record.get("source_url") or "")
-            quote_text = (record.get("quote") or "").strip()
-            if not url or not quote_text or url in seen:
-                continue
-            seen.add(url)
-            platform = record.get("platform") or ""
-            platform = {"googleplay": "Google Play", "appstore": "App Store", "reddit": "Reddit"}.get(
-                platform, platform.replace("_", " ").title() or "Source")
-            snippet = quote_text[:170].rstrip() + ("…" if len(quote_text) > 170 else "")
-            cards.append(f'<blockquote><p>{E(snippet)}</p><footer>{E(platform)} '
-                         f'<a href="{E(url)}" target="_blank" rel="noopener">Source ↗</a></footer></blockquote>')
-            if len(cards) == limit:
-                break
-        if len(cards) == limit:
-            break
-    return ('<aside class="featured-quotes" aria-label="Public user feedback">'
-            '<h2>What people are saying today</h2>' + "".join(cards) + '</aside>') if cards else ""
+def _pain_card(point: dict, idx: dict) -> str:
+    refs = [ref for ref in point["evidence_ids"] if ref in idx]
+    quote_text = next((idx[ref]["quote"].strip() for ref in refs
+                       if safe_source_url(idx[ref]["source_url"]) and idx[ref]["quote"].strip()), "")
+    snippet = quote_text[:170].rstrip() + ("…" if len(quote_text) > 170 else "")
+    same_text = quote_text.casefold().strip(" .。") == point["text"].casefold().strip(" .。")
+    excerpt = f'<blockquote>{E(snippet)}</blockquote>' if snippet and not same_text else ""
+    sources = []
+    for ref in refs:
+        item = idx[ref]
+        url = safe_source_url(item["source_url"])
+        if url:
+            sources.append(f'<li><a href="{E(url)}" target="_blank" rel="noopener">Read original feedback</a></li>')
+        else:
+            sources.append(f'<li>{E(item["quote"][:220])}</li>')
+    details = (f'<details class="src"><summary>Sources ({len(sources)})</summary><ul>{"".join(sources)}</ul></details>'
+               if sources else '<span class="tag assume">to be verified</span>')
+    return f'<li class="pain-card"><p>{E(point["text"])}</p>{excerpt}{details}</li>'
+
 
 def render_landing(content: dict, report: dict, gen_id: str, api_base: str = "",
                    *, generated_hero_url: str = "") -> str:
     idx = evidence_index(report)
     signup_url = f"{api_base}/api/generations/{quote(gen_id, safe='')}/signups"
-    pts = "".join(
-        f'<li class="pain-card"><p>{E(point["text"])}</p>'
-        + ('<span class="tag assume">to be verified</span>' if not any(ref in idx for ref in point["evidence_ids"])
-           else f'<span class="tag">✓ backed by public evidence</span>{sources_html(point["evidence_ids"], idx)}')
-        + '</li>' for point in content["problem_points"]
-    )
+    pts = "".join(_pain_card(point, idx) for point in content["problem_points"])
     theme, _, _ = choose_style(report)
     name = E(content["product_name"])
     options = LandingOptions.model_validate(content.get("page_options") or {})
@@ -137,20 +128,16 @@ def render_landing(content: dict, report: dict, gen_id: str, api_base: str = "",
         caption = '<figcaption>Concept image</figcaption>' if photo is None else ""
         hero_media = (f'<figure class="editorial-image"><img src="{E(url)}" alt="{E(alt)}" '
                       f'fetchpriority="high" decoding="async" referrerpolicy="no-referrer">{caption}</figure>')
-    quotes = _featured_quotes(content["problem_points"], idx, limit=3)
-    if hero_media or quotes:
+    if hero_media:
         product_hero = (f'<section class="product-hero evidence-hero">{intro}'
-                        f'<div class="hero-proof">{hero_media}{quotes}</div></section>')
+                        f'<div class="hero-proof">{hero_media}</div></section>')
     else:
         product_hero = f'<section class="hero">{intro}</section>'
-    evidence_intro = ""
-    if content["problem_points"] and all(
-        any(safe_source_url((idx.get(ref) or {}).get("source_url") or "") for ref in point["evidence_ids"])
-        for point in content["problem_points"]
-    ):
-        evidence_intro = "<p>These are not guesses. Each point below links to what real people wrote in public.</p>"
-    evidence = (f'<section id="problem" class="problem"><div><p class="landing-eyebrow">The problem</p>'
-                f'<h2>Sound familiar?</h2>{evidence_intro}</div><ul class="pts">{pts}</ul></section>')
+    has_public_quotes = any(safe_source_url((idx.get(ref) or {}).get("source_url") or "")
+                            for point in content["problem_points"] for ref in point["evidence_ids"])
+    feedback_title = "What people are saying today" if has_public_quotes else "The problem"
+    evidence = (f'<div class="problem-evidence"><p class="landing-eyebrow">{feedback_title}</p>'
+                f'<h2 id="problem-heading">Sound familiar?</h2><ul class="pts">{pts}</ul></div>')
     solution = E(content["solution"])
     steps = f'<ul class="capabilities">{features}</ul>' if features else ""
     if theme == "operations":
@@ -176,7 +163,8 @@ def render_landing(content: dict, report: dict, gen_id: str, api_base: str = "",
 <nav aria-label="Page sections"><a href="#problem">Problem</a><a href="#approach">How it works</a><a href="#pricing">Pricing</a></nav>
 {nav_action}</div></header><div class="wrap">
 {extras['breadcrumbs']}
-<main class="{'preview-has-gallery' if hero_media or quotes else ''}">{product_hero}{visitor_summary}{evidence}{main}
+<main class="{'preview-has-gallery' if hero_media else ''}">{product_hero}{visitor_summary}
+<section id="problem" class="problem-response" aria-labelledby="problem-heading">{evidence}{main}</section>
 {difference_section(options)}
 <div class="layout"><section id="pricing"><h2>Pricing</h2><p class="price">{E(content['pricing']['text'])}</p>
 <p><span class="tag assume">proposed price - assumption, not yet validated</span></p></section>
