@@ -256,9 +256,7 @@ pre{white-space:pre-wrap;word-break:break-word;font-size:13px}
   <!-- Layer 1 -> 2 -->
   <section class="card full" data-tab="validate" id="validateCard">
     <h2>3 · Validate the current idea</h2>
-    <div class="row"><input id="domain" placeholder="domain focus, e.g. shared living expenses" style="flex:1;min-width:200px">
-      <label class="muted"><input type="checkbox" id="refresh"> re-run evidence (slow)</label>
-      <button class="primary" id="validate">Validate</button></div>
+    <div class="row"><button class="primary" id="validate">Validate</button></div>
     <div id="task" class="muted"></div>
   </section>
 
@@ -540,7 +538,7 @@ $('editBtn').onclick = async () => {
 $('validate').onclick = async () => {
   try {
     const r = await api('POST', `/api/sessions/${SID}/validate`,
-      {domain: $('domain').value, refresh_evidence: $('refresh').checked});
+      {domain: '', refresh_evidence: false});
     go('validate'); poll(r.task.id);
   } catch (e) { $('task').textContent = 'Cannot validate: ' + e.message; }
 };
