@@ -659,6 +659,8 @@ $('confirmBtn').onclick = async () => {
 
 // ---------------- generation (layer 3)
 function showGen() {
+  const landing = $('gen_landing');
+  if (landing && landing.dataset.confirmedId !== CONF.id) landing.remove();
   $('genCard').classList.remove('hidden');
   $('confInfo').textContent = `Confirmed ${CONF.id}: idea v${CONF.idea_version}, report ${CONF.report_id}.`;
 }
@@ -668,6 +670,7 @@ async function generate(kind, regenerate) {
   if (box.dataset.pending) return;
   box.dataset.pending = 'true';
   const confirmedId = CONF.id;
+  box.dataset.confirmedId = confirmedId;
   $('gens').append(box);
   box.querySelector('[data-generation-status]')?.remove();
   const status = document.createElement('p');
