@@ -113,7 +113,7 @@ header{min-height:var(--hh)}
   #nav .lb small,#nav .navfoot{display:none}
   #nav .lb{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
   #nav button.new::after{top:4px;left:calc(50% + 8px)}
-  #chat{height:max(200px,calc(100dvh - 450px))}
+  #chat{height:max(220px,calc(100dvh - 340px))}
   #text{min-height:0}
   .row>button,.row>a.tag{flex:1 1 auto;text-align:center}
   #validate{width:100%;padding:11px}
@@ -161,6 +161,37 @@ pre{white-space:pre-wrap;word-break:break-word;font-size:13px}
 .cv-edit{border-top:1px dashed var(--line);padding-top:4px}
 .cv-edit summary{cursor:pointer;color:var(--muted);font-size:13px}
 @media (max-width:899px){.cv-facts{grid-template-columns:repeat(3,minmax(0,1fr))}.cv-av{width:60px;height:60px}.cv-av svg{width:46px;height:46px}}
+
+/* ================= M1 conversation: one chat box for text and files */
+.chathead{display:flex;align-items:center;gap:8px}.chathead #stage{font-size:12px;text-transform:none;letter-spacing:0;font-weight:400}
+.chathead #newSession{margin-left:auto;font-size:13px;padding:4px 10px;text-transform:none;letter-spacing:0;border-radius:999px}
+#chat{border:0;background:none;padding:4px 2px 12px}
+.chatline{margin:10px 0}
+.msg.q{background:none;border:0;padding:0 4px;max-width:100%;line-height:1.6}
+.chatline:has(.msg.q){gap:10px}
+.chatline:has(.msg.q)::before{content:"SV";flex:none;width:24px;height:24px;border-radius:7px;background:var(--accent);color:#fff;font:700 11px/24px system-ui;text-align:center;margin-top:1px}
+.msg.a{background:color-mix(in srgb,var(--fg) 7%,var(--bg));color:var(--fg);border-radius:16px;padding:8px 14px;max-width:80%}
+.msg .file{display:inline-flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 10px;margin-bottom:4px}
+.msg .file b{font-weight:600}.msg .file small{color:var(--muted)}
+.composer{position:relative;border:1px solid var(--line);border-radius:18px;background:var(--card);padding:10px 10px 8px 14px;box-shadow:0 2px 10px rgba(0,0,0,.06);transition:border-color .15s}
+.composer:focus-within{border-color:color-mix(in srgb,var(--accent) 55%,var(--line))}
+.composer textarea{border:0;background:none;resize:none;padding:4px 0;outline:none;max-height:220px;min-height:28px;line-height:1.5}
+.cbar{display:flex;align-items:center;gap:6px}.cbar .grow{flex:1}.cbar .hint{font-size:12px}
+.ibtn{border:0;background:none;color:var(--muted);padding:6px;border-radius:8px;display:grid;place-items:center}
+.ibtn:hover{background:var(--bg);color:var(--fg)}
+.sbtn{width:34px;height:34px;border-radius:10px;border:0;padding:0;display:grid;place-items:center;background:var(--accent);color:#fff}
+.sbtn:disabled{background:var(--line);color:var(--muted);opacity:1}
+.attach{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
+.fchip{display:inline-flex;align-items:center;gap:8px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:6px 8px 6px 10px;font-size:13px;max-width:100%}
+.fchip .ext{background:var(--accent);color:#fff;border-radius:5px;font:700 10px/1 system-ui;padding:4px 5px;text-transform:uppercase}
+.fchip .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:220px}.fchip small{color:var(--muted)}
+.fchip button,.achip button{border:0;background:none;padding:0 2px;color:var(--muted);font-size:15px;line-height:1}
+.achip{font-size:12px;border:1px solid var(--line);border-radius:999px;padding:1px 6px 1px 9px;color:var(--muted)}
+.drop{display:none;position:absolute;inset:0;border:2px dashed var(--accent);border-radius:18px;background:color-mix(in srgb,var(--accent) 10%,var(--card));place-items:center;color:var(--accent);font-weight:600}
+.composer.over .drop{display:grid}
+.typing{display:inline-flex;gap:4px;padding:6px 4px}.typing i{width:6px;height:6px;border-radius:50%;background:var(--muted);animation:pulse 1s infinite}
+.typing i:nth-child(2){animation-delay:.2s}.typing i:nth-child(3){animation-delay:.4s}
+@media (max-width:899px){.cbar .hint{display:none}.msg.a{max-width:88%}}
 </style>
 </head>
 <body>
@@ -193,19 +224,22 @@ pre{white-space:pre-wrap;word-break:break-word;font-size:13px}
   <section class="card full hidden" id="history"><h2>History (this browser) <button class="histclose" id="histClose" aria-label="Close history">×</button></h2><ul id="historyList"></ul></section>
   <!-- Layer 1 -->
   <section class="card" data-tab="chat" id="chatCard">
-    <h2>1 · Conversation</h2>
-    <div id="chat"></div>
-    <div class="row">
-      <select id="about" title="What this answer is about"><option value="auto">auto</option>
-        <option value="profile">profile</option><option value="idea">idea</option></select>
-      <span class="muted" id="stage"></span>
-    </div>
-    <textarea id="text" rows="3" placeholder="Type your answer…"></textarea>
-    <div class="row"><button class="primary" id="send">Send</button>
-      <button id="newSession">New session</button></div>
-    <div class="row"><label class="muted" for="docFile">Or start from a business plan:</label>
-      <input type="file" id="docFile" accept=".pdf,.docx,.txt,.md" style="max-width:100%">
-      <button id="upload">Upload</button></div>
+    <h2 class="chathead">1 · Conversation <span class="muted" id="stage"></span><button id="newSession" title="Start a new session">＋ New chat</button></h2>
+    <div id="chat" aria-live="polite"></div>
+    <form id="composer" class="composer" novalidate>
+      <div id="attach" class="attach hidden"></div>
+      <textarea id="text" rows="1" placeholder="Message, or attach a business plan…" aria-label="Message"></textarea>
+      <div class="cbar">
+        <input type="file" id="docFile" accept=".pdf,.docx,.txt,.md" hidden>
+        <button type="button" id="clip" class="ibtn" title="Attach a PDF, Word, text or Markdown file" aria-label="Attach file">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.5l-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l9.2-9.2a3.7 3.7 0 0 1 5.2 5.2l-9.2 9.2a1.8 1.8 0 0 1-2.6-2.6l8.5-8.5"/></svg></button>
+        <input type="hidden" id="about" value="auto"><span id="aboutChip" class="achip hidden"></span>
+        <span class="grow"></span><span class="hint muted">Enter to send · Shift+Enter for a new line</span>
+        <button type="submit" id="send" class="sbtn" aria-label="Send" disabled>
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
+      </div>
+      <div class="drop">Drop the file to attach it</div>
+    </form>
   </section>
 
   <section class="card" data-tab="profile" id="profileCard">
@@ -309,8 +343,10 @@ async function updateMe() {
   if (l.tokens) parts.push(`${Math.min(100, Math.round(100 * t.tokens / l.tokens))}% of today's budget`);
   $('quota').textContent = parts.length ? 'Today: ' + parts.join(' · ') : '';
 }
-function say(text, who) { const d = document.createElement('div'); d.className = 'chatline';
-  d.innerHTML = `<div class="msg ${who}">${esc(text)}</div>`; $('chat').append(d); $('chat').scrollTop = 1e9; }
+function say(text, who, html) { const d = document.createElement('div'); d.className = 'chatline';
+  d.innerHTML = `<div class="msg ${who}">${html || ''}${esc(text)}</div>`; $('chat').append(d); $('chat').scrollTop = 1e9; return d; }
+const kb = n => n < 1024 * 1024 ? Math.max(1, Math.round(n / 1024)) + ' KB' : (n / 1048576).toFixed(1) + ' MB';
+const fileHTML = f => `<span class="file"><span class="fchip" style="border:0;padding:0;background:none"><span class="ext">${esc(f.name.split('.').pop())}</span></span><b>${esc(f.name)}</b><small>${kb(f.size)}</small></span>\n`;
 function busy(btn, on) { btn.disabled = on; }
 
 PROFILE_FIELDS.forEach(f => $('editField').add(new Option(f, f)));
@@ -427,36 +463,68 @@ async function refresh() {
   if (s.active_task && ['queued','running'].includes(s.active_task.status)) poll(s.active_task.id);
 }
 
-$('send').onclick = async () => {
-  const text = $('text').value.trim(); if (!text) return;
-  say(text, 'a'); $('text').value = ''; busy($('send'), true);
-  try {
-    const r = await api('POST', `/api/sessions/${SID}/messages`, {text, about: $('about').value});
-    r.questions.forEach(q => say(q, 'q'));
-    if (!r.questions.length && r.stage === 'ready') { say('Profile and idea recorded. You can validate the idea now.', 'q'); flag('validate'); }
-    await refresh();
-  } catch (e) { say('Error: ' + e.message, 'q'); }
-  busy($('send'), false);
-};
-$('upload').onclick = async () => {
-  const f = $('docFile').files[0]; if (!f) { alert('Choose a PDF, Word, text or Markdown file first.'); return; }
-  say('📄 ' + f.name, 'a'); busy($('upload'), true);
+// ---------------- composer: one box for text and an attached business plan
+let FILE = null;
+const ABOUT_LABEL = {profile: 'about: profile', idea: 'about: idea'};
+function canSend() { $('send').disabled = SENDING || (!FILE && !$('text').value.trim()); }
+function grow() { const t = $('text'); t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 220) + 'px'; }
+function setAbout(v) {
+  $('about').value = v; const c = $('aboutChip');
+  c.classList.toggle('hidden', v === 'auto');
+  c.innerHTML = v === 'auto' ? '' : `${ABOUT_LABEL[v]} <button type="button" aria-label="Clear">×</button>`;
+  if (v !== 'auto') c.querySelector('button').onclick = () => setAbout('auto');
+}
+function setFile(f) {
+  if (f && !/\.(pdf|docx|txt|md)$/i.test(f.name)) { alert('Attach a PDF, Word (.docx), text or Markdown file.'); return; }
+  FILE = f || null; const a = $('attach');
+  a.classList.toggle('hidden', !FILE);
+  a.innerHTML = FILE ? `<span class="fchip"><span class="ext">${esc(FILE.name.split('.').pop())}</span><span class="nm">${esc(FILE.name)}</span><small>${kb(FILE.size)}</small><button type="button" aria-label="Remove file">×</button></span>` : '';
+  if (FILE) a.querySelector('button').onclick = () => setFile(null);
+  $('docFile').value = ''; canSend();
+}
+function typing() { return say('', 'q', '<span class="typing"><i></i><i></i><i></i></span>'); }
+let SENDING = false;
+async function sendFile(f) {
   const fd = new FormData(); fd.append('file', f);
+  const r = await fetch(`/api/sessions/${SID}/documents`, {method: 'POST', body: fd});
+  const d = await r.json(); if (!r.ok) throw new Error(d.detail || r.statusText);
+  const label = x => Array.isArray(x.value) ? x.value.join(', ') : x.value;
+  let m = `Read ${d.document.filename} (${d.document.chars} characters${d.document.truncated ? ', only the first part was used' : ''}).\n`;
+  m += d.found.length ? 'Found:\n' + d.found.map(x => `• ${x.field}: ${label(x)}\n   "${x.quote}"`).join('\n') : 'No profile or idea details could be found.';
+  if (d.dropped.length) m += '\nNot used (the quote is not in the document): ' + d.dropped.map(x => x.field).join(', ');
+  return {m, questions: d.questions, stage: d.stage, doc: true};
+}
+async function sendText(text) {
+  const r = await api('POST', `/api/sessions/${SID}/messages`, {text, about: $('about').value});
+  setAbout('auto'); return {m: '', questions: r.questions, stage: r.stage};
+}
+$('composer').onsubmit = async e => {
+  e.preventDefault(); if (SENDING) return;
+  const text = $('text').value.trim(), f = FILE; if (!text && !f) return;
+  say(text, 'a', f ? fileHTML(f) : ''); $('text').value = ''; grow(); setFile(null);
+  SENDING = true; canSend(); const t = typing();
   try {
-    const r = await fetch(`/api/sessions/${SID}/documents`, {method: 'POST', body: fd});
-    const d = await r.json(); if (!r.ok) throw new Error(d.detail || r.statusText);
-    const label = x => Array.isArray(x.value) ? x.value.join(', ') : x.value;
-    let m = `Read ${d.document.filename} (${d.document.chars} characters${d.document.truncated ? ', only the first part was used' : ''}).\n`;
-    m += d.found.length ? 'Found:\n' + d.found.map(x => `• ${x.field}: ${label(x)}\n   "${x.quote}"`).join('\n') : 'No profile or idea details could be found.';
-    if (d.dropped.length) m += '\nNot used (the quote is not in the document): ' + d.dropped.map(x => x.field).join(', ');
-    say(m, 'q');
-    d.questions.forEach(q => say(q, 'q'));
-    if (!d.questions.length && d.stage === 'ready') { say('Profile and idea recorded from the document. You can validate the idea now.', 'q'); flag('validate'); }
-    $('docFile').value = ''; await refresh();
-  } catch (e) { say('Could not use the file: ' + e.message, 'q'); }
-  busy($('upload'), false);
+    const out = [];
+    if (f) out.push(await sendFile(f));
+    if (text) out.push(await sendText(text));
+    t.remove();
+    for (const o of out) if (o.m) say(o.m, 'q');
+    const last = out[out.length - 1];
+    last.questions.forEach(q => say(q, 'q'));
+    if (!last.questions.length && last.stage === 'ready') {
+      say(`Profile and idea recorded${out.some(o => o.doc) ? ' from the document' : ''}. You can validate the idea now.`, 'q'); flag('validate'); }
+    await refresh();
+  } catch (err) { t.remove(); say((f ? 'Could not use the file: ' : 'Error: ') + err.message, 'q'); }
+  SENDING = false; canSend(); $('text').focus();
 };
-$('text').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) $('send').click(); });
+$('text').addEventListener('input', () => { grow(); canSend(); });
+$('text').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('composer').requestSubmit(); } });
+$('clip').onclick = () => $('docFile').click();
+$('docFile').onchange = () => setFile($('docFile').files[0]);
+['dragenter', 'dragover'].forEach(ev => $('composer').addEventListener(ev, e => { e.preventDefault(); $('composer').classList.add('over'); }));
+['dragleave', 'drop'].forEach(ev => $('composer').addEventListener(ev, e => { e.preventDefault(); if (ev === 'drop' || !$('composer').contains(e.relatedTarget)) $('composer').classList.remove('over'); }));
+$('composer').addEventListener('drop', e => { const f = e.dataTransfer.files[0]; if (f) setFile(f); });
+$('text').addEventListener('paste', e => { const f = [...(e.clipboardData?.files || [])][0]; if (f) { e.preventDefault(); setFile(f); } });
 $('newSession').onclick = () => { go('chat'); mark('report', false); REPORT = CONF = null; $('reportCard').classList.add('hidden'); $('genCard').classList.add('hidden'); start(); };
 
 $('editBtn').onclick = async () => {
@@ -716,7 +784,7 @@ function pivotBox() {
     busy($('pivotBtn'), false);
   };
 }
-$('backBtn').onclick = () => { go('chat'); $('about').value = 'idea'; $('text').focus(); say('Tell me what to change in the idea (customer, problem or solution).', 'q'); };
+$('backBtn').onclick = () => { go('chat'); setAbout('idea'); $('text').focus(); say('Tell me what to change in the idea (customer, problem or solution).', 'q'); };
 $('stopBtn').onclick = () => { say('Stopped here. You can still download the report above.', 'q'); };
 $('confirmBtn').onclick = async () => {
   const warn = ADVICE && ADVICE.verdict !== 'proceed' ? `\n\nM11 advised "${ADVICE.verdict}" (${ADVICE.confidence} confidence). You can still go ahead.` : '';
