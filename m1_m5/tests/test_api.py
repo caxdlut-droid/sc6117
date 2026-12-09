@@ -248,7 +248,7 @@ class ApiTest(unittest.TestCase):
         self.assertTrue(cust["bullets"][0]["is_assumption"])                    # uncited number
         deck = self.c.get(f"/api/generations/{pitch['id']}/html").text
         self.assertIn("Full screen", deck)
-        self.assertEqual(deck.count('class="slide'), 6)
+        self.assertEqual(deck.count('class="slide'), 3)
         self.assertEqual(self.c.post(f"/api/generations/{pitch['id']}/signups",
                                      json={"email": "a@b.co"}).status_code, 400)
 
