@@ -33,7 +33,7 @@ def generate_draft(kind: str, confirmed: dict, report: dict) -> dict:
     idea = confirmed["idea"]
     idx = evidence_index(report)
     if kind == "landing":
-        content = check_landing(landing_draft(idea), idx, idea)
+        content = check_landing(landing_draft(idea), idx)
     elif kind == "pitch":
         content = prepare_pitch(pitch_draft(idea), idea, report)
     else:
@@ -54,7 +54,7 @@ def validate_edit(kind: str, content: dict, report: dict, idea: dict | None = No
         ]
     if kind == "landing":
         options = clean.pop("page_options", None)
-        result = check_landing(LandingContent.model_validate(clean).model_dump(), idx, idea or report.get("idea"))
+        result = check_landing(LandingContent.model_validate(clean).model_dump(), idx)
         if options is not None:
             result["page_options"] = LandingOptions.model_validate(options).model_dump()
         return result

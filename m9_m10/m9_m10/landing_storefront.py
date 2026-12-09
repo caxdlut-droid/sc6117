@@ -1,5 +1,5 @@
 """Optional publisher-supplied M9 storefront and support sections."""
-from .common import E, safe_source_url
+from .common import E
 from .schemas import LandingOptions
 
 
@@ -51,21 +51,9 @@ def storefront(options: LandingOptions, page_title: str) -> dict[str, str]:
             "offer": offer, "support": support}
 
 
-def difference_section(options: LandingOptions, report: dict) -> str:
+def difference_section(options: LandingOptions) -> str:
     if options.differentiation.strip():
         return f'<section class="difference"><h2>Why choose us</h2><p>{E(options.differentiation.strip())}</p></section>'
-
-    for pain in report.get("pains") or []:
-        fit = pain.get("fit") or {}
-        if not (fit.get("matches_idea") or fit.get("idea_relation") == "same_problem"):
-            continue
-        gaps = (pain.get("competitor_scan") or {}).get("gaps") or []
-        for gap in gaps:
-            if gap.get("gap"):
-                url = safe_source_url(gap.get("source_url") or "")
-                source = f' <a href="{E(url)}">Source</a>' if url else ""
-                return (f'<section class="difference"><h2>What we’re exploring</h2>'
-                        f'<p>{E(gap["gap"])}{source}</p></section>')
     return ""
 
 
@@ -76,7 +64,6 @@ STOREFRONT_CSS = """
 .product-hero{display:grid;grid-template-columns:minmax(0,1.18fr) minmax(0,.82fr);gap:clamp(20px,5vw,72px);align-items:center;margin:24px 0}
 .preview-has-gallery>.hero{display:block;padding-block:24px}
 .preview-has-gallery .workflow,.preview-has-gallery .service-panel{margin-top:0}
-.preview-has-gallery .editorial-hero .problem{border-inline-start:0;padding-inline-start:0}
 .product-gallery,.editorial-image{min-width:0}
 .editorial-image{margin:0}.editorial-image img{display:block;width:100%;aspect-ratio:3/2;object-fit:cover;border-radius:var(--surface-radius)}
 .editorial-image figcaption{margin-top:5px;font-size:.78rem;color:var(--muted)}
