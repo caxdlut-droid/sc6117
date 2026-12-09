@@ -128,6 +128,7 @@ header{min-height:var(--hh)}
   .rep-actions .grp{display:none}
   .rep-actions>*{flex:none;white-space:nowrap}
   .rep-actions #confirmBtn{order:-1}
+  .rep-actions #decision{display:none}
 }
 /* sign-in screen and account menu */
 #gate{position:fixed;inset:0;z-index:50;background:var(--bg);display:grid;place-items:center;padding:16px}
@@ -338,14 +339,15 @@ pre{white-space:pre-wrap;word-break:break-word;font-size:13px}
         <div id="m67" class="m67"></div>
       </div>
       <aside class="rep-actions" aria-label="Report actions">
-        <div class="grp">Decide</div>
-        <button class="primary" id="confirmBtn">Confirm this idea → generate</button>
-        <button id="backBtn">Change the idea</button>
-        <button id="stopBtn">Stop here</button>
-        <div class="grp">Analyse further</div>
+        <div class="grp">1 · Help me decide (optional)</div>
         <button id="adviceBtn">Advice (M11)</button>
         <button id="m7Btn">Business model (M7)</button>
         <button id="m6Btn">Market size (M6)</button>
+        <div class="grp">2 · Your decision</div>
+        <button class="primary" id="confirmBtn">Confirm this idea → generate</button>
+        <button id="backBtn">Change the idea</button>
+        <button id="stopBtn">Stop here</button>
+        <p class="muted" id="decision" role="status" style="margin:2px 0 0;font-size:13px"></p>
         <div class="grp">Save</div>
         <a id="download" class="tag" href="#">Markdown</a>
         <a id="pdf" class="tag" href="#" target="_blank" rel="noopener">PDF</a>
@@ -368,7 +370,7 @@ pre{white-space:pre-wrap;word-break:break-word;font-size:13px}
 <script>
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let SID = null, REPORT = null, CONF = null;
+let SID = null, REPORT = null, CONF = null, STOPPED = false;
 const PROFILE_FIELDS = ['interests','skills','budget_sgd','hours_per_week','network','location'];
 
 async function api(method, path, body) {
@@ -716,7 +718,8 @@ async function showReport(rid) {
       `<tr><td>after (v${r.idea_version})</td><td>${verdictTag(ic.verdict)}</td><td>${ic.matched_authors ?? 0}</td><td>${esc(rep.pains[0]?.fit?.canonical_pain || '-')}</td></tr></table>` : '') + '</div>';
   const stale = s.idea && s.idea.version !== r.idea_version;
   if (stale) h += `<p class="warn">The idea changed since this report (now v${s.idea.version}); validate again before confirming.</p>`;
-  $('confirmBtn').disabled = !!stale;
+  $('confirmBtn').disabled = !!stale; $('confirmBtn').dataset.stale = stale ? '1' : '';
+  if (!CONF) setDecision(null);
   h += evidenceDashboard(rep);
   $('report').innerHTML = h;
 }
@@ -885,12 +888,31 @@ function pivotBox() {
     busy($('pivotBtn'), false);
   };
 }
-$('backBtn').onclick = () => { go('chat'); setAbout('idea'); $('text').focus(); say('Tell me what to change in the idea (customer, problem or solution).', 'q'); };
-$('stopBtn').onclick = () => { say('Stopped here. You can still download the report above.', 'q'); };
+// ---------------- the founder's decision on this report: confirm -> step 5, change -> back to the chat, stop -> nothing is generated
+function dropGeneration() { CONF = null; $('genCard').classList.add('hidden'); }
+function setDecision(kind) {
+  STOPPED = kind === 'stop';
+  $('confirmBtn').disabled = STOPPED || $('confirmBtn').dataset.stale === '1';
+  $('stopBtn').classList.toggle('primary', STOPPED);
+  $('decision').innerHTML = kind === 'stop'
+    ? 'You stopped here: no landing page or pitch will be generated. The report can still be saved. <button type="button" id="undoStop" style="padding:1px 8px;font-size:12px">Reopen</button>'
+    : kind === 'change' ? 'Changing the idea: tell the assistant what to change, then press Validate again.' : '';
+  if (kind === 'stop') $('undoStop').onclick = () => setDecision(null);
+}
+$('backBtn').onclick = () => {
+  dropGeneration(); setDecision('change'); ASKED = false;
+  go('chat'); setAbout('idea'); $('text').focus();
+  say('What would you like to change? Describe a new customer, problem or solution, or a different idea. When you are done, press Validate.', 'q');
+};
+$('stopBtn').onclick = () => {
+  if (!confirm('Stop here? No landing page or pitch will be generated for this idea.')) return;
+  dropGeneration(); setDecision('stop');
+  say('Stopped here. Nothing will be generated; you can still save the report.', 'q');
+};
 $('confirmBtn').onclick = async () => {
   const warn = ADVICE && ADVICE.verdict !== 'proceed' ? `\n\nM11 advised "${ADVICE.verdict}" (${ADVICE.confidence} confidence). You can still go ahead.` : '';
   if (!confirm('Confirm this idea version and report for generating the landing page and pitch?' + warn)) return;
-  try { CONF = await api('POST', `/api/sessions/${SID}/confirm`, {report_id: REPORT.id}); showGen(); mark('report', true); go('generate'); }
+  try { CONF = await api('POST', `/api/sessions/${SID}/confirm`, {report_id: REPORT.id}); setDecision(null); $('decision').textContent = 'Confirmed: generate the landing page and pitch in step 5.'; showGen(); mark('report', true); go('generate'); }
   catch (e) { alert(e.message); }
 };
 
