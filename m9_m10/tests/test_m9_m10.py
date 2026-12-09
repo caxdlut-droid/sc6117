@@ -87,20 +87,38 @@ class LandingTests(unittest.TestCase):
             m9_m10.validate_edit("landing", {"headline": "only"}, REPORT)
 
 
-    def test_hero_combines_photo_with_sourced_quotes_and_report_counts(self):
+    def test_hero_combines_photo_with_sourced_quotes_and_visitor_summary(self):
         report = {**REPORT, "traceability": {"raw_posts": 23}}
         content = m9_m10.generate(FakeLLM(LANDING), "landing", CONFIRMED, report)
         html = m9_m10.render_landing(content, report, "sample", generated_hero_url="/image.jpg")
         self.assertIn('src="/image.jpg"', html)
         self.assertIn('class="featured-quotes"', html)
         self.assertIn("https://x/1", html)
-        self.assertIn("<dd>23</dd>", html)
+        self.assertIn("Who it’s for", html)
+        self.assertIn("What you can try", html)
+        self.assertNotIn("source platforms quoted", html)
+        self.assertNotIn("competitors reviewed", html)
+        self.assertNotIn("What we’re validating", html)
         self.assertIn('href="#problem"', html)
         self.assertIn("What people are saying today", html)
         self.assertIn("A better way with HallSplit", html)
         self.assertLess(html.index('id="problem"'), html.index('id="approach"'))
         self.assertLess(html.index('id="approach"'), html.index('id="pricing"'))
         self.assertNotIn("made_up", html)
+
+    def test_summary_uses_only_gaps_matched_to_current_idea(self):
+        report = {**REPORT, "pains": [
+            {"fit": {"cluster_id": "other", "idea_relation": "unrelated"},
+             "competitor_scan": {"gaps": [{"gap": "Unrelated claim"}]}},
+            {"fit": {"cluster_id": "C1", "matches_idea": True},
+             "competitor_scan": {"gaps": [{"gap": "See an itemized balance", "source_url": "https://x.test/review"}]}},
+        ]}
+        content = m9_m10.generate(FakeLLM(LANDING), "landing", CONFIRMED, report)
+        html = m9_m10.render_landing(content, report, "sample")
+        self.assertIn("What we’re validating", html)
+        self.assertIn("See an itemized balance", html)
+        self.assertIn('href="https://x.test/review"', html)
+        self.assertNotIn("Unrelated claim", html)
 
     def test_storefront_fields_are_optional_validated_and_escaped(self):
         c = m9_m10.generate(FakeLLM(LANDING), "landing", CONFIRMED, REPORT)
