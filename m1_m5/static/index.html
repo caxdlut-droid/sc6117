@@ -192,6 +192,8 @@ pre{white-space:pre-wrap;word-break:break-word;font-size:13px}
 .typing{display:inline-flex;gap:4px;padding:6px 4px}.typing i{width:6px;height:6px;border-radius:50%;background:var(--muted);animation:pulse 1s infinite}
 .typing i:nth-child(2){animation-delay:.2s}.typing i:nth-child(3){animation-delay:.4s}
 @media (max-width:899px){.cbar .hint{display:none}.msg.a{max-width:88%}}
+.qr{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.qr button{border-radius:999px;font-size:14px;padding:5px 14px}
+.qr button:disabled{opacity:.45}
 </style>
 </head>
 <body>
@@ -256,7 +258,8 @@ pre{white-space:pre-wrap;word-break:break-word;font-size:13px}
   <!-- Layer 1 -> 2 -->
   <section class="card full" data-tab="validate" id="validateCard">
     <h2>3 · Validate the current idea</h2>
-    <div class="row"><button class="primary" id="validate">Validate</button></div>
+    <button class="primary hidden" id="validate">Validate</button>
+    <p class="muted" id="valHint" style="margin:0">Validation starts from the conversation: once your profile and idea are complete, the assistant asks if there is anything to add, and a "no" starts it.</p>
     <div id="task" class="muted"></div>
   </section>
 
@@ -456,6 +459,8 @@ async function refresh() {
   mark('chat', s.stage === 'ready' || (s.idea && !s.idea.missing.length)); mark('profile', !!s.profile);
   mark('validate', !!s.reports?.length);
   if (!$('chat').children.length && s.pending?.length) s.pending.forEach(q => say(q, 'q'));
+  const running = s.active_task && ['queued','running'].includes(s.active_task.status);
+  if (!$('chat').children.length && s.stage === 'ready' && !s.reports?.length && !running) askConfirm();
   if (s.idea) remember(s);
   if (s.reports?.length && !REPORT) await showReport(s.reports[s.reports.length - 1].id);
   if (s.active_task && ['queued','running'].includes(s.active_task.status)) poll(s.active_task.id);
@@ -499,6 +504,7 @@ async function sendText(text) {
 $('composer').onsubmit = async e => {
   e.preventDefault(); if (SENDING) return;
   const text = $('text').value.trim(), f = FILE; if (!text && !f) return;
+  if (CONFIRM && !f && NO_MORE.test(text)) { say(text, 'a'); $('text').value = ''; grow(); canSend(); return confirmValidate(); }
   say(text, 'a', f ? fileHTML(f) : ''); $('text').value = ''; grow(); setFile(null);
   SENDING = true; canSend(); const t = typing();
   try {
@@ -509,9 +515,11 @@ $('composer').onsubmit = async e => {
     for (const o of out) if (o.m) say(o.m, 'q');
     const last = out[out.length - 1];
     last.questions.forEach(q => say(q, 'q'));
-    if (!last.questions.length && last.stage === 'ready') {
-      say(`Profile and idea recorded${out.some(o => o.doc) ? ' from the document' : ''}. You can validate the idea now.`, 'q'); flag('validate'); }
     await refresh();
+    if (!last.questions.length && last.stage === 'ready') {
+      if (!ASKED) askConfirm(out.some(o => o.doc));
+      else updatedNote();   // asked once already: record the update without asking again
+    } else closeConfirm();   // the assistant has a new question: a "no" now answers it, not the check
   } catch (err) { t.remove(); say((f ? 'Could not use the file: ' : 'Error: ') + err.message, 'q'); }
   SENDING = false; canSend(); $('text').focus();
 };
@@ -523,7 +531,7 @@ $('docFile').onchange = () => setFile($('docFile').files[0]);
 ['dragleave', 'drop'].forEach(ev => $('composer').addEventListener(ev, e => { e.preventDefault(); if (ev === 'drop' || !$('composer').contains(e.relatedTarget)) $('composer').classList.remove('over'); }));
 $('composer').addEventListener('drop', e => { const f = e.dataTransfer.files[0]; if (f) setFile(f); });
 $('text').addEventListener('paste', e => { const f = [...(e.clipboardData?.files || [])][0]; if (f) { e.preventDefault(); setFile(f); } });
-$('newSession').onclick = () => { go('chat'); mark('report', false); REPORT = CONF = null; $('reportCard').classList.add('hidden'); $('genCard').classList.add('hidden'); start(); };
+$('newSession').onclick = () => { closeConfirm(); ASKED = false; go('chat'); mark('report', false); REPORT = CONF = null; $('reportCard').classList.add('hidden'); $('genCard').classList.add('hidden'); start(); };
 
 $('editBtn').onclick = async () => {
   const f = $('editField').value; let v = $('editValue').value.trim();
@@ -534,13 +542,32 @@ $('editBtn').onclick = async () => {
   catch (e) { alert(e.message); }
 };
 
-// ---------------- validation task
+// ---------------- validation task, started from the conversation
+// When profile and idea are complete the assistant asks once more; a "no" (typed or clicked) starts validation.
+let CONFIRM = null, ASKED = false;   // ASKED: the "anything to add?" question was already asked for this idea
+const NO_MORE = /^(no+|nope|nah|none|nothing|n)\b[\s,.!]*((else|more)\b)?[\s,.!]*((thanks?|thank you)\b)?[\s,.!]*((please\s+)?(go ahead|validate( it| now| the idea)?|start( it| now)?|let'?s go|proceed)\b)?[\s,.!]*$|^(that'?s (all|it|everything)|all good|i'?m done|done|go ahead|validate( it| now)?|start( validation| now)?|proceed|let'?s go)[\s,.!]*$|^(没有了?|没了|没|无|不用了?|不需要了?|就这些|就这样|没有要补充的?了?|可以了|好了|开始(验证)?吧?|验证吧?)[\s,，.。!！]*$/i;
+function closeConfirm() { if (CONFIRM) { CONFIRM.querySelectorAll('button').forEach(b => b.disabled = true); CONFIRM = null; } }
+function askConfirm(fromDoc) {
+  closeConfirm(); ASKED = true;
+  const d = say(`Profile and idea recorded${fromDoc ? ' from the document' : ''}. Before I validate it: is there anything else you want to add or change?\nReply "no" to start validation, or just type the extra details.`, 'q');
+  const m = d.querySelector('.msg');
+  m.insertAdjacentHTML('beforeend', '<div class="qr"><button type="button" class="primary" data-a="go">No, validate now</button><button type="button" data-a="more">Yes, add more</button></div>');
+  m.querySelector('[data-a=go]').onclick = () => { say('No, validate now', 'a'); confirmValidate(); };
+  m.querySelector('[data-a=more]').onclick = () => { $('text').focus(); };
+  CONFIRM = d;
+}
+function updatedNote() { say('Updated.', 'q'); }   // the earlier question and its buttons stay open
+async function confirmValidate() {
+  closeConfirm();
+  say('Starting validation: collecting posts and reviews, then scoring the pains. Progress is shown in step 3.', 'q');
+  await $('validate').onclick();
+}
 $('validate').onclick = async () => {
   try {
     const r = await api('POST', `/api/sessions/${SID}/validate`,
       {domain: '', refresh_evidence: false});
     go('validate'); poll(r.task.id);
-  } catch (e) { $('task').textContent = 'Cannot validate: ' + e.message; }
+  } catch (e) { $('task').textContent = 'Cannot validate: ' + e.message; say('Cannot validate: ' + e.message, 'q'); }
 };
 const STEP_ORDER = ['collect', 'extract', 'cluster', 'score', 'idea_check', 'probe', 'probe_answer', 'match', 'compete', 'report'];
 const OPTIONAL_STEPS = ['collect', 'probe', 'probe_answer'];   // shown only when the run uses them
@@ -600,8 +627,8 @@ async function poll(tid) {
     try { t = await api('GET', `/api/tasks/${tid}`); }
     catch (e) { $('task').innerHTML = `<p class="bad">Cannot reach the server (${esc(e.message)}); retrying…</p>`; await new Promise(r => setTimeout(r, 5000)); continue; }
     renderTask(t);
-    if (t.status === 'done') { await showReport(t.report_id); go('report'); updateMe(); break; }
-    if (t.status === 'failed') break;
+    if (t.status === 'done') { ASKED = false; say('Validation finished. The report is in step 4.', 'q'); await showReport(t.report_id); go('report'); updateMe(); break; }
+    if (t.status === 'failed') { say('Validation failed. Details are in step 3; reply "no" to try again.', 'q'); ASKED = false; askConfirm(); break; }
     await new Promise(r => setTimeout(r, 2000));
   }
   busy($('validate'), false);
