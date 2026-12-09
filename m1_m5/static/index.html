@@ -512,7 +512,9 @@ async function refresh() {
   $('stage').textContent = 'stage: ' + s.stage;
   $('profile').className = s.profile ? '' : 'muted';
   if (s.profile) $('profile').innerHTML = resumeHTML(s.profile);
+  if (!s.profile) $('profile').textContent = 'No profile yet.';
   const idea = s.idea;
+  if (!idea) { $('idea').className = 'muted'; $('idea').textContent = 'No idea yet.'; }
   if (idea) {
     $('idea').className = '';
     $('idea').innerHTML = `<div class="cv-sec"><h4>Current venture · idea v${idea.version} ${idea.missing.length ? `<span class="tag warn">missing: ${esc(idea.missing.join(', '))}</span>` : '<span class="tag good">complete</span>'}</h4>
