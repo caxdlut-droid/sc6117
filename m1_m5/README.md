@@ -267,7 +267,7 @@ uv run python run.py eval --only flaky_ci clinic_noshow     # a subset
 uv run python run.py eval --summary-only                    # rebuild tables, e.g. after labelling
 uv run python run.py eval --recheck                         # check all quote / price links again (no model calls)
 uv run python run.py eval --m11-only                        # only M11 again on the saved reports -> m11_rerun.md
-M11_PROMPT=m11_v4 uv run python run.py eval --m11-only      # ... with M11 prompt v4 -> m11_rerun_v4-1.4.md
+M11_PROMPT=m11_v4 uv run python run.py eval --m11-only      # ... with M11 prompt v4 (or m11_v5) -> m11_rerun_v4-1.4.md
 uv run python run.py eval --ideas eval/ideas_holdout.json --out outputs/eval/holdout   # 3 held-out ideas, final system
 ```
 Link check statuses: `verified`, `quote_not_found` / `price_not_found` (page read, text not on it),

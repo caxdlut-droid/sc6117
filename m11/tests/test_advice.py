@@ -39,6 +39,11 @@ class AdviceTest(unittest.TestCase):
         self.assertEqual(fake.calls[0]["response_format"], {"type": "json_schema", "json_schema": prompts.M11_SCHEMA})
         self.assertEqual(a["meta"]["prompt_version"], "m11_v4")
         self.assertNotEqual(a["advice_id"], adv.advice_id(REPORT, Settings(db_path=":memory:")))
+        from sv11 import prompts_v5
+        fake5 = FakeOpenAI()
+        llm5, s5 = make(fake5, prompt_version="m11_v5")
+        self.assertEqual(adv.advise(llm5, s5, REPORT)["meta"]["prompt_version"], "m11_v5")
+        self.assertEqual(fake5.calls[0]["messages"][0]["content"], prompts_v5.M11_V5_SYSTEM)
         with self.assertRaises(ValueError):
             adv.advise(*make(FakeOpenAI(), prompt_version="m11_v9"), REPORT)
 

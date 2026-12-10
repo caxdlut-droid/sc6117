@@ -47,6 +47,23 @@ Errors: 422 nothing to judge in the report (or an unknown request field), 413 re
 ## Prompt v4 (`M11_PROMPT=m11_v4`)
 `sv11/prompts_v4.py` changes the decision structure. v3 decides proceed -> pivot -> drop and stops at the first step that applies, so drop is the fallback. Its development cases were founder post-mortems with traffic and revenue figures, while pipeline reports are pre-launch evidence that almost always lists competitors and rarely a paying segment. In the end-to-end evaluation v3 chose drop for 9 of 10 ideas, including those with strong, corroborated pain. v4 first assesses pain, room and direction, then allows drop only on evidence against the idea, which is the blind-label guide's own definition of drop. A competitor that users complain about counts as room, and thin evidence that is not negative gives proceed with low confidence. The renderer, schema, rules and gates are unchanged; v3 stays frozen and is still the default. v4 is not validated on the blind-labelled development set.
 
+## Prompt v5 (`M11_PROMPT=m11_v5`)
+`sv11/prompts_v5.py` keeps v4's structure and makes proceed stricter, because against blind team labels v4 was too optimistic where a free or widely adopted product already does the job (freelance_invoices, flatmate_bills). Room now needs several independent users reporting the same unmet need, and minor complaints about an incumbent do not count. A free or widely adopted incumbent means no room unless an underserved group that pays or works around the gap is in the evidence. Proceed also needs a cost or payment signal, not only complaints. When even the pain rests on one or two people, the answer is drop with low confidence. v5 was written after seeing the team labels for the 13 evaluation ideas, so its scores on them are not independent.
+
+## Out-of-sample check on the development cases (`tools/dev_eval.py`)
+v4 and v5 were written after looking at M11's errors on the 13 end-to-end ideas, so those ideas cannot show whether the changes generalise. The check uses the blind-labelled development cases instead, which were not used to write v4 or v5:
+- 39 founder cases from the M11 blind-label sheet, rebuilt in English by `eval_dev/build_cases.py` into `eval_dev/cases.json`;
+- the reference verdict is the majority of the five blind annotators.
+
+Run it with `uv run python tools/dev_eval.py`. It needs an OpenAI key, costs about $0.5 for three versions and writes `results/dev_eval/summary.md`.
+
+**Decision rule, written before the first run.** The default prompt is chosen on these cases, not on the 13 ideas. A version qualifies only if all three hold:
+1. **Not more optimistic than v4.** False proceeds (proceed where the team majority is drop) are no more than v4's. B13 and B25 (Splitwise-type ideas, team majority drop) are not proceed.
+2. **No return of the drop bias.** False drops (drop where the team majority has no drop) are no more than v3's.
+3. **Better than trivial judges.** Matches with the team majority reach at least those of v3 and of always-drop.
+
+Among qualifying versions, the one with the most matches becomes the default. If none qualifies, v3 stays.
+
 ## Frozen parts
 `sv11/prompts.py` (prompt v3, case renderer, output schema) and `sv11/rules.py` are copied verbatim from the evaluated package and frozen on 2026-12-02. `tests/test_frozen.py` checks their SHA-256 and the default model settings (gpt-4.1-mini, temperature 0.2, 3 runs). Changing any of them means the development-set scores no longer describe this service.
 

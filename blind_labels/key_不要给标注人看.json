@@ -1,0 +1,15 @@
+{
+ "E01": "flaky_ci",
+ "E02": "smart_juicer",
+ "E03": "flatmate_bills",
+ "E04": "timezone_meetings",
+ "E05": "tuition_admin",
+ "E06": "clinic_noshow",
+ "E07": "pet_sitter",
+ "E08": "deposit_disputes",
+ "E09": "surplus_food",
+ "E10": "api_doc_drift",
+ "E11": "freelance_invoices",
+ "E12": "cafe_forecast",
+ "E13": "pill_box"
+}
