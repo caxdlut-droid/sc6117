@@ -50,7 +50,20 @@ Errors: 422 nothing to judge in the report (or an unknown request field), 413 re
 ## Frozen parts
 `sv11/prompts.py` (prompt v3, case renderer, output schema) and `sv11/rules.py` are copied verbatim from the evaluated package and frozen on 2026-12-02. `tests/test_frozen.py` checks their SHA-256 and the default model settings (gpt-4.1-mini, temperature 0.2, 3 runs). Changing any of them means the development-set scores no longer describe this service.
 
-Development-set result of v3 (20 cases, five blind annotators, majority of 3 runs): accuracy 17/20, strict drop recall 10/11, false drops 1/7, pivot recall 1/2, flip rate 2/20, no fabricated ids.
+## M11 blind evaluation
+
+Five blind annotators (A–E) labelled all 39 cases. The team used 20 cases for prompt development and reserved 19 for a final test after freezing v3. The workbook uses Chinese for team annotation. M11 received the case evidence in English. The reference verdict requires at least three matching votes from A–E. The non-blind annotator F is excluded. For each case, the model verdict is the majority of three runs of gpt-4.1-mini at temperature 0.2.
+
+| Case split | Cases | Cases with a human majority | M11 matched the majority |
+| --- | ---: | ---: | ---: |
+| Development | 20 | 20 | 17/20 (85.0%) |
+| Held-out test | 19 | 17 | 14/17 (82.4%) |
+
+All 19 held-out cases were run on 10 December 2026. Two had no human majority and were excluded from the agreement denominator. M11 recommended Drop on 8 of the 10 human Drop cases and Proceed on the other two, below the preset 83% target for flagging human Drop cases as Drop or Pivot. These scores measure M11 judging curated case evidence. The project evaluates the full pipeline separately on startup ideas.
+
+On the development set, strict Drop recall was 10/11, false drops were 1/7, Pivot recall was 1/2, and verdicts varied across runs on 2/20 cases. No run cited a fabricated evidence ID.
+
+[Original blind annotation workbook](results/blind_evaluation/blind_annotations.xlsx) · [Case IDs and split](results/blind_evaluation/case_split.csv) · [Held-out test report](results/blind_evaluation/heldout_v3.md)
 
 ## Contracts
 `contracts/` holds the JSON Schemas of the request and the response and an example of each. The example response comes from a fake model and shows the format only. `tools/export_contracts.py` regenerates them; `tests/test_contracts.py` fails when the committed files no longer match the code, so a format change must be regenerated and announced to M1–M5 and M9 / M10.
