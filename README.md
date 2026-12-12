@@ -21,7 +21,6 @@ Startup Validator helps early-stage founders check a startup idea against real u
 6. [API](#api)
 7. [Tests and evaluation](#tests-and-evaluation)
 8. [Known limitations](#known-limitations)
-9. [Team](#team)
 
 ---
 
@@ -214,16 +213,5 @@ About 15 minutes and US$0.3–0.4 per idea. Output goes to `m1_m5/outputs/eval/`
 - **Demo data.** The founder profiles in the examples are made up for demonstration.
 
 ---
-
-## Team
-
-| Member | Modules |
-|---|---|
-| Chen Aoxiang | M1–M5, M7, evaluation, final slides |
-| Huang Ximing | M1–M5, M7, evaluation, demo |
-| Li Kaixin | M9–M10, demo |
-| Lu Lexuan | M9–M10, final slides |
-| Tan Qianyin | M11 |
-| Xiao Jingli | M11 |
 
 Module details: [`m1_m5/README.md`](m1_m5/README.md) · [`m6_m7/README.md`](m6_m7/README.md) · [`m9_m10/README.md`](m9_m10/README.md) · [`m11/README.md`](m11/README.md)
