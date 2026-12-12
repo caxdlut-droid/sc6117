@@ -32,7 +32,7 @@ The app works in three layers. The founder decides between them.
 | Layer | Modules | What happens |
 |---|---|---|
 | **1 · Validate** | M1–M5 | Founder profile and idea (chat or business-plan upload) → collect posts and reviews → extract pain claims and check quotes → cluster → score → founder fit → competitors → report |
-| **2 · Decide** | M11, M7, M6 | Read the report; ask for proceed / pivot / drop advice (M11); compare pricing models (M7); estimate market size (M6); change the idea, pivot, stop, or confirm |
+| **2 · Decide** | M11, M7 | Read the report; ask for proceed / pivot / drop advice (M11); compare pricing models (M7); change the idea, pivot, stop, or confirm |
 | **3 · Generate** | M9, M10 | From the confirmed idea and report: a landing page with a sign-up form (M9) and a 3-slide browser pitch (M10) |
 
 | Module | What it does | Main file |
@@ -42,7 +42,6 @@ The app works in three layers. The founder decides between them.
 | M3 | Evidence score per pain: frequency 30%, emotion 25%, recency 20%, payment 25%; one vote per author; weight sensitivity check | `m1_m5/sv/m3_score.py`, `scoring.py` |
 | M4 | Leanest MVP for this founder, build-hour estimate, skills / budget / time / channel scored 0–4 with citations from the profile | `m1_m5/sv/m4_fit.py` |
 | M5 | Competitors, feature matrix, gaps from 1–2★ reviews; prices must be copied from the competitor's page | `m1_m5/sv/m5_competitors.py` |
-| M6 (optional) | Market size, TAM / SAM / SOM; each figure is sourced, computed or marked as an assumption | `m6_m7/m6_m7/sizing.py` |
 | M7 (optional) | Business model and pricing: price band from verified competitor prices, four models compared, unit economics | `m6_m7/m6_m7/pricing.py` |
 | M9 | Landing page with sign-up form; real user quotes next to the solution; price shown as an assumption | `m9_m10/m9_m10/landing.py` |
 | M10 | 3-slide browser pitch: problem and demand, competition, founder fit and next steps | `m9_m10/m9_m10/pitch.py` |
@@ -74,7 +73,7 @@ Every model call is cached in SQLite, so re-running the same step costs nothing 
 │   ├── eval/           Evaluation ideas (main set and held-out set)
 │   ├── examples/       Real example report, landing page, pitch, sample business plans
 │   └── tests/
-├── m6_m7/              M6 market size, M7 business model (Python package)
+├── m6_m7/              M7 business model and pricing (Python package)
 ├── m9_m10/             M9 landing page, M10 pitch (Python package)
 ├── m11/                M11 advice service (Python package sv11), evaluation results, JSON contracts
 ├── demo/               Demo video
@@ -170,7 +169,6 @@ One FastAPI app serves the page and the API from the same origin. The main endpo
 | `GET /api/reports/{id}`, `/export`, `/print` | Report snapshot as JSON, Markdown or printable page |
 | `POST /api/m11/advice`, `GET /api/m11/advice/{id}` | M11 proceed / pivot / drop advice |
 | `POST /api/reports/{id}/business-model` | M7 pricing |
-| `POST`, `GET /api/reports/{id}/market-size` | M6 market size (runs as a task) |
 | `POST /api/sessions/{id}/pivot` | Turn M11's pivot direction into a new idea version and validate it |
 | `POST /api/sessions/{id}/confirm` | Lock the idea version and report |
 | `POST /api/generations`, `GET`, `PUT /api/generations/{id}`, `GET /api/generations/{id}/html` | Generate, edit and view M9 / M10 |
