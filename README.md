@@ -1,122 +1,231 @@
-# SC6117 Group 03 · Startup Validator
+# Startup Validator
 
-帮早期创始人用**真实用户反馈**验证创业想法：先收集公开评论和帖子并做证据评分，再评估创始人是否适合做、扫描竞品，生成可追溯的验证报告并给出继续、转向或放弃的建议，最后生成客户落地页和路演网页。
+**SC6117 Capstone · Track 2 · Group 03**
 
-> 规划和分工见 [`Startup_Validator_Project_Plan.md`](Startup_Validator_Project_Plan.md)。
-> 四个文件夹合成**一个 agent、一个服务器**：
-> - [`m1_m5/`](m1_m5/)：主程序。M1–M5 验证、报告、网页和接口，技术细节见 [`m1_m5/README.md`](m1_m5/README.md)
-> - [`m9_m10/`](m9_m10/)：M9 落地页和 M10 路演页（Python 包），说明见 [`m9_m10/README.md`](m9_m10/README.md)
-> - [`m6_m7/`](m6_m7/)：M6 市场规模和 M7 商业模式与定价（选做，Python 包），说明见 [`m6_m7/README.md`](m6_m7/README.md)
-> - [`m11/`](m11/)：M11 继续 / 转向 / 放弃建议（Python 包 `sv11`，gpt-4.1-mini，冻结的提示词 v3），说明见 [`m11/README.md`](m11/README.md)
->
-> `m1_m5` 通过本地路径依赖安装另外三个包，在同一个进程里调用：M9/M10 由 `/api/generations` 调用，M6/M7 由报告页的两个按钮调用（`/api/reports/{id}/market-size`、`/business-model`），M11 的路由（`/api/m11/*`，定义在 `m11/sv11/api.py`）直接挂在主程序上。`m11/app.py` 仍可单独运行，方便开发。
+Startup Validator helps early-stage founders check a startup idea against real user feedback before they build anything. It collects public posts and reviews, checks every quote against its source, scores the pain points, checks whether the founder can build a first version, and scans competitors. The result is a traceable report and a proceed / pivot / drop recommendation. Once the founder confirms the idea, the tool generates a landing page and a short browser pitch to test demand.
 
-## 完成情况
+**Core rule:** the language model only extracts, classifies and summarises. Code checks every quote and computes every score, hour estimate and price. Anything that fails a check is dropped and counted.
 
-| 层 | 模块 | 状态 | 代码 |
-|---|---|---|---|
-| 第一层：对话验证 | M1 创始人画像与想法：对话输入（追问、版本、修改），或上传创业计划书（PDF / Word / TXT / MD，每项附原文出处） | ✅ | `sv/m1_profile.py`、`sv/m1_idea.py`、`sv/m1_document.py` |
-| | M2 痛点挖掘（HN、Reddit、Google Play、App Store、Product Hunt、文件导入；噪声过滤、抽取、引文校验、聚类、合并） | ✅ | `sv/m2_*.py` |
-| | M2 自动采集：数据库不覆盖想法时，LLM 判断想法类型（App / B2B / 线下服务 / 硬件 / 平台）并给出搜索词，代码按类型选来源：HN、Google Play、App Store、Reddit（有 key 用官方接口，没有 key 用免费的 Reddit 公开归档：Arctic Shift，繁忙时改用 PullPush）、Stack Exchange、网页搜索（Tavily 免费额度或 DuckDuckGo，读论坛、Trustpilot 和普通网页的原文，搜索摘要不算证据）。最多 2 轮；不够就在报告注明“证据覆盖不足” | ✅ | `sv/m2_autocollect.py`、`sv/m2_web.py` |
-| | M2 追问（agent 步骤）：第一轮分析后，LLM 读代码算好的证据摘要，提出最多 2 个待验证问题（人群、矛盾、付费、覆盖、时效），代码按问题定向采集、重跑分析，再只用该问题自己找到的已校验引文回答；找不到就写“未找到证据” | ✅ | `sv/m2_probe.py` |
-| | M3 证据评分（频率、情绪、时效、付费；权重敏感性分析）；区分“用户本身的问题”和“对现有产品的抱怨”，前者排在前面，后者在报告里单列为竞品空白点 | ✅ | `sv/m3_score.py`、`sv/scoring.py` |
-| | M4 创始人匹配（最精简 MVP、工时估算、0–4 分） | ✅ | `sv/m4_fit.py` |
-| | M5 竞品扫描（价格须为页面原文、功能矩阵、空白点、相关性过滤） | ✅ | `sv/m5_competitors.py` |
-| 第二层：用户决策 | 报告快照与 Markdown 下载、返回修改、确认想法、停在这里 | ✅ | `app.py`、`sv/sessions.py` |
-| | M11 继续 / 转向 / 放弃建议（gpt-4.1-mini，3 次投票，引用必须在报告里；可用 `M11_ENABLED=0` 关闭） | ✅ | `m11/sv11/`，路由 `m11/sv11/api.py` |
-| | 一键转向：M11 建议转向时，可编辑方向后一键生成新版本想法并重新验证，新报告附转向前后对比 | ✅ | `app.py`（`/api/sessions/{id}/pivot`）、`sv/m1_idea.py` |
-| 体验 | 分析中实时显示已确认的痛点；同一搜索 24 小时内复用采集结果；中文想法先翻译成英文再匹配；报告页有两个版本并排对比、另存为 PDF、历史记录；电脑端（左侧步骤栏、报告右侧操作面板）和手机端（底部标签栏、每屏一个步骤）分别设计 | ✅ | `sv/pipeline.py`、`sv/m2_autocollect.py`、`sv/m1_idea.py`、`static/index.html` |
-| | M7 商业模式与定价（选做）：从 M5 竞品原文价格算价格带，比较订阅、一次性、佣金、Freemium，结合 M3 付费信号推荐；单位经济（CAC、LTV、毛利）；与竞品基准做一致性检查 | ✅ | `m6_m7/m6_m7/pricing.py` |
-| | M6 市场规模（选做）：自下而上（用户数 × 年价格）为主、自上而下交叉验证；TAM → SAM → SOM；数字来自统计局、世界银行、政府公开数据和报告，原文由代码校验，计算全部由 Python 完成，没有出处的数字标为“假设” | ✅ | `m6_m7/m6_m7/sizing.py` |
-| | M8 | ⏸ 暂不做 | |
-| 第三层：生成成果 | M9 客户落地页（编辑预览、报名入口） | ✅ | `m9_m10/m9_m10/landing.py` |
-| | M10 浏览器路演页（6 页，翻页、全屏、查看出处） | ✅ | `m9_m10/m9_m10/pitch.py` |
-| 接口与前端 | FastAPI 接口（规划第 3 节全部接口）和同源网页 | ✅ | `app.py`、`static/index.html` |
-| 产品化基础 | 账号登录（邮箱 + 密码，可设邀请码）；每个用户独立的工作区数据库，互相看不到、互不影响；多个用户可以同时验证；服务器重启后中断的任务会标明原因；每人每天的 token、验证次数和 M11 次数上限 | ✅ | `m1_m5/sv/accounts.py`、`m1_m5/sv/workspaces.py`、`app.py` |
-| 实网自检 | `run.py live-check`：每个数据源和模型各发一个真实请求，给出 PASS / FAIL / SKIP 和原因；`--full` 再完整验证一个示例想法 | ✅ | `m1_m5/sv/live_check.py` |
-| 测试 | 离线测试，不需要 key 或网络（m1_m5 117 个、m6_m7 8 个、m9_m10 5 个、m11 22 个） | ✅ | `m1_m5/tests/`、`m6_m7/tests/`、`m9_m10/tests/`、`m11/tests/` |
+- Demo video: <https://drive.google.com/file/d/1F8nneUPl7EQko6aLo7sS-Z37JRh1T2Mp/view?usp=sharing>
+- Example report (real data): [`m1_m5/examples/web_demo/report.md`](m1_m5/examples/web_demo/report.md)
 
-核心原则：**LLM 只做抽取、归类和总结，不凭空生成事实。**
-- 每条痛点都带来源链接和经代码校验的原文引文。
-- 竞品价格必须是页面原文。
-- 生成的页面里，每条事实都引用证据；价格和没有出处的数字标为"假设"。
+---
 
-## 快速开始
+## Contents
 
-需要安装 Python 3.12 和 [uv](https://docs.astral.sh/uv/)。
+1. [How it works](#how-it-works)
+2. [Repository layout](#repository-layout)
+3. [Quick start](#quick-start)
+4. [Configuration](#configuration)
+5. [Command line](#command-line)
+6. [API](#api)
+7. [Tests and evaluation](#tests-and-evaluation)
+8. [Known limitations](#known-limitations)
+9. [Team](#team)
+
+---
+
+## How it works
+
+The app works in three layers. The founder decides between them.
+
+| Layer | Modules | What happens |
+|---|---|---|
+| **1 · Validate** | M1–M5 | Founder profile and idea (chat or business-plan upload) → collect posts and reviews → extract pain claims and check quotes → cluster → score → founder fit → competitors → report |
+| **2 · Decide** | M11, M7, M6 | Read the report; ask for proceed / pivot / drop advice (M11); compare pricing models (M7); estimate market size (M6); change the idea, pivot, stop, or confirm |
+| **3 · Generate** | M9, M10 | From the confirmed idea and report: a landing page with a sign-up form (M9) and a 3-slide browser pitch (M10) |
+
+| Module | What it does | Main file |
+|---|---|---|
+| M1 | Founder profile and idea, with follow-up questions and versions; reads PDF / Word / TXT / Markdown business plans | `m1_m5/sv/m1_*.py` |
+| M2 | Collects from Hacker News, Google Play, App Store, Reddit, Stack Exchange and web pages; screens noise; extracts pain claims; checks each quote is in its source; clusters and merges; asks up to 2 follow-up questions and searches again | `m1_m5/sv/m2_*.py` |
+| M3 | Evidence score per pain: frequency 30%, emotion 25%, recency 20%, payment 25%; one vote per author; weight sensitivity check | `m1_m5/sv/m3_score.py`, `scoring.py` |
+| M4 | Leanest MVP for this founder, build-hour estimate, skills / budget / time / channel scored 0–4 with citations from the profile | `m1_m5/sv/m4_fit.py` |
+| M5 | Competitors, feature matrix, gaps from 1–2★ reviews; prices must be copied from the competitor's page | `m1_m5/sv/m5_competitors.py` |
+| M6 (optional) | Market size, TAM / SAM / SOM; each figure is sourced, computed or marked as an assumption | `m6_m7/m6_m7/sizing.py` |
+| M7 (optional) | Business model and pricing: price band from verified competitor prices, four models compared, unit economics | `m6_m7/m6_m7/pricing.py` |
+| M9 | Landing page with sign-up form; real user quotes next to the solution; price shown as an assumption | `m9_m10/m9_m10/landing.py` |
+| M10 | 3-slide browser pitch: problem and demand, competition, founder fit and next steps | `m9_m10/m9_m10/pitch.py` |
+| M11 | Proceed / pivot / drop advice: report → evidence items → 3 runs of a frozen prompt → majority vote; every cited evidence ID must exist | `m11/sv11/` |
+
+M8 was not built.
+
+### Models
+
+| Use | Model |
+|---|---|
+| M1–M5, M7, M9, M10 | DeepSeek `deepseek-chat` (OpenAI-compatible API) |
+| M11 advice, optional M9 hero image | OpenAI `gpt-4.1-mini`, `gpt-image-2` |
+| Embeddings for clustering and idea matching | `BAAI/bge-small-en-v1.5`, run locally with fastembed (about 70 MB, downloaded on first use) |
+
+Every model call is cached in SQLite, so re-running the same step costs nothing and gives the same result.
+
+---
+
+## Repository layout
+
+```
+.
+├── m1_m5/              Main app: M1–M5, web page, API, accounts, evaluation harness
+│   ├── app.py          FastAPI app (page + API)
+│   ├── run.py          Command line
+│   ├── sv/             Pipeline modules
+│   ├── static/         index.html (desktop and phone layouts)
+│   ├── eval/           Evaluation ideas (main set and held-out set)
+│   ├── examples/       Real example report, landing page, pitch, sample business plans
+│   └── tests/
+├── m6_m7/              M6 market size, M7 business model (Python package)
+├── m9_m10/             M9 landing page, M10 pitch (Python package)
+├── m11/                M11 advice service (Python package sv11), evaluation results, JSON contracts
+├── demo/               Demo video
+└── main.py             Runs m1_m5/run.py from the repository root
+```
+
+`m1_m5` installs the other three folders as local path dependencies, so everything runs in **one process and one server**. Each package can also be developed and tested on its own.
+
+---
+
+## Quick start
+
+Requirements: Python 3.12 and [uv](https://docs.astral.sh/uv/).
 
 ```bash
 cd m1_m5
 uv sync
-cp .env.example .env      # 在 .env 里填入 DEEPSEEK_API_KEY
+cp .env.example .env
 ```
 
-运行网页应用：
+Open `.env` and set at least `DEEPSEEK_API_KEY`. Add `OPENAI_API_KEY` if you want M11 advice.
+
+Start the web app:
 
 ```bash
 uv run uvicorn app:create_app --factory --port 8000
 ```
 
-打开 http://localhost:8000 ，先注册一个账号（每个账号的数据互相独立），再按三层流程使用。只在自己电脑上一个人用、不想登录，可以在 `.env` 里设 `SV_AUTH=0`（这时用的是命令行那个数据库，不要开放给别人）。数据库为空或证据不覆盖你的想法时，点 Validate 会先自动采集（进度条显示采集轮次和各来源数量），再分析。第一步可以对话回答，也可以直接上传创业计划书（PDF、Word、TXT、Markdown），缺的信息会再追问。接口文档在 http://localhost:8000/docs 。
+Open <http://localhost:8000>, create an account and follow the steps: chat → profile → validate → report → generate. API docs are at <http://localhost:8000/docs>.
 
-在自己电脑上检查每个真实数据源能不能用（测试都是离线的，查不出网络问题）：
+For a single local user without login, set `SV_AUTH=0` in `.env`. Do not expose that setting to other people.
 
-```bash
-uv run python run.py live-check          # 每个来源发一个小请求，几乎不花钱
-uv run python run.py live-check --full   # 再用临时数据库完整验证一个示例想法（会用 DeepSeek token）
-```
-
-部署到服务器时，key 放在平台的密钥 / 环境变量里，不要放文件；开 HTTPS 并设 `SV_SECURE_COOKIES=1`；`data/` 放在持久磁盘上。详见 [`m1_m5/README.md`](m1_m5/README.md) 的 "Web app and API" 一节。
-
-只跑测试（不需要 key）：
+Before a real run, you can check that every data source and model answers from your network:
 
 ```bash
-uv run python -m unittest discover -s tests -v
+uv run python run.py live-check
 ```
 
-M6 / M7、M9 / M10 和 M11 的测试分别在 `m6_m7/`、`m9_m10/`、`m11/` 里运行（`uv run python -m unittest discover -s tests`）。
+---
 
-M11 需要 OpenAI key：在 `m1_m5/.env` 里加 `OPENAI_API_KEY=...`（不要提交）。没有 key 时建议按钮显示“暂不可用”，其他功能照常。
+## Configuration
 
-命令行逐步运行（采集 → 抽取 → 聚类 → 评分 → 匹配 → 竞品 → 报告）：见 [`m1_m5/README.md`](m1_m5/README.md) 的 "Run" 一节，或者在仓库根目录运行 `uv run --project m1_m5 python main.py --help`。
+All settings are read from `m1_m5/.env`. The full list with comments is in [`m1_m5/.env.example`](m1_m5/.env.example). Never commit `.env`.
 
-第一次运行会下载本地向量模型 BGE（约 70 MB）。所有 LLM 调用都缓存在 `m1_m5/data/sv.db`，重跑不再花钱。
+| Variable | Default | Purpose |
+|---|---|---|
+| `DEEPSEEK_API_KEY` | — | Required. Main language model |
+| `OPENAI_API_KEY` | — | M11 advice and optional M9 hero image. Without it, advice shows "unavailable" and everything else works |
+| `TAVILY_API_KEY` | — | Optional web search. DuckDuckGo is used without it |
+| `REDDIT_CLIENT_ID`, `REDDIT_CLIENT_SECRET` | — | Optional. Without them, Reddit posts come from the public Arctic Shift archive |
+| `STACKEXCHANGE_KEY` | — | Optional. Raises the Stack Exchange quota |
+| `SV_AUTH` | `1` | `1`: accounts with a private workspace each. `0`: one local user, no login |
+| `SV_SECURE_COOKIES` | `0` | Set to `1` behind HTTPS |
+| `SV_TASK_WORKERS` | `2` | Validations that can run at the same time |
+| `SV_USER_DAILY_TOKENS`, `SV_USER_DAILY_VALIDATIONS`, `SV_USER_DAILY_ADVICE` | `3000000`, `10`, `20` | Per-user daily limits (0 = no limit) |
+| `SV_EMBED_BACKEND` | `fastembed` | Set to `tfidf` if the BGE model cannot be downloaded |
+| `M11_ENABLED` | `1` | Set to `0` to switch M11 off |
+| `M11_PROMPT` | `m11_v3` | `m11_v3` is the frozen, evaluated prompt; `m11_v4` is an experimental version |
 
-## 示例结果（真实数据）
+**Deploying.** Start with `uv run uvicorn app:create_app --factory --host 0.0.0.0 --port $PORT`. Set the keys as the platform's secrets, serve over HTTPS with `SV_SECURE_COOKIES=1`, and keep `data/` on a persistent disk.
 
-984 条公开帖子和评论：Hacker News，以及 Splitwise、Tricount、Settle Up 的应用商店评论。模型为 DeepSeek `deepseek-chat`。**创始人画像是演示数据。**
+---
 
-| 文件 | 内容 |
+## Command line
+
+Run inside `m1_m5/` (or from the root with `uv run --project m1_m5 python main.py <command>`):
+
+```bash
+uv run python run.py profile                         # M1 founder interview
+uv run python run.py idea --text "..."               # M1 idea (new version for each change)
+uv run python run.py document --file plan.pdf        # M1 from a business plan
+uv run python run.py validate --auto-collect         # collect → extract → cluster → score → fit → competitors → report
+uv run python run.py report --json                   # write outputs/report.md (+ report.json)
+uv run python run.py stats                           # evidence funnel, unsupported claims, token usage
+```
+
+Single steps are also available: `collect`, `import`, `extract`, `cluster`, `score`, `idea-check`, `match`, `compete`. Run `uv run python run.py --help` for all options.
+
+---
+
+## API
+
+One FastAPI app serves the page and the API from the same origin. The main endpoints:
+
+| Endpoint | Purpose |
 |---|---|
-| [`m1_m5/examples/web_demo/report.md`](m1_m5/examples/web_demo/report.md) | 通过网页应用生成的完整验证报告 |
-| [`m1_m5/examples/web_demo/landing.html`](m1_m5/examples/web_demo/landing.html) | M9 落地页（下载后用浏览器打开） |
-| [`m1_m5/examples/web_demo/pitch.html`](m1_m5/examples/web_demo/pitch.html) | M10 路演页（方向键翻页，按 f 全屏） |
-| [`m1_m5/examples/web_demo/generated.json`](m1_m5/examples/web_demo/generated.json) | M11 建议和 M9 / M10 的结构化内容 |
-| [`m1_m5/examples/report_ntu_shared_bills_2026-12-01.md`](m1_m5/examples/report_ntu_shared_bills_2026-12-01.md) | 命令行一键验证的报告（1,177 条数据） |
-| [`m1_m5/examples/report_bill_splitting_demo.md`](m1_m5/examples/report_bill_splitting_demo.md) | 早期版本（只有 M1–M5）的报告 |
+| `POST /api/auth/register`, `/login`, `/logout`, `GET /api/me` | Accounts and today's usage |
+| `POST /api/sessions`, `GET /api/sessions`, `GET /api/sessions/{id}` | Start, list and read sessions |
+| `POST /api/sessions/{id}/messages` | Chat answer → profile / idea update and follow-up questions |
+| `POST /api/sessions/{id}/documents` | Upload a business plan (≤ 5 MB) |
+| `PATCH /api/sessions/{id}/profile` | Edit profile fields |
+| `POST /api/sessions/{id}/validate`, `GET /api/tasks/{id}` | Start a validation; poll progress |
+| `GET /api/reports/{id}`, `/export`, `/print` | Report snapshot as JSON, Markdown or printable page |
+| `POST /api/m11/advice`, `GET /api/m11/advice/{id}` | M11 proceed / pivot / drop advice |
+| `POST /api/reports/{id}/business-model` | M7 pricing |
+| `POST`, `GET /api/reports/{id}/market-size` | M6 market size (runs as a task) |
+| `POST /api/sessions/{id}/pivot` | Turn M11's pivot direction into a new idea version and validate it |
+| `POST /api/sessions/{id}/confirm` | Lock the idea version and report |
+| `POST /api/generations`, `GET`, `PUT /api/generations/{id}`, `GET /api/generations/{id}/html` | Generate, edit and view M9 / M10 |
+| `POST`, `GET /api/generations/{id}/signups` | Landing-page sign-ups |
 
-结论摘要：
-- 最强的痛点是"核心功能被付费订阅或免费版额度限制"，185 位独立作者，覆盖 3 个平台。
-- 反证：185 位作者中有 143 位没有任何付费信号，而方案是一个没有收入模式的免费应用。
+---
 
-## 给队友：交接说明
+## Tests and evaluation
 
-- **M9 / M10（B 席）：** 代码独立在 `m9_m10/`，可以单独开发和测试（`cd m9_m10 && uv sync && uv run python -m unittest discover -s tests`）。
-- **前端（A、B 席）：** `static/index.html` 是一个能用的完整流程，可以作为参考，或直接替换成 Vue。接口清单见 `m1_m5/README.md` 的 "Web app and API" 一节。
-- **后端（C 席）：** 接口在 `app.py`，会话、报告快照、确认记录和生成版本在 `sv/sessions.py`，后端可调用的函数在 `sv/pipeline.py`。
-- **数据（D 席）：** 采集入口是 `run.py collect` 和 `run.py import`（可导入人工整理的 G2 / Trustpilot 样本，或 Amazon、Yelp 数据集）。
-- **评估（E、F 席）：**
-  - `run.py stats` 输出漏斗和 token 用量。
-  - `run.py eval` 做整体评估：`eval/ideas.json` 里的每个想法都跑一遍完整系统和一个纯 LLM 基线，输出 `summary.md`、`failures.md` 和盲评用的 `labels.csv`（见 `m1_m5/README.md` 的 "Evaluation helpers"）。
-  - `run.py eval-m2` 计算 P/R/F1，`run.py eval-m3` 计算 Spearman/Kendall 相关性。
-  - 合并判断的审计记录在数据库的 `merge_log` 表里。
-  - 落地页的报名统计见 `GET /api/generations/{id}/signups`。
+**Offline tests** (no keys or network needed): 197 in total.
 
-## 已知限制
+| Package | Tests | Command |
+|---|---|---|
+| `m1_m5` | 147 | `cd m1_m5 && uv run python -m unittest discover -s tests` |
+| `m11` | 26 | `cd m11 && uv run python -m unittest discover -s tests` |
+| `m9_m10` | 16 | `cd m9_m10 && uv run python -m unittest discover -s tests` |
+| `m6_m7` | 8 | `cd m6_m7 && uv run python -m unittest discover -s tests` |
 
-- 演示用的创始人画像是编的，正式提交前请换成组员的真实画像，重跑 M4 和 M5。
-- 证据库由所有会话共享，验证按顺序排队执行；会话数据存在 SQLite 中，部署时需要持久化磁盘。
-- 还没有实际部署（Render 步骤见 `m1_m5/README.md`）。前端没有用规划建议的 Vue。
-- M4 匹配分对提示词措辞敏感（约 ±0.06），合并置信度目前不能区分合并与否，只记录、不用于过滤。
-- 云端沙箱里网页搜索不可用，竞品只查了应用商店；本地可以正常使用网页搜索。
-- 请不要把 `.env`（API key）提交到仓库，它已在 `.gitignore` 中。
+`m11/tests/test_frozen.py` checks the hash of the M11 prompt and rules, so the published evaluation still describes the running service.
+
+**Whole-system evaluation** runs each idea through the full pipeline and through a plain-LLM baseline (same model, no tools), then re-checks every quote and price link on the live web:
+
+```bash
+cd m1_m5
+uv run python run.py eval                                                        # main set (10 ideas)
+uv run python run.py eval --ideas eval/ideas_holdout.json --out outputs/eval/holdout   # held-out set (3 ideas)
+uv run python run.py eval --recheck                                              # re-check links only, no model calls
+```
+
+About 15 minutes and US$0.3–0.4 per idea. Output goes to `m1_m5/outputs/eval/`.
+
+**M11 blind evaluation:** 39 cases labelled by five blind annotators, 20 for development and 19 held out. On the held-out cases M11 matched the human majority on 14 of 17 (82.4%). Details: [`m11/README.md`](m11/README.md) and [`m11/results/blind_evaluation/heldout_v3.md`](m11/results/blind_evaluation/heldout_v3.md).
+
+---
+
+## Known limitations
+
+- **Sample.** Evidence comes from people who post publicly. They may not be the founder's real target users, and offline, B2B and non-English markets have little public evidence.
+- **M11 leans towards drop.** The default prompt (v3) dropped 11 of 13 end-to-end evaluation ideas. Prompt v4 is less strict but has not passed a clean held-out test, so v3 stays the default.
+- **Sensitivity.** M11 verdicts depend on how the report is converted into evidence. Founder-fit scores move about ±0.06 when the prompt wording changes.
+- **Sources.** Reddit comes from a third-party archive when no API key is set. Without web search, competitors come from app stores only.
+- **Deployment.** Not yet deployed. SQLite needs a persistent disk.
+- **Demo data.** The founder profiles in the examples are made up for demonstration.
+
+---
+
+## Team
+
+| Member | Modules |
+|---|---|
+| Chen Aoxiang | M1–M5, M7, evaluation, final slides |
+| Huang Ximing | M1–M5, M7, evaluation, demo |
+| Li Kaixin | M9–M10, demo |
+| Lu Lexuan | M9–M10, final slides |
+| Tan Qianyin | M11 |
+| Xiao Jingli | M11 |
+
+Module details: [`m1_m5/README.md`](m1_m5/README.md) · [`m6_m7/README.md`](m6_m7/README.md) · [`m9_m10/README.md`](m9_m10/README.md) · [`m11/README.md`](m11/README.md)
